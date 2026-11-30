@@ -29,11 +29,16 @@ const req = (id: string) =>
     "https://painel.atendehub.app/api/paid-media/pixels?from=2026-11-29&to=2026-11-30&pixel=" +
       id,
   );
+async function getResponse(id: string) {
+  const response = await GET(req(id));
+  if (!response) throw new Error("A rota do Pixel não retornou uma resposta.");
+  return response;
+}
 it("valida o vínculo do pixel antes de consultar a Meta", async () => {
   vi.mocked(allRows).mockResolvedValueOnce(mocks.catalog);
   const transport = vi.fn();
   vi.stubGlobal("fetch", transport);
-  expect((await GET(req("99999"))).status).toBe(404);
+  expect((await getResponse("99999")).status).toBe(404);
   expect(transport).not.toHaveBeenCalled();
 });
 it("mantém eventos nativos quando a Meta recusa a leitura", async () => {
@@ -41,7 +46,7 @@ it("mantém eventos nativos quando a Meta recusa a leitura", async () => {
     .mockResolvedValueOnce(mocks.catalog)
     .mockResolvedValueOnce(mocks.native);
   vi.stubGlobal("fetch", async () => new Response(null, { status: 403 }));
-  expect(await (await GET(req("123456"))).json()).toMatchObject({
+  expect(await (await getResponse("123456")).json()).toMatchObject({
     native: mocks.native,
     meta: null,
   });
@@ -74,7 +79,7 @@ it("agrupa pelo dia de Brasília e mantém a nota oficial quando disponível", a
           },
     ),
   );
-  expect(await (await GET(req("123456"))).json()).toMatchObject({
+  expect(await (await getResponse("123456")).json()).toMatchObject({
     meta: [{ day: "2026-11-29", event: "PageView", count: 4 }],
     quality: { PageView: 6.5 },
   });
