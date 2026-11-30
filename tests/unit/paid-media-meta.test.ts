@@ -322,3 +322,18 @@ it("separa as peças paginadas, preserva o histórico e isola arquivos reutiliza
     metrics: { impressions: 40, clicks: 3, leads: 1 },
   });
 });
+
+it("separa cobrança pós-paga, crédito pré-pago e ausência de saldo",async()=>{
+  const {readAccountFunds}=await import("@/features/paid-media/meta");
+  const responses=[
+    {currency:"BRL",balance:"1234",is_prepay_account:false},
+    {currency:"BRL",balance:"0",is_prepay_account:true},
+    {funding_source_details:{display_string:"Available funds (R$ 45,67)"}},
+    {currency:"BRL",balance:"9999",is_prepay_account:true},
+    {funding_source_details:{display_string:"Visa 1234"}}
+  ];
+  vi.stubGlobal("fetch",async()=>Response.json(responses.shift()));
+  expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:12.34,available:null});
+  expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:null,available:"R$ 45,67"});
+  expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:null,available:null});
+});

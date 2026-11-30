@@ -268,6 +268,26 @@ function groupSegments(
   return [...sums.values()];
 }
 
+export async function readAccountFunds(access: MetaAccess, accountId: string) {
+  const signal = AbortSignal.timeout(12000);
+  const account = await graph(access, accountId, {fields:"currency,balance,is_prepay_account"},
+    z.object({currency:z.string().regex(/^[A-Z]{3}$/), balance:numberField, is_prepay_account:z.boolean().nullish()}), signal);
+  const prepaid = account.is_prepay_account ?? null;
+  const balance = metaNumber(account.balance);
+  const digits = new Intl.NumberFormat("pt-BR",{style:"currency",currency:account.currency}).resolvedOptions().maximumFractionDigits ?? 2;
+  let available: string | null = null;
+  if (prepaid) {
+    const funding = await graph(access, accountId,{fields:"funding_source_details"},
+      z.object({funding_source_details:z.object({display_string:z.string().optional()}).nullish()}),signal).catch(()=>null);
+    // Only expose an explicitly labelled amount. Other descriptions may identify a payment method.
+    const description = funding?.funding_source_details?.display_string?.trim() ?? "";
+    const match = /^(?:available funds|prepaid balance|saldo disponível|saldo pré-pago|fundos disponíveis)\s*[:(–-]?\s*((?:[A-Z]{3}|R\$|US\$|[$€£¥])\s*[0-9][0-9., ]*|[0-9][0-9., ]*\s*(?:[A-Z]{3}|[$€£¥]))\)?$/iu.exec(description);
+    available = match?.[1].trim() ?? null;
+  }
+  return {prepaid, available, currency:account.currency, amountDue:prepaid===false && balance!==null ? balance/10**digits : null,
+    checkedAt:new Date().toISOString()};
+}
+
 async function readMetaBilling(
   access: MetaAccess,
   account: Account,
