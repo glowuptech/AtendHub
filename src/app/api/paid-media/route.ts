@@ -7,6 +7,7 @@ import { sessionOrganizationContext } from "@/lib/supabase/organization-session"
 import { daysBetween, localDay, RangeSchema } from "@/lib/date-range";
 import {
   discoverMetaAccounts,
+  readAccountFunds,
   readCreativeAssets,
   getMetaAccount,
   MetaError,
@@ -103,6 +104,17 @@ export async function GET(request: Request) {
         },
         403,
       );
+    if (kind === "accountFunds") {
+      requireAdmin(auth);
+      const account = identifiers.account.safeParse(query.get("accountId"));
+      if (!account.success) return json({error:"Conta de anúncios inválida."},400);
+      const admin = paidMediaAdmin();
+      const link = await admin.from("atendhub_meta_account_clients").select("client_id")
+        .eq("organization_id",auth.organizationId).eq("account_id",account.data).limit(1).maybeSingle();
+      if (link.error) throw link.error;
+      if (!link.data) return json({error:"Conta sem vínculo nesta organização."},404);
+      return json(await readAccountFunds(await getMetaAccess(admin,auth.organizationId),account.data));
+    }
     if (kind === "metaAccounts") {
       requireAdmin(auth);
       return json(

@@ -1096,6 +1096,21 @@ const autoSyncLabel = {
   failed: "Falha na sincronização",
 } satisfies Record<MetaAutoSyncStatus["accounts"][number]["state"], string>;
 
+function AccountFunds({accountId, configured}:{accountId:string; configured:boolean}) {
+  const {data,error,isValidating,mutate}=useSWR<{prepaid:boolean|null;available:string|null;currency:string;amountDue:number|null;checkedAt:string}>(
+    configured ? endpoint+"?kind=accountFunds&accountId="+encodeURIComponent(accountId) : null,requestMedia,{shouldRetryOnError:false,revalidateOnFocus:false});
+  const billingUrl="https://business.facebook.com/billing_hub/payment_settings?asset_id="+encodeURIComponent(accountId.replace(/^act_/,""));
+  return <div>
+    {data && <p>{data.prepaid===false ? "Cobrança em aberto" : data.prepaid===true ? "Saldo pré-pago disponível" : "Saldo da conta"} · <strong>{data.prepaid===false && data.amountDue!==null ? money(data.amountDue,data.currency) : data.available ?? "Não informado pela Meta"}</strong>
+      <small className="muted"> · Consultado em {readDate(data.checkedAt)}</small></p>}
+    {error && <p role="alert">{error.message}</p>}
+    {isValidating && <p role="status">Consultando cobrança…</p>}
+    <div className="paid-filter"><a href={billingUrl} target="_blank" rel="noopener noreferrer">{data?.prepaid===true ? "Adicionar saldo na Meta" : "Abrir cobrança na Meta"} ↗</a>
+    <Button size="sm" variant="outline" disabled={!configured || isValidating} onClick={()=>void mutate()}>Atualizar saldo</Button></div>
+    {data?.prepaid===true && <small className="muted">Escolha Pix na Meta se disponível para esta conta.</small>}
+  </div>
+}
+
 function Accounts({
   data,
   filter,
@@ -1381,6 +1396,7 @@ function Accounts({
                       {attempt.error && ` · ${attempt.error}`}
                     </p>
                   )}
+                {a.clientIds.length > 0 && <AccountFunds accountId={a.account_id} configured={metaConfigured} />}
                 {a.clientIds.map((id) => (
                   <span key={id} className="paid-link">
                     {data.clients.find((c) => c.id === id)?.name}
