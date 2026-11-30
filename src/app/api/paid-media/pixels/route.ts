@@ -53,6 +53,24 @@ export async function GET(req: Request) {
         .order("event")
         .range(a, b),
     );
+    const delivery = await allRows<{
+      event: string;
+      registered: number;
+      accepted: number;
+      pending: number;
+      expired: number;
+    }>((a, b) =>
+      db
+        .rpc("atendhub_conversion_totals", {
+          ...scope,
+          p_pixel: pixel,
+          p_start: start,
+          p_end: end,
+        })
+        .select("*")
+        .order("event")
+        .range(a, b),
+    ).catch(() => null);
     let meta: Row[] | null = null;
     let quality: Record<string, number> = {};
     let notice = "";
@@ -144,7 +162,7 @@ export async function GET(req: Request) {
     } catch {
       notice = "Confira a credencial de leitura da Meta em Contas vinculadas.";
     }
-    return Response.json({ native, meta, quality, notice });
+    return Response.json({ native, meta, quality, notice, delivery });
   } catch (e) {
     const { error, status } = reportFailure(e);
     return Response.json({ error }, { status });

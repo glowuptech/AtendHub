@@ -39,17 +39,20 @@ it("valida o vínculo do pixel antes de consultar a Meta", async () => {
 it("mantém eventos nativos quando a Meta recusa a leitura", async () => {
   vi.mocked(allRows)
     .mockResolvedValueOnce(mocks.catalog)
-    .mockResolvedValueOnce(mocks.native);
+    .mockResolvedValueOnce(mocks.native)
+    .mockResolvedValueOnce([{event:"PageView",registered:2,accepted:1,pending:1,expired:0}]);
   vi.stubGlobal("fetch", async () => new Response(null, { status: 403 }));
   expect(await (await GET(req("123456"))).json()).toMatchObject({
     native: mocks.native,
     meta: null,
+    delivery:[{event:"PageView",registered:2,accepted:1,pending:1,expired:0}],
   });
 });
 it("agrupa pelo dia de Brasília e mantém a nota oficial quando disponível", async () => {
   vi.mocked(allRows)
     .mockResolvedValueOnce(mocks.catalog)
-    .mockResolvedValueOnce(mocks.native);
+    .mockResolvedValueOnce(mocks.native)
+    .mockResolvedValueOnce([{event:"PageView",registered:2,accepted:1,pending:1,expired:0}]);
   vi.stubGlobal("fetch", async (url: URL) =>
     Response.json(
       url.pathname.endsWith("/stats")

@@ -1,5 +1,7 @@
 import { formCapiSecret } from "@/features/forms/services/form-capi-secret";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { retryFormConversions } from "@/features/forms/services/conversions-api";
+import { matchContacts } from "@/features/forms/services/meta-match";
+import { timingSafeEqual } from "node:crypto";
 import { integrationAdmin } from "@/features/whatsapp/server";
 
 export const maxDuration = 60;
@@ -14,6 +16,7 @@ export async function GET(request: Request) {
     !timingSafeEqual(received, expected)
   )
     return new Response(null, { status: 401 });
+  const retries = retryFormConversions().catch(() => false);
   const db = integrationAdmin();
   const now = new Date().toISOString();
   const queue = db.from("atendhub_confirmed_purchases");
@@ -42,7 +45,7 @@ export async function GET(request: Request) {
       const [lead, service] = await Promise.all([
         db
           .from("atendhub_leads")
-          .select("phone,email")
+          .select("phone,email,meta_tracking_declined")
           .eq("id", row.lead_id)
           .eq("client_id", client)
           .maybeSingle(),
@@ -57,21 +60,29 @@ export async function GET(request: Request) {
         lead.error ||
         service.error ||
         !lead.data ||
+        lead.data.meta_tracking_declined ||
         service.data?.amount_cents == null
       )
         return;
       const email = lead.data.email?.trim().toLowerCase();
       const phone = lead.data.phone?.replace(/\D/g, "");
       if (!email && !phone) return;
-      const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+      const origin = await db
+        .from("atendhub_form_match_origin")
+        .select("fbp,fbc")
+        .eq("lead_id", row.lead_id)
+        .eq("form_id", row.form_id)
+        .eq("pixel_id", pixel)
+        .maybeSingle();
       const event = {
         event_name: "Purchase",
         event_id: `confirmed-${row.appointment_id}`,
         event_time: Math.floor(Date.parse(row.occurred_at) / 1000),
         action_source: "system_generated",
         user_data: {
-          ...(email && { em: [hash(email)] }),
-          ...(phone && { ph: [hash(phone)] }),
+          ...matchContacts(client, { email, phone }),
+          ...(origin.data?.fbp && { fbp: origin.data.fbp }),
+          ...(origin.data?.fbc && { fbc: origin.data.fbc }),
         },
         custom_data: {
           currency: service.data.currency,
@@ -99,5 +110,6 @@ export async function GET(request: Request) {
           .eq("appointment_id", row.appointment_id);
     }),
   );
+  if ((await retries) === false) return new Response(null, { status: 503 });
   return Response.json({ checked: data?.length ?? 0 });
 }

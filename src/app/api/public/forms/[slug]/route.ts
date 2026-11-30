@@ -66,7 +66,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
       if(result.error) console.warn("[pixel-panel] failed to record button", {code:result.error.code});
     }
     if (tracking.pixelId && (name === "AddToCart" || name === "AddToWishlist")) {
-      await sendFormConversion(request, form.id, form.slug, tracking.pixelId, name, eventId);
+      await sendFormConversion(request, form.id, form.slug, tracking.pixelId, name, eventId,{client:form.clientId,click:body.click});
     }
     return NextResponse.json({ ok: true });
   }
@@ -82,7 +82,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     }, { onConflict: "form_id,session_id,event_type,action_id" });
     if (error) return NextResponse.json({ error: "Não foi possível registrar o evento." }, { status: 500 });
     if (event.data.eventType === "view" && tracking.pageView && tracking.pixelId && body.versionId === version.id && z.uuid().safeParse(body.eventId).success) {
-      await sendFormConversion(request, form.id, form.slug, tracking.pixelId, "PageView", body.eventId);
+      await sendFormConversion(request, form.id, form.slug, tracking.pixelId, "PageView", body.eventId,{client:form.clientId,click:body.click});
     }
     return NextResponse.json({ ok: true });
   }
@@ -128,8 +128,13 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     p_contacts: contacts, p_responses: responses, p_complete: parsed.data.complete,
   });
   if (error || !leadId) return NextResponse.json({ error: "Não foi possível registrar as respostas. Tente novamente." }, { status: 409 });
+  if (request.headers.get("sec-gpc") === "1") {
+    const declined = await supabase.from("atendhub_leads").update({meta_tracking_declined:true})
+      .eq("id",leadId).eq("client_id",form.clientId).eq("form_id",form.id);
+    if (declined.error) console.warn("[form-capi] falha ao registrar preferência");
+  }
   if (parsed.data.complete && settings.tracking.lead && settings.tracking.pixelId) {
-    await sendFormConversion(request, form.id, form.slug, settings.tracking.pixelId, "Lead", parsed.data.idempotencyKey, contacts);
+    await sendFormConversion(request, form.id, form.slug, settings.tracking.pixelId, "Lead", parsed.data.idempotencyKey,{client:form.clientId,click:body.click,leadId,contacts});
   }
   const campaignId = z.string().regex(/^\d{1,30}$/).safeParse(parsed.data.campaign);
   const adId = z.string().regex(/^\d{1,30}$/).safeParse(parsed.data.ad);

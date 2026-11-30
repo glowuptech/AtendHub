@@ -10,6 +10,15 @@ type Row = { day: string; event: string; count: number };
 type Report = {
   native: Row[];
   meta: Row[] | null;
+  delivery?:
+    | {
+        event: string;
+        registered: number;
+        accepted: number;
+        pending: number;
+        expired: number;
+      }[]
+    | null;
   quality: Record<string, number>;
   notice: string;
 };
@@ -242,6 +251,39 @@ export function PixelPanel({
                     ))}
                 </tbody>
               </table>
+              <h3>Entrega do formulário pela API de Conversões</h3>
+              {r.delivery?.length ? (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Evento</th>
+                      <th>Registrados para envio</th>
+                      <th>Aceitos pela Meta</th>
+                      <th>Pendentes</th>
+                      <th>Expirados</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.delivery
+                      .filter((row) => !selected || row.event === selected)
+                      .map((row) => (
+                        <tr key={row.event}>
+                          <td>{row.event}</td>
+                          <td>{row.registered}</td>
+                          <td>{row.accepted}</td>
+                          <td>{row.pending}</td>
+                          <td>{row.expired}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>
+                  {r.delivery
+                    ? "Nenhum envio de produção registrado no período."
+                    : "Dados de entrega indisponíveis."}
+                </p>
+              )}
               <p>
                 A contagem nativa de cliques configurados e conclusões começa
                 com a ativação deste painel. PageView segue o tempo visível

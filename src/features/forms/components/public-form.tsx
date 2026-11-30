@@ -17,8 +17,14 @@ export function PublicForm({
   const idempotencyKey = useRef<string | null>(null);
   const version = form.versions[0];
   const { tracking } = settingsOf(version.settings);
+  const viewedSession = useRef("");
   const trackedActions = useRef(new Set<string>());
+  const click = useRef<string | undefined>(undefined);
+  const pixelEnabled=()=> !(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl;
   useEffect(() => {
+    if(!pixelEnabled()) return;
+    const fbclid=new URLSearchParams(window.location.search).get("fbclid");
+    if(tracking.pixelId && fbclid && /^[\w-]{1,500}$/.test(fbclid) && !click.current) click.current="fb.1."+Date.now()+"."+fbclid;
     initializeFormPixel(tracking.pixelId);
   }, [tracking.pixelId]);
   const endpoint = `/api/public/forms/${encodeURIComponent(form.slug)}`;
@@ -31,7 +37,7 @@ export function PublicForm({
     void fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ eventType, actionId, sessionId, eventId, versionId: version.id }),
+      body: JSON.stringify({ click:click.current,eventType, actionId, sessionId, eventId, versionId: version.id }),
       keepalive: true,
     });
   };
@@ -47,14 +53,16 @@ export function PublicForm({
       return response.ok;
     },
     view: (input) => {
-      const eventId = crypto.randomUUID();
+      if (viewedSession.current === input.sessionId) return;
+      viewedSession.current=input.sessionId;
+      const eventId = input.sessionId;
       sendEvent("view", input.sessionId, undefined, eventId);
-      if (tracking.pageView) trackFormPixel(tracking.pixelId, "PageView", false, eventId);
+      if (pixelEnabled() && tracking.pageView) trackFormPixel(tracking.pixelId, "PageView", false, eventId);
     },
     action: (input, actionId) => sendEvent("action", input.sessionId, actionId),
     navigate: (stage, action, stepEvent) => {
       updateStageUrl(stage, action);
-      if (!action) return;
+      if (!action || !pixelEnabled()) return;
       if (tracking.trackStageUrls)
         trackFormPixel(tracking.pixelId, "EtapaFormulario", true);
       if (stage === "concluido" && tracking.lead)
@@ -73,7 +81,7 @@ export function PublicForm({
         void fetch(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ eventType: "buttonConversion", versionId: version.id, action, eventId }),
+          body: JSON.stringify({ click:click.current,eventType: "buttonConversion", versionId: version.id, action, eventId }),
           keepalive: true,
         }).catch(() => {});
       }
@@ -93,7 +101,7 @@ export function PublicForm({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          ...input,
+          ...input, click:click.current,
           idempotencyKey: idempotencyKey.current,
           ...(campaign && { campaign, ad }),
         }),
