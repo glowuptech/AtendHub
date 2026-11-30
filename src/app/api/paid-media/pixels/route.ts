@@ -14,7 +14,7 @@ type Row = { day: string; event: string; count: number };
 type Pixel = { pixel: string; form_id: string; name: string };
 export async function GET(req: Request) {
   const auth = await sessionOrganizationContext();
-  if ("error" in auth) return auth.error;
+  if ("error" in auth) return auth.error ?? Response.json({error:"Sessão indisponível."},{status:401});
   try {
     requireAdmin(auth);
     if (tenantSlug(req.headers.get("host")))
