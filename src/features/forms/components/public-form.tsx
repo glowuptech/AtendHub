@@ -68,8 +68,8 @@ export function PublicForm({
         return;
       trackedActions.current.add(action);
       if (tracking.trackStageUrls && name === "EtapaFormulario") return;
-      const eventId = (name === "AddToCart" || name === "AddToWishlist") ? crypto.randomUUID() : undefined;
-      if (tracking.pixelId && eventId) {
+      const eventId = crypto.randomUUID();
+      if (tracking.pixelId) {
         void fetch(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },

@@ -59,6 +59,12 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     const { action, eventId } = button.data;
     const step = version.steps.find(s => action === `avancar-pergunta-${s.trackingId ?? s.id}`);
     const name = step?.metaEvent || tracking.buttonEvents?.[action];
+    if (tracking.pixelId && name && !["Lead","PageView"].includes(name)) {
+      const result = await integrationAdmin().from("atendhub_public_form_events").upsert({
+        form_id:form.id,form_version_id:version.id,session_id:eventId,event_type:"action",action_id:"pixel:"+name
+      }, {onConflict:"form_id,session_id,event_type,action_id",ignoreDuplicates:true});
+      if(result.error) console.warn("[pixel-panel] failed to record button", {code:result.error.code});
+    }
     if (tracking.pixelId && (name === "AddToCart" || name === "AddToWishlist")) {
       await sendFormConversion(request, form.id, form.slug, tracking.pixelId, name, eventId);
     }
@@ -66,6 +72,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
   }
   const event = eventSchema.safeParse(body);
   if (event.success) {
+    if (event.data.actionId?.startsWith("pixel:")) return NextResponse.json({ok:false},{status:400});
     const { error } = await integrationAdmin().from("atendhub_public_form_events").upsert({
       form_id: form.id,
       form_version_id: version.id,

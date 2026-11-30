@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { endpoint, reportPath, requestMedia } from "./transport";
 import { MediaAssistant } from "./assistant";
+import { PixelPanel } from "./pixel-panel";
 import { AnalyticsModules } from "./analytics-summary";
 import { DailyChart } from "./analytics-charts";
 import { displayNumber, money, percent } from "./format";
@@ -48,6 +49,7 @@ const views = [
   "Funil VIDA",
   "Campanhas",
   "Criativos",
+  "Eventos do Pixel",
   "Contas vinculadas",
   "Atribuição do WhatsApp",
   "Assistente IA",
@@ -120,7 +122,7 @@ export function PaidMediaWorkspace({
   }
   const activeView =
     !canManage &&
-    (view === "Contas vinculadas" ||
+    (view === "Eventos do Pixel" || view === "Contas vinculadas" ||
       view === "Atribuição do WhatsApp" ||
       view === "Assistente IA")
       ? "Resumo"
@@ -229,7 +231,7 @@ export function PaidMediaWorkspace({
               .filter(
                 (tab) =>
                   canManage ||
-                  (tab !== "Contas vinculadas" &&
+                  (tab !== "Eventos do Pixel" && tab !== "Contas vinculadas" &&
                     tab !== "Atribuição do WhatsApp" &&
                     tab !== "Assistente IA"),
               )
@@ -244,6 +246,7 @@ export function PaidMediaWorkspace({
                 </Button>
               ))}
           </nav>
+          {activeView === "Eventos do Pixel" && <PixelPanel range={range} client={filter} />}
           {activeView === "Resumo" && (
             <Summary
               data={data}
