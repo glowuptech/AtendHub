@@ -1,33 +1,9 @@
 import { notFound, redirect } from "next/navigation";
-import { brandedPortalContext } from "@/features/client-domains/portal";
-import { requireAtendhubMembership } from "@/lib/supabase/access";
-import { paidMediaAdmin } from "@/features/paid-media/server";
-
-async function access() {
-  const { membership, user } = await requireAtendhubMembership();
-  const portal = await brandedPortalContext();
-  if (!portal || portal.client.organization_id !== membership.organization_id)
-    notFound();
-  const admin = paidMediaAdmin();
-  if (
-    membership.role !== "super_admin" &&
-    membership.client_access_mode !== "all"
-  ) {
-    const link = await admin
-      .from("atendhub_team_client_access")
-      .select("client_id")
-      .eq("organization_id", membership.organization_id)
-      .eq("team_member_id", user.id)
-      .eq("client_id", portal.client.id)
-      .maybeSingle();
-    if (link.error || !link.data) notFound();
-  }
-  return { admin, client: portal.client, user };
-}
+import { scopedPortalAccess } from "@/features/client-domains/portal-access";
 
 async function decide(form: FormData) {
   "use server";
-  const { admin, client, user } = await access();
+  const { admin, client, user } = await scopedPortalAccess();
   const action = form.get("decision");
   const feedback = String(form.get("feedback") || "").trim();
   if (action !== "approved" && action !== "changes") notFound();
@@ -50,7 +26,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const { admin, client } = await access();
+  const { admin, client } = await scopedPortalAccess();
   const result = await admin
     .from("atendhub_production_approvals")
     .select(

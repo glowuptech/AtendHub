@@ -29,6 +29,8 @@ export function BrandedPortalHeader({ name }: { name: string }) {
         {" · "}
         <a href="/portal/diagnostico">Diagnóstico</a>
         {" · "}
+        <a href="/portal/planejamento">Planejamento VIDA</a>
+        {" · "}
         <a href="/portal/aprovacoes">Aprovações</a>
         {" · "}
         <a href="/portal/trafego-pago">Tráfego pago</a>
