@@ -5,16 +5,16 @@ import { Card } from "@/components/layout/shared";
 import { Button } from "@/components/ui/button";
 import { onboardingSections } from "./questions";
 
-type Saved = { section: string; revision: number; answers: string[] };
-async function load(url: string): Promise<Saved[]> {
-  const response = await fetch(url);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error);
-  return body;
-}
-export function Interview({ clientId }: { clientId: string }) {
+import { loadOnboarding, type Saved } from "./records";
+export function Interview({
+  clientId,
+  initialSection,
+}: {
+  clientId: string;
+  initialSection?: string;
+}) {
   const url = `/api/clients/${clientId}/onboarding`;
-  const { data, error, mutate } = useSWR(url, load, {
+  const { data, error, mutate } = useSWR(url, loadOnboarding, {
     revalidateOnFocus: false,
   });
   if (error)
@@ -33,6 +33,7 @@ export function Interview({ clientId }: { clientId: string }) {
   return (
     <Editor
       initial={data}
+      initialSection={initialSection}
       url={url}
       onSaved={(items) => void mutate(items, false)}
     />
@@ -41,15 +42,21 @@ export function Interview({ clientId }: { clientId: string }) {
 
 function Editor({
   initial,
+  initialSection,
   url,
   onSaved,
 }: {
   initial: Saved[];
+  initialSection?: string;
   url: string;
   onSaved: (items: Saved[]) => void;
 }) {
   const [records, setRecords] = useState(initial);
   const [index, setIndex] = useState(() => {
+    const requested = onboardingSections.findIndex(
+      (s) => s.id === initialSection,
+    );
+    if (requested >= 0) return requested;
     const first = onboardingSections.findIndex(
       (s) =>
         !s.questions.every((_, i) =>
