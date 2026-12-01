@@ -15,7 +15,7 @@ const fetcher = (url: string) => fetch(url).then(async (res) => { const body = a
 const permissionKeys = areas.flatMap((area) => area.actions.map((action) => `${area.id}.${action}`));
 
 function emptyDraft(): Draft { return { displayName: "", email: "", role: "attendant", status: "active", clientAccessMode: "selected", clientAccess: [], permissions: {} }; }
-function toDraft(member: ApiMember): Draft { return { id: member.id, displayName: member.display_name, email: "", role: member.role, status: member.status, clientAccessMode: member.client_access_mode, clientAccess: member.atendhub_team_client_access.map((item) => item.client_id), permissions: Object.fromEntries(member.atendhub_team_member_permissions.map((item) => [item.permission_key, item.grant_level])) }; }
+function toDraft(member: ApiMember): Draft { return { id: member.id, displayName: member.display_name, email: member.email, role: member.role, status: member.status, clientAccessMode: member.client_access_mode, clientAccess: member.atendhub_team_client_access.map((item) => item.client_id), permissions: Object.fromEntries(member.atendhub_team_member_permissions.map((item) => [item.permission_key, item.grant_level])) }; }
 
 export function TeamPage() {
   const { data, error, isLoading, mutate } = useSWR("/api/team", fetcher);
