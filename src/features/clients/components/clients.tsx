@@ -15,6 +15,7 @@ import { ClientAccesses } from "./client-accesses";
 import { ExternalScheduling } from "./external-scheduling";
 import { PaidMediaWorkspace } from "@/features/paid-media/workspace";
 import { ClientDomainSettings } from "@/features/client-domains/settings";
+import { Interview } from "@/features/onboarding/Interview";
 import { KnowledgeBase } from "./knowledge-base";
 export { Clients } from "./directory";
 export function ClientProfile({ id }: { id: string }) {
@@ -52,6 +53,7 @@ export function ClientProfile({ id }: { id: string }) {
         {[
           "Visão geral",
           "Informações",
+          ...(c.vertical !== "legal" && c.category !== "organization" ? ["Onboarding"] : []),
           "Base de conhecimento",
           "Leads",
           "Formulários",
@@ -83,6 +85,8 @@ export function ClientProfile({ id }: { id: string }) {
         />
       ) : tab === "Informações" ? (
         <ClientInformation key={id} client={c} />
+      ) : tab === "Onboarding" ? (
+        <Interview key={id} clientId={id} />
       ) : tab === "Leads" ? (
         <ClientLeads clientId={id} />
       ) : tab === "Formulários" ? (
