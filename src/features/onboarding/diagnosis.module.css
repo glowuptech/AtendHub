@@ -1,0 +1,58 @@
+.progress {
+  width: 100%;
+  accent-color: #6450aa;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.8rem;
+  margin-block: 0.75rem;
+}
+.tile,
+.swot {
+  padding: 1rem;
+  border-radius: 0.8rem;
+  background: #f5f4fa;
+  overflow-wrap: anywhere;
+}
+.tile small {
+  color: #554785;
+  font-weight: 600;
+}
+.tile p,
+.tile blockquote {
+  margin-block: 0.6rem;
+}
+.tile blockquote,
+.swot p,
+.detail dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.swot:nth-child(1) {
+  background: #e8f4ec;
+}
+.swot:nth-child(2) {
+  background: #fceee9;
+}
+.swot:nth-child(3) {
+  background: #e9f2fc;
+}
+.swot:nth-child(4) {
+  background: #fff3dc;
+}
+.detail {
+  padding-block: 0.75rem;
+  border-bottom: 1px solid #dedee6;
+}
+.detail summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.detail dt {
+  margin-top: 0.8rem;
+  font-weight: 600;
+}
+.detail dd {
+  margin: 0.3rem 0 0.8rem;
+}

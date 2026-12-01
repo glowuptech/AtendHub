@@ -1,4 +1,5 @@
 "use client";
+import { ReviewSuggestions } from "@/features/onboarding/ReviewSuggestions";
 import { useRef, useState } from "react";
 import useSWR, { mutate as mutateCache } from "swr";
 import type { Client, KnowledgeEntry } from "@/domain/schemas";
@@ -151,6 +152,17 @@ export function KnowledgeBase({ client }: { client: Client }) {
         )}
       </Card>
 
+      {canEdit && client.vertical === "healthcare" && client.category !== "organization" && (
+        <div hidden={!!draft}><ReviewSuggestions clientId={client.id} destination="knowledge" onUse={item => {
+          const id = "onboarding-" + item.key;
+          const existing = knowledge.find(entry => entry.id === id);
+          if (existing?.status === "approved") {
+            setMessage("Já existe uma resposta aprovada para essa pergunta do onboarding. Abra a entrada existente para revisá-la.");
+            return;
+          }
+          edit({ ...(existing ?? empty(id, "Atendimento", item.label)), question: item.label, answer: item.value, source: item.source, status: "draft" });
+        }} /></div>
+      )}
       {draft && canEdit && (
         <Card title={draft.id.startsWith("standard-") ? "Editar resposta padrão" : "Editar pergunta ou serviço"}>
           <form

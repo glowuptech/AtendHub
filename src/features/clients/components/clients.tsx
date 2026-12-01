@@ -15,11 +15,14 @@ import { ClientAccesses } from "./client-accesses";
 import { ExternalScheduling } from "./external-scheduling";
 import { PaidMediaWorkspace } from "@/features/paid-media/workspace";
 import { ClientDomainSettings } from "@/features/client-domains/settings";
+import { Diagnosis } from "@/features/onboarding/Diagnosis";
+import { Interview } from "@/features/onboarding/Interview";
 import { KnowledgeBase } from "./knowledge-base";
 export { Clients } from "./directory";
 export function ClientProfile({ id }: { id: string }) {
   const { data: clients, error, isLoading } = useClients();
   const [tab, setTab] = useState("Visão geral");
+  const [section, setSection] = useState<string>();
   const [today] = useState(() => localDay(new Date().toISOString()));
   const [range, setRange] = useState(() => ({
     from: shiftDay(today, -29),
@@ -52,6 +55,7 @@ export function ClientProfile({ id }: { id: string }) {
         {[
           "Visão geral",
           "Informações",
+          ...(c.vertical !== "legal" && c.category !== "organization" ? ["Onboarding", "Diagnóstico"] : []),
           "Base de conhecimento",
           "Leads",
           "Formulários",
@@ -65,7 +69,7 @@ export function ClientProfile({ id }: { id: string }) {
             key={t}
             variant={tab === t ? "default" : "ghost"}
             aria-pressed={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => { setSection(undefined); setTab(t); }}
           >
             {t}
           </Button>
@@ -83,6 +87,10 @@ export function ClientProfile({ id }: { id: string }) {
         />
       ) : tab === "Informações" ? (
         <ClientInformation key={id} client={c} />
+      ) : tab === "Onboarding" ? (
+        <Interview key={id} clientId={id} initialSection={section} />
+      ) : tab === "Diagnóstico" ? (
+        <Diagnosis clientId={id} onEdit={id => { setSection(id); setTab("Onboarding"); }} />
       ) : tab === "Leads" ? (
         <ClientLeads clientId={id} />
       ) : tab === "Formulários" ? (

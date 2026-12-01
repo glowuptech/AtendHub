@@ -1,4 +1,5 @@
 "use client";
+import { ReviewSuggestions } from "@/features/onboarding/ReviewSuggestions";
 import { BillingFields } from "./billing-fields";
 import { BillingSchema, monthlyFeeCents } from "@/domain/billing";
 import { useState } from "react";
@@ -122,6 +123,7 @@ export function ClientInformation({ client }: { client: Client }) {
           <Badge>Modo de edição</Badge>
         )}
       </div>
+      {editing && !internal && !legal && <ReviewSuggestions clientId={client.id} destination="profile" current={item => draft[item.field]} onUse={item => patch({ [item.field]: item.value })} />}
       {editing && (
         <div className="profile-edit-notice">
           As alterações serão gravadas ao salvar o cadastro.
