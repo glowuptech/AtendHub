@@ -7,13 +7,16 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 type AdminClient = ReturnType<typeof createAdminClient<any>>;
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createPasswordRecoveryTicket } from "@/lib/auth/password-recovery-ticket";
 
 const roleSchema = z.enum(["attendant", "manager", "super_admin"]);
 const accessModeSchema = z.enum(["all", "selected"]);
 const permissionSchema = z.object({ key: z.string().regex(/^[a-z_]+\.[a-z_]+$/), grant: z.enum(["none", "own", "team", "all"]) });
 const accessSchema = z.object({ clientId: z.string().uuid(), enabled: z.boolean() });
 const resendInviteSchema = z.object({ action: z.literal("resend-invite"), memberId: z.string().uuid() });
+const recoveryEmailSchema = z.object({ action: z.literal("send-password-recovery"), memberId: z.string().uuid() });
 const INVITE_REDIRECT_URL = "https://painel.atendehub.app/auth/callback?next=%2Fdefinir-senha";
+const PASSWORD_RECOVERY_REDIRECT_URL = "https://painel.atendehub.app/auth/callback";
 const memberSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(320).optional().or(z.literal("")),
@@ -62,7 +65,7 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>\"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
 }
 
-async function sendResendEmail(input: { email: string; displayName: string; actionLink: string }) {
+async function sendResendEmail(input: { email: string; displayName: string; actionLink: string; purpose: "invite" | "password-recovery" }) {
   const apiKey = process.env.RESEND_API_KEY;
   const configuredSender = process.env.RESEND_EMAIL_DOMAIN?.trim();
   const senderAddress = configuredSender?.includes("@") ? configuredSender : `convites@${configuredSender ?? ""}`;
@@ -72,19 +75,29 @@ async function sendResendEmail(input: { email: string; displayName: string; acti
 
   const name = escapeHtml(input.displayName);
   const link = escapeHtml(input.actionLink);
+  const isRecovery = input.purpose === "password-recovery";
+  const subject = isRecovery ? "Redefina sua senha do AtendHub" : "Seu convite para o AtendHub";
+  const title = isRecovery ? "Redefinição de senha" : "Seu acesso ao AtendHub";
+  const message = isRecovery
+    ? "Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão abaixo para escolher uma nova senha. Este link expira em 15 minutos."
+    : "Você recebeu um convite para acessar a equipe do AtendHub. Para concluir seu primeiro acesso, defina sua senha:";
+  const button = isRecovery ? "Redefinir minha senha" : "Definir minha senha";
+  const text = isRecovery
+    ? `Olá, ${input.displayName}. Redefina sua senha do AtendHub neste link (válido por 15 minutos): ${input.actionLink}. Se você não solicitou esta alteração, ignore esta mensagem.`
+    : `Olá, ${input.displayName}. Você recebeu um convite para acessar a equipe do AtendHub. Defina sua senha neste link: ${input.actionLink}. Se você não esperava este convite, ignore esta mensagem.`;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: `AtendHub <${senderAddress}>`,
       to: [input.email],
-      subject: "Seu convite para o AtendHub",
-      html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#20252b"><h1>Seu acesso ao AtendHub</h1><p>Olá, ${name}.</p><p>Você recebeu um convite para acessar a equipe do AtendHub. Para concluir seu primeiro acesso, defina sua senha:</p><p><a href="${link}" style="display:inline-block;padding:12px 18px;background:#1f5668;color:#fff;text-decoration:none;border-radius:6px">Definir minha senha</a></p><p>Se você não esperava este convite, ignore esta mensagem.</p><p>AtendHub</p></div>`,
-      text: `Olá, ${input.displayName}. Você recebeu um convite para acessar a equipe do AtendHub. Defina sua senha neste link: ${input.actionLink}. Se você não esperava este convite, ignore esta mensagem.`,
+      subject,
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#20252b"><h1>${title}</h1><p>Olá, ${name}.</p><p>${message}</p><p><a href="${link}" style="display:inline-block;padding:12px 18px;background:#1f5668;color:#fff;text-decoration:none;border-radius:6px">${button}</a></p><p>Se você não solicitou esta alteração, ignore esta mensagem.</p><p>AtendHub</p></div>`,
+      text,
     }),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) return new Error("Não foi possível entregar o convite por e-mail.");
+  if (!response.ok) return new Error("Não foi possível entregar o e-mail. Tente novamente em instantes.");
   return null;
 }
 
@@ -140,10 +153,74 @@ async function resendInvite(auth: Exclude<Awaited<ReturnType<typeof context>>, {
   }
 
   try {
-    const emailError = await sendResendEmail({ email: authUser.user.email, displayName: member.display_name, actionLink });
+    const emailError = await sendResendEmail({ email: authUser.user.email, displayName: member.display_name, actionLink, purpose: "invite" });
     if (emailError) return responseError(emailError, 502);
   } catch {
     return responseError(new Error("Não foi possível enviar o convite. Tente novamente em instantes."), 502);
+  }
+  return NextResponse.json({ ok: true });
+}
+
+async function sendPasswordRecovery(auth: Exclude<Awaited<ReturnType<typeof context>>, { error: unknown }>, memberId: string) {
+  const { data: member, error: memberError } = await auth.admin
+    .from("atendhub_team_members")
+    .select("id, display_name, status, first_access_completed_at, invite_last_sent_at")
+    .eq("id", memberId)
+    .eq("organization_id", auth.organizationId)
+    .maybeSingle();
+  if (memberError) return responseError(memberError, 500);
+  if (!member) return responseError("Funcionário não encontrado.", 404);
+  if (member.status !== "active") return responseError("Ative o funcionário antes de enviar a recuperação.", 409);
+  if (member.first_access_completed_at === null) return responseError("Este funcionário ainda não concluiu o primeiro acesso. Reenvie o convite.", 409);
+
+  const now = new Date();
+  if (member.invite_last_sent_at && now.getTime() - new Date(member.invite_last_sent_at).getTime() < 60000) {
+    return NextResponse.json({ error: "Aguarde um minuto antes de enviar outro e-mail de acesso." }, { status: 429 });
+  }
+
+  const { data: authUser, error: authUserError } = await auth.admin.auth.admin.getUserById(memberId);
+  if (authUserError || !authUser.user?.email) return responseError(authUserError ?? new Error("Este usuário não possui um e-mail válido."), 400);
+  const supabaseUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) return responseError("Configuração segura incompleta.", 500);
+
+  let claimQuery = auth.admin.from("atendhub_team_members")
+    .update({ invite_last_sent_at: now.toISOString() })
+    .eq("id", memberId)
+    .eq("organization_id", auth.organizationId)
+    .eq("status", "active")
+    .not("first_access_completed_at", "is", null);
+  claimQuery = member.invite_last_sent_at
+    ? claimQuery.eq("invite_last_sent_at", member.invite_last_sent_at)
+    : claimQuery.is("invite_last_sent_at", null);
+  const { data: claimed, error: claimError } = await claimQuery.select("id").maybeSingle();
+  if (claimError) return responseError(claimError, 500);
+  if (!claimed) return NextResponse.json({ error: "Outro e-mail de acesso foi enviado agora. Aguarde um minuto e tente novamente." }, { status: 429 });
+
+  const ticket = createPasswordRecoveryTicket(memberId);
+  const next = `/definir-senha?modo=recuperacao&ticket=${encodeURIComponent(ticket)}`;
+  const redirect = new URL(PASSWORD_RECOVERY_REDIRECT_URL);
+  redirect.searchParams.set("next", next);
+  const { data: generated, error: linkError } = await auth.admin.auth.admin.generateLink({
+    type: "recovery",
+    email: authUser.user.email,
+    options: { redirectTo: redirect.toString() },
+  });
+  if (linkError || !generated.properties.action_link) return responseError(linkError ?? new Error("Não foi possível gerar o link de recuperação."), 400);
+
+  let actionLink: string;
+  try {
+    const parsedLink = new URL(generated.properties.action_link);
+    if (parsedLink.protocol !== "https:" || parsedLink.origin !== new URL(supabaseUrl).origin) throw new Error("Invalid recovery link origin");
+    actionLink = parsedLink.toString();
+  } catch {
+    return responseError(new Error("Não foi possível validar o link de recuperação."), 500);
+  }
+
+  try {
+    const emailError = await sendResendEmail({ email: authUser.user.email, displayName: member.display_name, actionLink, purpose: "password-recovery" });
+    if (emailError) return responseError(emailError, 502);
+  } catch {
+    return responseError(new Error("Não foi possível enviar o e-mail de recuperação. Tente novamente em instantes."), 502);
   }
   return NextResponse.json({ ok: true });
 }
@@ -154,6 +231,8 @@ export async function POST(request: Request) {
   const payload = await request.json().catch(() => null);
   const resend = resendInviteSchema.safeParse(payload);
   if (resend.success) return resendInvite(auth, resend.data.memberId);
+  const recovery = recoveryEmailSchema.safeParse(payload);
+  if (recovery.success) return sendPasswordRecovery(auth, recovery.data.memberId);
 
   const parsed = memberSchema.safeParse(payload);
   if (!parsed.success) return responseError(parsed.error.issues[0]?.message);

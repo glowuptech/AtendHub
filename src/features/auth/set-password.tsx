@@ -7,7 +7,7 @@ import { ArrowRight, Layers2, LoaderCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
-type FirstAccess = { displayName: string; email: string; pending: boolean };
+type FirstAccess = { displayName: string; email: string; pending: boolean; passwordRecovery: boolean };
 const fetcher = async (url: string): Promise<FirstAccess> => {
   const response = await fetch(url, { cache: "no-store" });
   const body = await response.json();
@@ -70,23 +70,23 @@ export function SetPasswordPage() {
       </section>
       <section className="access-form-panel" aria-label="Definir senha">
         <div className="access-form-card">
-          <p className="eyebrow">PRIMEIRO ACESSO</p>
-          <h2>Definir senha</h2>
+          <p className="eyebrow">{data?.passwordRecovery ? "RECUPERAÇÃO DE ACESSO" : "PRIMEIRO ACESSO"}</p>
+          <h2>{data?.passwordRecovery ? "Redefinir senha" : "Definir senha"}</h2>
           {isLoading ? <p role="status">Validando seu convite…</p> : null}
           {error ? <><p role="alert" className="field-error">{error.message}</p><p>O link pode ter expirado ou já ter sido usado. Solicite um novo convite ao administrador.</p><Link className="button button-outline" href="/login">Ir para o login</Link></> : null}
-          {!isLoading && !error && data && !data.pending ? <><p>Este primeiro acesso já foi concluído. Entre com seu e-mail e senha.</p><Link className="button button-outline" href={loginHref}>Ir para o login <ArrowRight size={16} /></Link></> : null}
-          {!isLoading && !error && data?.pending && !completed ? <>
-            <p className="muted">Olá, {data.displayName}. Crie uma senha para concluir seu primeiro acesso.</p>
+          {!isLoading && !error && data && !data.pending && !data.passwordRecovery ? <><p>Este link de acesso não está ativo ou já expirou. Peça ao administrador para enviar um novo e-mail de recuperação ou entre com sua senha atual.</p><Link className="button button-outline" href={loginHref}>Ir para o login <ArrowRight size={16} /></Link></> : null}
+          {!isLoading && !error && data && (data.pending || data.passwordRecovery) && !completed ? <>
+            <p className="muted">{data.passwordRecovery ? "Escolha uma nova senha para sua conta." : `Olá, ${data.displayName}. Crie uma senha para concluir seu primeiro acesso.`}</p>
             <form noValidate onSubmit={submit}>
               <label htmlFor="new-password">Nova senha<input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={72} required /></label>
               <label htmlFor="confirm-password">Confirmar senha<input id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={12} maxLength={72} required /></label>
               <small>Use pelo menos 12 caracteres.</small>
               {formError ? <p role="alert" className="field-error">{formError}</p> : null}
-              <Button type="submit" disabled={saving}>{saving ? <><LoaderCircle data-icon="inline-start" className="animate-spin" />Salvando…</> : <>Salvar senha <ArrowRight data-icon="inline-end" /></>}</Button>
+              <Button type="submit" disabled={saving}>{saving ? <><LoaderCircle data-icon="inline-start" className="animate-spin" />Salvando…</> : <>{data.passwordRecovery ? "Atualizar senha" : "Salvar senha"} <ArrowRight data-icon="inline-end" /></>}</Button>
             </form>
-            <p className="access-stage">Convite enviado para {data.email}</p>
+            <p className="access-stage">{data.passwordRecovery ? `Recuperação enviada para ${data.email}` : `Convite enviado para ${data.email}`}</p>
           </> : null}
-          {completed ? <><p role="status">Senha criada. Agora entre usando seu e-mail e a nova senha.</p>{signOutWarning ? <p className="field-error">Não foi possível encerrar a sessão automaticamente. Use o botão abaixo para continuar.</p> : null}<Link className="button button-primary" href={loginHref}>Ir para o login <ArrowRight size={16} /></Link></> : null}
+          {completed ? <><p role="status">{data?.passwordRecovery ? "Senha atualizada." : "Senha criada."} Agora entre usando seu e-mail e a nova senha.</p>{signOutWarning ? <p className="field-error">Não foi possível encerrar a sessão automaticamente. Use o botão abaixo para continuar.</p> : null}<Link className="button button-primary" href={loginHref}>Ir para o login <ArrowRight size={16} /></Link></> : null}
         </div>
       </section>
     </main>
