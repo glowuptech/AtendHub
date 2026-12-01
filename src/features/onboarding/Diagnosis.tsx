@@ -2,6 +2,7 @@
 import useSWR from "swr";
 import { Card, NavButton } from "@/components/layout/shared";
 import { Button } from "@/components/ui/button";
+import { PublishDiagnosis } from "./PublishDiagnosis";
 import { loadOnboarding } from "./records";
 import { summarizeInterview } from "./diagnosis";
 import styles from "./diagnosis.module.css";
@@ -76,6 +77,7 @@ export function Diagnosis({
           className={styles.progress}
         />
       </Card>
+      <PublishDiagnosis clientId={clientId} choices={sections.flatMap(s => s.entries.filter(e => e.answer && !e.pending).map(e => ({section:s.title,question:e.question,answer:e.answer})))} />
       <Card title="Decisões para o planejamento">
         <NavButton href={`/app/planejamento-campanhas?clientId=${clientId}`}>Abrir planejamento VIDA</NavButton>
         <div className={styles.grid}>
