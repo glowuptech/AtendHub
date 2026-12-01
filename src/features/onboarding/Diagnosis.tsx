@@ -1,6 +1,6 @@
 "use client";
 import useSWR from "swr";
-import { Card } from "@/components/layout/shared";
+import { Card, NavButton } from "@/components/layout/shared";
 import { Button } from "@/components/ui/button";
 import { loadOnboarding } from "./records";
 import { summarizeInterview } from "./diagnosis";
@@ -77,6 +77,7 @@ export function Diagnosis({
         />
       </Card>
       <Card title="Decisões para o planejamento">
+        <NavButton href={`/app/planejamento-campanhas?clientId=${clientId}`}>Abrir planejamento VIDA</NavButton>
         <div className={styles.grid}>
           {priorities.map((p) => {
             const s = sections.find((row) => row.id === p.id)!;

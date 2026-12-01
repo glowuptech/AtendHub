@@ -17,6 +17,7 @@ import {
 } from "./model";
 import { money } from "./workspace";
 import { endpoint, requestMedia } from "./transport";
+import { VidaStarter } from "./VidaStarter";
 import { MediaAssistant } from "./assistant";
 
 type Changes = Partial<Plan["stages"][Stage]>;
@@ -274,6 +275,7 @@ function PlanEditor({
   return (
     <form onSubmit={save} className="paid-workspace">
       <Card title={plan.id ? plan.name : "Novo planejamento"}>
+        {!plan.id && canEdit && !pending && <VidaStarter plan={plan} onApply={next => {setPlan(next); setNotice("Template aplicado. Revise o período e salve o plano.");}} />}
         <fieldset disabled={!canEdit || pending}>
           <label>
             Nome do plano
