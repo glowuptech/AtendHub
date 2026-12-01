@@ -3389,6 +3389,12 @@ tbody tr:hover {
 .team-page .section-caption {
   flex-wrap: wrap;
 }
+.team-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .team-note {
   padding: 12px 14px;
   border: 1px solid var(--border-subtle);
