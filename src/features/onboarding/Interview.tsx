@@ -9,11 +9,15 @@ import { loadOnboarding, type Saved } from "./records";
 export function Interview({
   clientId,
   initialSection,
+  portal = false,
 }: {
   clientId: string;
+  portal?: boolean;
   initialSection?: string;
 }) {
-  const url = `/api/clients/${clientId}/onboarding`;
+  const url = portal
+    ? "/portal-data/onboarding"
+    : `/api/clients/${clientId}/onboarding`;
   const { data, error, mutate } = useSWR(url, loadOnboarding, {
     revalidateOnFocus: false,
   });
@@ -32,6 +36,7 @@ export function Interview({
     );
   return (
     <Editor
+      portal={portal}
       initial={data}
       initialSection={initialSection}
       url={url}
@@ -45,8 +50,10 @@ function Editor({
   initialSection,
   url,
   onSaved,
+  portal,
 }: {
   initial: Saved[];
+  portal: boolean;
   initialSection?: string;
   url: string;
   onSaved: (items: Saved[]) => void;
@@ -70,6 +77,11 @@ function Editor({
   const [draft, setDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const received = useSWR(
+    portal ? null : url + "/contributions",
+    loadOnboarding,
+  );
+  const contribution = received.data?.find((r) => r.section === section.id);
   const answers = draft ?? current?.answers ?? section.questions.map(() => "");
   useEffect(() => {
     if (!draft) return;
@@ -105,7 +117,11 @@ function Editor({
         setRecords(updated);
         onSaved(updated);
         setDraft(null);
-        setMessage("Rascunho salvo.");
+        setMessage(
+          portal
+            ? "Respostas salvas e disponíveis para a gestão revisar."
+            : "Rascunho salvo.",
+        );
       } catch (err) {
         setMessage(
           err instanceof Error
@@ -140,6 +156,52 @@ function Editor({
       </label>
       <h3>{section.title}</h3>
       <p className="muted">{section.hint}</p>
+      {portal && (
+        <p>
+          As respostas salvas são compartilhadas com a gestão da clínica por
+          seção.
+        </p>
+      )}
+      {!portal && received.error && (
+        <p role="alert">
+          Falha ao consultar respostas do portal.{" "}
+          <Button variant="ghost" onClick={() => received.mutate()}>
+            Tentar novamente
+          </Button>
+        </p>
+      )}
+      {contribution && (
+        <details>
+          <summary>
+            Revisar respostas da clínica · versão {contribution.revision}
+          </summary>
+          {section.questions.map(
+            (q, i) =>
+              contribution.answers[i] && (
+                <article key={q}>
+                  <strong>{q}</strong>
+                  <p style={{ whiteSpace: "pre-wrap" }}>
+                    {contribution.answers[i]}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || answers[i] === contribution.answers[i]}
+                    onClick={() =>
+                      setDraft(
+                        answers.map((v, j) =>
+                          j === i ? contribution.answers[i] : v,
+                        ),
+                      )
+                    }
+                  >
+                    Usar na entrevista
+                  </Button>
+                </article>
+              ),
+          )}
+        </details>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
