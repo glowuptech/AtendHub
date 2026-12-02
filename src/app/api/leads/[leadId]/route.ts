@@ -1,3 +1,4 @@
+import { historicalOptions, type AnswerVersion, type LeadAnswer } from "@/features/leads/answer-label";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/supabase/organization-admin";
@@ -59,8 +60,21 @@ export async function GET(_request: Request, context: { params: Promise<{ leadId
     scoped("atendhub_inbox_conversations", "id").order("last_message_at", { ascending: false, nullsFirst: false }),
     auth.supabase.from("atendhub_clients").select("id,name").eq("id", lead.client_id).eq("organization_id", auth.organizationId).maybeSingle(),
   ]);
-  return NextResponse.json({ ...lead, client: client.data, events: events.data, responses: responses.data,
+  const rows = responses.data as unknown as LeadAnswer[] | null;
+  const versionIds = [...new Set((rows ?? [])
+    .filter(row => !row.question_snapshot?.options?.length && (typeof row.value === "string" || Array.isArray(row.value)))
+    .map(row => row.form_version_id ?? lead.form_version_id)
+    .filter((id): id is string => typeof id === "string"))];
+  const versions = versionIds.length ? await auth.supabase.from("atendhub_form_versions")
+    .select("id,fields:definition->fields,steps:definition->version->steps")
+    .eq("organization_id", auth.organizationId).eq("client_id", lead.client_id)
+    .in("id", versionIds).returns<AnswerVersion[]>() : { data: [], error: null };
+  const byId = new Map((versions.data ?? []).map(version => [version.id, version]));
+  const labeled = rows?.map(row => ({ ...row, question_snapshot: { ...row.question_snapshot,
+    options: historicalOptions(row, byId.get(row.form_version_id ?? lead.form_version_id)) } }));
+  return NextResponse.json({ ...lead, client: client.data, events: events.data, responses: labeled,
     conversations: conversations.data, warnings: [
+      ...(versions.error ? ["Não foi possível recuperar os textos das opções da versão original."] : []),
       ...(events.error ? ["Não foi possível carregar o histórico de movimentações."] : []),
       ...(responses.error ? ["Não foi possível carregar as respostas do formulário."] : []),
       ...(conversations.error ? ["Não foi possível consultar as conversas."] : []),

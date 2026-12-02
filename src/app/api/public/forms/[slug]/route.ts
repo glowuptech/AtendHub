@@ -121,7 +121,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
   }
   const supabase = integrationAdmin();
   const responses = steps.filter((step) => answers[step.question.id] !== undefined).map((step) => ({
-    question_id: step.question.id, question_snapshot: step.question, value: answers[step.question.id],
+    question_id: step.question.id, question_snapshot: { ...step.question, options: fields.find(field => field.id === step.question.fieldDefinitionId)?.options.map(({ id, label }) => ({ id, label })) ?? [] }, value: answers[step.question.id],
   }));
   const { data: leadId, error } = await supabase.rpc("atendhub_capture_form_answers", {
     p_form: form.id, p_version: version.id, p_key: parsed.data.idempotencyKey,

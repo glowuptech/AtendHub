@@ -1,4 +1,5 @@
 "use client";
+import { formatAnswer } from "../answer-label";
 import { useState } from "react";
 import { useInboxMessages } from "@/features/inbox/hooks";
 import { BookingConversationPreview } from "@/features/inbox/components/booking-conversation-preview";
@@ -89,23 +90,7 @@ export function PersistedLeadDetail({
         {lead.responses?.length ? (
           lead.responses.map((response) => {
             const snapshot = response.question_snapshot ?? {};
-            const value = Array.isArray(response.value)
-              ? response.value
-                  .map(
-                    (item) =>
-                      snapshot.options?.find((option) => option.id === item)
-                        ?.label ?? String(item),
-                  )
-                  .join(", ")
-              : response.value === null ||
-                  response.value === undefined ||
-                  response.value === ""
-                ? "Não informado"
-                : typeof response.value === "boolean"
-                  ? response.value
-                    ? "Sim"
-                    : "Não"
-                  : String(response.value);
+            const value = formatAnswer(response.value, snapshot.options);
             return (
               <div className="field-row" key={response.id}>
                 <div>
