@@ -42,3 +42,11 @@ it("preserva a mensagem personalizada da clínica", () => {
   const message = "Entraremos em contato para agendar seu teste.";
   expect(completionMessage(message)).toBe(message);
 });
+
+it.each([["40001",409],["23505",409],["42501",403],["XX000",500]])("identifica erro %s e retorna protocolo de suporte",async(code,status)=>{
+  const form=makePersistedPathForm();
+  auth.mockResolvedValue({organizationId:form.organizationId,supabase:{rpc:vi.fn().mockResolvedValue({error:{code,message:""}})}});
+  const response=await saveForm(new Request("http://localhost/api/forms",{method:"PUT",body:JSON.stringify({form})}),form.id);
+  expect(response?.status).toBe(status);
+  expect(await response?.json()).toMatchObject({code,supportId:expect.any(String),error:expect.any(String)});
+});

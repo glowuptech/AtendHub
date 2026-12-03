@@ -48,7 +48,7 @@ import {
 } from "../services/path-diagnostics";
 import { PathDiagnostics } from "./path-diagnostics";
 import { settingsOf } from "../services/settings";
-import { copyStep } from "../services/duplicate-form";
+import { copyStep, duplicateForm } from "../services/duplicate-form";
 import { ButtonEventsEditor } from "./button-events-editor";
 import { FormWizard } from "./wizard";
 const typeLabels: Record<FieldType, string> = {
@@ -294,6 +294,11 @@ export function EditorWorkspace({
   const latestDraft = useRef(draft);
   const receivedSource = useRef(source);
   const hasLocalChanges = useRef(false);
+  const [failure,setFailure] = useState("");
+  const [canCopy,setCanCopy] = useState(false);
+  const [copyUrl,setCopyUrl] = useState("");
+  const copyIds = useRef<{id:string;version:string} | null>(null);
+  const errorBox = useRef<HTMLDivElement>(null);
   const saveLock = useRef(false);
   const fields = draft.fields;
   const [section, setSection] = useState("");
@@ -421,9 +426,29 @@ export function EditorWorkspace({
       steps: version.steps.map((s) => (s.id === id ? { ...s, ...change } : s)),
     });
   }
+  async function saveRecoveryCopy() {
+    if (saveLock.current) return;
+    saveLock.current = true;
+    setSaving(true);
+    try {
+      copyIds.current ??= { id: crypto.randomUUID(), version: crypto.randomUUID() };
+      const { id, version } = copyIds.current;
+      const copy = duplicateForm(draft, id, version);
+      const response = await fetch("/api/forms", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ form:copy, publish:false }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error([result.error, result.supportId].filter(Boolean).join(" · ") || "Falha ao salvar a cópia.");
+      setCopyUrl(`/app/clientes/${clientId}/formularios/${id}/editar`);
+      setFailure("Cópia salva como rascunho. Abra a cópia para continuar editando.");
+      setCanCopy(false);
+      void mutate(`/api/forms?clientId=${encodeURIComponent(clientId)}`);
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : "Falha ao salvar a cópia.");
+    } finally { setSaving(false); saveLock.current=false; }
+  }
   async function save(snapshot = false) {
     if (saveLock.current) return;
     saveLock.current = true;
+    setFailure(""); setCanCopy(false); setCopyUrl(""); setNotice("");
     const submittedDraft = draft;
     const submittedVersion = submittedDraft.versions.find(
       (item) => item.id === submittedDraft.activeVersionId,
@@ -452,11 +477,11 @@ export function EditorWorkspace({
           }),
         },
       );
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(
-          result.error ?? "Não foi possível salvar o formulário.",
-        );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setCanCopy(response.status === 409);
+        throw new Error([result.error || `Falha ao salvar (HTTP ${response.status}).`,result.supportId && `Suporte: ${result.supportId}`].filter(Boolean).join(" "));
+      }
       const returnedVersion = (result as FormDefinition).versions?.find(
         (item) => item.id === result.activeVersionId,
       );
@@ -552,7 +577,8 @@ export function EditorWorkspace({
         request: requestSnapshot,
         error: message,
       });
-      setNotice(message);
+      setFailure(message);
+      requestAnimationFrame(() => errorBox.current?.focus());
     } finally {
       saveLock.current = false;
       setSaving(false);
@@ -577,6 +603,12 @@ export function EditorWorkspace({
         <Button variant="outline" disabled={frozen || saving} onClick={() => save()}>
           Salvar rascunho
         </Button>
+        {failure && <div role="alert" tabIndex={-1} ref={errorBox} className="form-save-error">
+          <strong>{copyUrl ? "Rascunho de recuperação" : "O formulário não foi salvo"}</strong>
+          <p>{failure}</p>
+          {canCopy && <Button variant="outline" disabled={saving} onClick={saveRecoveryCopy}>Salvar minhas alterações em uma cópia</Button>}
+          {copyUrl && <NavButton href={copyUrl}>Abrir cópia salva</NavButton>}
+        </div>}
         <span className="muted">
           {saved
             ? "Alterações salvas"

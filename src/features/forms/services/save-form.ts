@@ -6,7 +6,6 @@ import {
   type FormVersion,
 } from "@/domain/schemas";
 import { sessionOrganizationContext } from "@/lib/supabase/organization-session";
-import { apiError } from "@/lib/supabase/organization-admin";
 import { validateRouting } from "./routing";
 import { completionMessage } from "./completion";
 import { persistedForm } from "./persisted-form";
@@ -60,17 +59,18 @@ export async function saveForm(request: Request, existingId?: string) {
     expectedUpdatedAt,
   );
   if (error) {
-    if (error.code === "40001" || error.code === "23505")
-      return NextResponse.json(
-        {
-          error:
-            error.code === "40001"
-              ? "O formulário mudou. Reabra o editor antes de salvar."
-              : "O endereço ou a versão já está em uso. Confira o formulário antes de salvar.",
-        },
-        { status: 409 },
-      );
-    return apiError(error, 409);
+    const supportId = crypto.randomUUID();
+    const status = error.code === "40001" || error.code === "23505" ? 409
+      : error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 500;
+    const reason = error.code === "40001"
+      ? "A versão aberta ficou desatualizada ou o formulário foi arquivado. Você pode guardar suas edições em uma cópia."
+      : error.code === "23505"
+        ? (/slug/i.test(error.message) ? "Este endereço público já está em uso. Altere o endereço do formulário e salve novamente." : "Já existe um registro com esse endereço ou versão. Confira o endereço ou guarde suas edições em uma cópia.")
+        : status === 403 ? "Sua conta não tem permissão para salvar este formulário."
+        : status === 404 ? "O formulário não está disponível para esta sessão."
+        : "O servidor não conseguiu gravar o formulário. Tente novamente.";
+    console.error("[atendhub] form-save", { supportId, formId:form.id, code:error.code, status, publish });
+    return NextResponse.json({ error: reason, code:error.code, supportId }, {status});
   }
   return NextResponse.json(persistedForm(data.form, data.versions), {
     status: existingId ? 200 : 201,
