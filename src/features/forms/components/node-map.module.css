@@ -1,0 +1,91 @@
+.wrapper {
+  margin: 1rem 0;
+}
+.scroll {
+  overflow: auto;
+  max-height: 65vh;
+  border: 1px solid #d8d9e8;
+  border-radius: 0.8rem;
+  background: #f6f5fb;
+}
+.canvas {
+  position: relative;
+  width: 810px;
+  background-image: radial-gradient(#d6d2e6 1px, transparent 1px);
+  background-size: 15px 15px;
+}
+.canvas svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: #7958aa;
+  stroke-width: 2;
+}
+.canvas header,
+.node {
+  position: absolute;
+  width: 200px;
+  box-sizing: border-box;
+}
+.canvas header {
+  font-weight: 650;
+  line-height: 1.2;
+  max-height: 65px;
+  overflow: auto;
+}
+.node {
+  height: 60px;
+  border: 1px solid #b5abc9;
+  border-radius: 0.6rem;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.45rem 0.8rem;
+  line-height: 1.15;
+}
+.node small {
+  font-size: 0.7rem;
+  color: #655773;
+}
+.node span {
+  overflow: auto;
+  font-size: 0.84rem;
+}
+.input,
+.output {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 2px solid #7651ae;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.input {
+  left: -9px;
+  background: white;
+}
+.output {
+  right: -9px;
+  background: #7651ae;
+}
+.output[aria-pressed="true"] {
+  outline: 3px solid #c5a6ed;
+}
+.warning {
+  padding: 0.8rem 1rem;
+  background: #fff3da;
+  color: #614117;
+  border-radius: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.warning button {
+  font-weight: bold;
+  text-decoration: underline;
+}

@@ -462,8 +462,14 @@ export function EditorWorkspace({
     setLastSave({ status: "enviando", request: requestSnapshot });
     setSaving(true);
     try {
-      if (snapshot && submittedVersion)
-        validateRouting(submittedVersion, submittedDraft.fields);
+      if (snapshot && submittedVersion) {
+        try {
+          validateRouting(submittedVersion, submittedDraft.fields);
+        } catch (cause) {
+          setSection("flow");
+          throw cause;
+        }
+      }
       const response = await fetch(
         persistedId ? `/api/forms/${persistedId}` : "/api/forms",
         {

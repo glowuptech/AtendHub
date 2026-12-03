@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { CustomFieldDefinition, FormVersion } from "@/domain/schemas";
 import { Button } from "@/components/ui/button";
+import { NodeMap } from "./node-map";
 import { routingSnapshot } from "../services/path-diagnostics";
 import { Card } from "@/components/layout/shared";
 import {
@@ -122,6 +123,7 @@ export function FlowEditor({
           ))}
         </select>
       </label>
+      <NodeMap version={version} fields={fields} onChange={onChange} />
       {!candidates.length && (
         <p>
           Adicione uma pergunta de seleção única ou por imagens no bloco
