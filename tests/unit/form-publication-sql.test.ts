@@ -11,7 +11,8 @@ beforeAll(async () => {
   await db.exec(`
     create role anon; create role authenticated; create role service_role; create schema auth;
     create function auth.uid() returns uuid language sql as $$ select '00000000-0000-4000-8000-000000000001'::uuid $$;
-    create table atendhub_team_members(id uuid, organization_id uuid, status text);
+    create table atendhub_team_members(id uuid, organization_id uuid, status text, role text default 'super_admin');
+    create table atendhub_professionals(id uuid, organization_id uuid, client_id uuid);
     create table atendhub_clients(id uuid, organization_id uuid);
     create table atendhub_forms(id uuid primary key, organization_id uuid, client_id uuid, doctor_id uuid,
       name text, description text, slug text unique, status text, active_version_id uuid, updated_at timestamptz default now());
@@ -24,7 +25,7 @@ beforeAll(async () => {
       question_id uuid, question_snapshot jsonb, value jsonb, unique(lead_id,question_id));
   `);
   await db.query(
-    "insert into atendhub_team_members values(auth.uid(),$1,'active')",
+    "insert into atendhub_team_members(id,organization_id,status) values(auth.uid(),$1,'active')",
     [form.organizationId],
   );
   await db.query("insert into atendhub_clients values($1,$2)", [
@@ -37,6 +38,9 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+});
+beforeAll(async () => {
+  await db.exec(readFileSync("supabase/migrations/20261203090000_form_save_super_admin.sql","utf8"));
 });
 afterAll(() => db.close());
 
@@ -129,4 +133,20 @@ it("mantém a publicação anônima durante a edição e grava apenas as respost
   expect(
     (await db.query("select capture_status from atendhub_leads")).rows,
   ).toEqual([{ capture_status: "completed" }]);
+});
+
+it("salva com a sessão authenticated sem escrita direta e limita o fluxo administrativo ao escopo autorizado",async()=>{
+  const id=crypto.randomUUID(), v={...version,id:crypto.randomUUID(),number:1};
+  const args=[form.organizationId,form.clientId,id,true,{name:"Teste",slug:"teste-admin"},v,[],false,null];
+  const call=(admin:boolean,params:unknown[])=>db.query("select public."+ (admin?"atendhub_admin_save_form_version":"atendhub_save_form_version")+"($1,$2,$3,$4,$5,$6,$7,$8,$9)",params);
+  await db.exec("set role authenticated");
+  try {
+    await expect(call(false,args)).rejects.toMatchObject({code:"42501"});
+    await expect(call(true,args)).resolves.toBeDefined();
+    await expect(call(true,args.map((x,i)=>i===3?false:i===7?true:x))).resolves.toBeDefined();
+    await expect(call(true,args.map((x,i)=>i===0?crypto.randomUUID():x))).rejects.toMatchObject({code:"42501"});
+    await expect(call(true,args.map((x,i)=>i===1?crypto.randomUUID():x))).rejects.toMatchObject({code:"42501"});
+    await db.exec("reset role; update atendhub_team_members set role='manager'; set role authenticated;");
+    await expect(call(true,args)).rejects.toMatchObject({code:"42501"});
+  } finally {await db.exec("reset role");}
 });

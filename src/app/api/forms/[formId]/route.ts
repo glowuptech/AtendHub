@@ -98,6 +98,8 @@ export async function POST(
       copy.versions[0],
       true,
       false,
+      undefined,
+      auth.role,
     );
     if (error?.code === "23505") {
       // A response can be lost after the transaction commits. Reopen that same copy on retry.

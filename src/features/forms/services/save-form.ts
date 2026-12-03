@@ -57,6 +57,7 @@ export async function saveForm(request: Request, existingId?: string) {
     !existingId,
     publish,
     expectedUpdatedAt,
+    auth.role,
   );
   if (error) {
     const supportId = crypto.randomUUID();
@@ -82,16 +83,17 @@ type AuthorizedSession = Exclude<
   { error: unknown }
 >;
 
-export function writeFormVersion(
+export async function writeFormVersion(
   supabase: AuthorizedSession["supabase"],
   form: FormDefinition,
   version: FormVersion,
   create: boolean,
   publish: boolean,
   expectedUpdatedAt?: string | null,
+  role?: string,
 ) {
   const { id, clientId, name, slug, description, doctorId, fields } = form;
-  return supabase.rpc("atendhub_save_form_version", {
+  const args = {
     p_org: form.organizationId,
     p_client: clientId,
     p_form: id,
@@ -101,5 +103,9 @@ export function writeFormVersion(
     p_fields: fields,
     p_publish: publish,
     p_expected_update: expectedUpdatedAt ?? null,
-  });
+  };
+  const result = await supabase.rpc("atendhub_save_form_version", args);
+  if (result.error?.code === "42501" && role === "super_admin")
+    return supabase.rpc("atendhub_admin_save_form_version", args);
+  return result;
 }
