@@ -46,7 +46,7 @@ export function Inbox() {
     [operation, setOperation] = useState("all"),
     [connection, setConnection] = useState("all"),
     [stage, setStage] = useState("all");
-  const [mobileChat, setMobileChat] = useState(false),
+  const [mobileChat, setMobileChat] = useState(Boolean(selectedLead)),
     [wide, setWide] = useState(false),
     [showContext, setShowContext] = useState(true),
     [drawer, setDrawer] = useState(false);

@@ -22,8 +22,9 @@ async function fetcher<T>(url: string): Promise<T> {
 }
 
 // Polling is the fallback transport; Realtime can replace it without changing callers.
-export function useInboxConversations() {
-  return useSWR<InboxConversation[]>("/api/inbox/conversations", fetcher, {
+export function useInboxConversations(enabled = true) {
+  return useSWR<InboxConversation[]>(enabled ? "/api/inbox/conversations" : null, fetcher, {
+    refreshWhenHidden: true,
     refreshInterval: 5000,
     revalidateOnFocus: true,
   });

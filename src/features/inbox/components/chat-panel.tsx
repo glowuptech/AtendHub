@@ -79,11 +79,24 @@ export function ChatPanel({
     }
   }, [draft]);
   useEffect(() => {
-    const key = `${conversation.id}:${conversation.unreadCount}`;
-    if (!conversation.unreadCount || readMark.current === key) return;
-    readMark.current = key;
-    markRead(conversation.id).then(() => globalMutate(CONVERSATIONS_KEY));
-  }, [conversation.id, conversation.unreadCount]);
+    function markVisible() {
+      if (document.visibilityState !== "visible" || !document.hasFocus() || !history.current?.getClientRects().length) return;
+      const key = [conversation.id, conversation.lastInboundAt, conversation.unreadCount].join(":");
+      if (!conversation.unreadCount || readMark.current === key) return;
+      readMark.current = key;
+      markRead(conversation.id).then(() => globalMutate(CONVERSATIONS_KEY));
+    }
+    markVisible();
+    const observer = new ResizeObserver(markVisible);
+    if (history.current) observer.observe(history.current);
+    document.addEventListener("visibilitychange", markVisible);
+    window.addEventListener("focus", markVisible);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", markVisible);
+      window.removeEventListener("focus", markVisible);
+    };
+  }, [conversation.id, conversation.lastInboundAt, conversation.unreadCount]);
 
   async function dispatch(requestId: string, body: string) {
     const result = await sendMessage(conversation.id, requestId, body);

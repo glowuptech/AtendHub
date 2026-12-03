@@ -25,6 +25,8 @@ import { appHomePath } from "@/features/auth/navigation";
 import { clientOperations } from "@/features/clients/operation";
 import { useDemo } from "./demo-context";
 
+import { useInboxConversations } from "@/features/inbox/hooks";
+import { InboxAlerts, UnreadBadge } from "@/features/inbox/components/inbox-alerts";
 import { DemoNotice } from "./shared";
 export function Shell({
   children,
@@ -34,6 +36,8 @@ export function Shell({
   portal?: boolean;
 }) {
   const { clientId, setClientId, authorizedClients: remoteClients } = useDemo();
+  const inbox = useInboxConversations(!portal);
+  const unread = inbox.data?.reduce((count, row) => count + row.unreadCount, 0) ?? 0;
   const pathname = usePathname(),
     router = useRouter();
   const [open, setOpen] = useState(false);
@@ -193,6 +197,7 @@ export function Shell({
                 >
                   <Icon size={18} />
                   <span>{label}</span>
+                  {href === "/app/inbox" && <UnreadBadge count={unread} />}
                 </Link>
               ))}
             </nav>
@@ -277,6 +282,7 @@ export function Shell({
             </span>
           </div>
           <div className="topbar-controls">
+            {!portal && <InboxAlerts conversations={inbox.data} unread={unread} />}
             {systemPage ? (
               <span className="badge badge-neutral">
                 {pathname === "/app/inbox"

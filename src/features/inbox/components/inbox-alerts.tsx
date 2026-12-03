@@ -1,0 +1,173 @@
+"use client";
+import { Bell } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { InboxConversation } from "../model";
+import { newArrivals } from "../services/arrival";
+import styles from "./inbox-alerts.module.css";
+
+export function UnreadBadge({ count }: { count: number }) {
+  return count > 0 ? (
+    <b className={styles.badge} aria-label={count + " mensagens não lidas"}>
+      {count > 99 ? "99+" : count}
+    </b>
+  ) : null;
+}
+const soundKey = "atendhub.inbox.sound";
+const notifyKey = "atendhub.inbox.desktop";
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key) === "on";
+  } catch {
+    return false;
+  }
+}
+function remember(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? "on" : "off");
+  } catch {
+    /* Current tab still applies the choice. */
+  }
+}
+export function InboxAlerts({
+  conversations,
+  unread,
+}: {
+  conversations?: InboxConversation[];
+  unread: number;
+}) {
+  const previous = useRef<InboxConversation[] | undefined>(undefined);
+  const audio = useRef<HTMLAudioElement>(null);
+  const [sound, setSound] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    setSound(preference(soundKey));
+    setDesktop(
+      preference(notifyKey) &&
+        "Notification" in window &&
+        Notification.permission === "granted",
+    );
+  }, []);
+  useEffect(() => {
+    if (!unread) return;
+    const title = document.title;
+    const next = "(" + unread + ") " + title;
+    document.title = next;
+    return () => {
+      if (document.title === next) document.title = title;
+    };
+  }, [unread]);
+  useEffect(() => {
+    if (!conversations) return;
+    const incoming = newArrivals(previous.current, conversations);
+    previous.current = conversations;
+    if (!incoming.length) return;
+    if (sound && audio.current) {
+      audio.current.currentTime = 0;
+      void audio.current
+        .play()
+        .catch(() =>
+          setNotice("Clique em testar som para liberar o áudio nesta aba."),
+        );
+    }
+    if (
+      desktop &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      try {
+        const alert = new Notification("AtendHub · Nova mensagem no Inbox", {
+          body: "Abra o Inbox para consultar.",
+          tag: "atendhub-inbox",
+          silent: true,
+        });
+        alert.onclick = () => {
+          window.focus();
+          window.location.assign(
+            "/app/inbox?leadId=" + encodeURIComponent(incoming[0].leadId),
+          );
+          alert.close();
+        };
+      } catch {
+        setNotice("Este navegador não conseguiu exibir o aviso de mensagem.");
+      }
+    }
+  }, [conversations, sound, desktop]);
+  async function testSound() {
+    try {
+      if (!audio.current) return;
+      audio.current.currentTime = 0;
+      await audio.current.play();
+      setSound(true);
+      remember(soundKey, true);
+      setNotice("Som ativado.");
+    } catch {
+      setNotice(
+        "O navegador bloqueou o áudio. Confira a permissão de som do site.",
+      );
+    }
+  }
+  async function toggleDesktop() {
+    if (desktop) {
+      setDesktop(false);
+      remember(notifyKey, false);
+      return;
+    }
+    if (!("Notification" in window)) {
+      setNotice("Este navegador não oferece notificações nesta página.");
+      return;
+    }
+    try {
+      const granted = (await Notification.requestPermission()) === "granted";
+      setDesktop(granted);
+      remember(notifyKey, granted);
+      setNotice(
+        granted
+          ? "Avisos do navegador ativados."
+          : "Para receber avisos, permita notificações nas configurações do site.",
+      );
+    } catch {
+      setNotice("O navegador não permitiu ativar as notificações.");
+    }
+  }
+  return (
+    <details className={styles.root}>
+      <summary
+        aria-label={`Notificações do Inbox, ${unread} mensagens não lidas`}
+      >
+        <Bell size={18} />
+        <UnreadBadge count={unread} />
+      </summary>
+      <div className={styles.panel}>
+        <strong>Notificações do Inbox</strong>
+        <a href="/app/inbox">
+          {unread
+            ? `Abrir Inbox · ${unread} não lidas`
+            : "Abrir Inbox · nenhuma não lida"}
+        </a>
+        <button type="button" onClick={testSound}>
+          {sound ? "Testar som" : "Ativar som"}
+        </button>
+        {sound && (
+          <button
+            type="button"
+            onClick={() => {
+              setSound(false);
+              remember(soundKey, false);
+              setNotice("Som desativado.");
+            }}
+          >
+            Desativar som
+          </button>
+        )}
+        <button type="button" onClick={toggleDesktop}>
+          {desktop
+            ? "Desativar avisos do navegador"
+            : "Ativar avisos do navegador"}
+        </button>
+        <small role="status">{notice}</small>
+      </div>
+      <audio ref={audio} preload="auto" src="/sounds/inbox.mp3" />
+    </details>
+  );
+}
