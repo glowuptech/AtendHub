@@ -1,3 +1,4 @@
+import { visualFlowSchema } from "@/features/forms/services/visual-flow";
 import { z } from "zod";
 import { BillingSchema } from "./billing";
 import { buttonEventName, FormSettingsSchema } from "@/features/forms/services/settings";
@@ -219,17 +220,20 @@ export const StepSchema = z.object({
   question: QuestionSchema,
 });
 export const VersionSchema = z.object({
+  visualFlow: visualFlowSchema.optional(),
+  createdAt: z.string().optional(),
+  editedAt: z.iso.datetime({ offset:true }).optional(),
   settings: FormSettingsSchema.optional(),
   ...scoped,
   formId: Id,
   number: z.number().int().positive(),
   state: z.enum(["draft", "snapshot"]),
-  steps: z.array(StepSchema).min(1),
+  steps: z.array(StepSchema),
   paths: z.array(PathSchema).max(26).default([]),
   theme: z.enum(["prescrita", "sage"]),
   successMessage: z.string().min(2),
   destination: z.literal("demo_success"),
-});
+}).refine(v=>v.steps.length>0 || (v.state==="draft" && !!v.visualFlow),{message:"Adicione uma pergunta ao formulário.",path:["steps"]});
 export const FormSchema = z.object({
   doctorId: Id.nullable().default(null),
   fields: z.array(z.lazy(() => FieldSchema)).default([]),

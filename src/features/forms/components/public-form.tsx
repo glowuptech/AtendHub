@@ -71,17 +71,17 @@ export function PublicForm({
       if (
         !name ||
         ["Lead", "PageView"].includes(name) ||
-        trackedActions.current.has(action)
+        trackedActions.current.has(JSON.stringify([action,name]))
       )
         return;
-      trackedActions.current.add(action);
+      trackedActions.current.add(JSON.stringify([action,name]));
       if (tracking.trackStageUrls && name === "EtapaFormulario") return;
       const eventId = crypto.randomUUID();
       if (tracking.pixelId) {
         void fetch(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ click:click.current,eventType: "buttonConversion", versionId: version.id, action, eventId }),
+          body: JSON.stringify({ click:click.current,eventType: "buttonConversion", versionId: version.id, action, eventId, eventName:name }),
           keepalive: true,
         }).catch(() => {});
       }

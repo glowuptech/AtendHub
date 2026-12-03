@@ -1,3 +1,4 @@
+import {walkFlow} from "./visual-flow";
 import type {
   ClientScope,
   FormRepository,
@@ -184,6 +185,7 @@ export class MemoryCaptureRepository {
         !contact.phone.trim())
     )
       return null;
+    if(input.complete && v.visualFlow && !walkFlow(v,this.fields.list(f.clientId),input.answers).complete) throw Error("Conclua as perguntas do caminho selecionado.");
     const routedSteps = eligibleSteps(v, this.fields.list(f.clientId), input.answers);
     const allowedAnswers = new Set(routedSteps.map((step) => step.question.id));
     const sanitizedAnswers = Object.fromEntries(Object.entries(input.answers).filter(([questionId]) => allowedAnswers.has(questionId)));

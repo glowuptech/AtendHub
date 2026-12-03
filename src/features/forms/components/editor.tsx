@@ -38,6 +38,8 @@ import {
 import { QuestionOptions } from "./question-options";
 import { SettingsEditor } from "./settings-editor";
 import { EditorAccordion } from "./editor-accordion";
+import { FormInsights } from "./form-insights";
+import { VisualEditor } from "./visual-editor";
 import { FlowEditor } from "./flow-editor";
 import { commonQuestion, validateRouting } from "../services/routing";
 import {
@@ -168,6 +170,8 @@ function prepareEditorForm(
     if (receivedVersion.state === "snapshot") {
       displayedVersion = {
         ...structuredClone(receivedVersion),
+        createdAt: undefined,
+        editedAt: undefined,
         id: crypto.randomUUID(),
         number: Math.max(...form.versions.map((item) => item.number)) + 1,
         state: "draft",
@@ -301,7 +305,10 @@ export function EditorWorkspace({
   const errorBox = useRef<HTMLDivElement>(null);
   const saveLock = useRef(false);
   const fields = draft.fields;
-  const [section, setSection] = useState("");
+  const [section, setSection] = useState("studio");
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const [insightsOpen,setInsightsOpen]=useState(false);
+  const studioArea=useRef<HTMLDivElement>(null);
   const [activeStep, setActiveStep] = useState("");
   const [saving, setSaving] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState(source?.publishedSlug ?? (source?.status === "demo" ? source.slug : null));
@@ -466,7 +473,7 @@ export function EditorWorkspace({
         try {
           validateRouting(submittedVersion, submittedDraft.fields);
         } catch (cause) {
-          setSection("flow");
+          setSection(submittedVersion.visualFlow ? "studio" : "flow");
           throw cause;
         }
       }
@@ -509,7 +516,11 @@ export function EditorWorkspace({
         returnedVersion,
         result.fields ?? [],
       );
-      if (JSON.stringify(expectedLinks) !== JSON.stringify(returnedLinks)) {
+      // JSONB can reorder object keys. Compare the actual graph after persistence.
+      const sortedKeys = (_key: string, value: unknown) => value && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))) : value;
+      const graphConfirmed=JSON.stringify(submittedVersion?.visualFlow,sortedKeys)===JSON.stringify(returnedVersion?.visualFlow,sortedKeys);
+      if (!graphConfirmed || JSON.stringify(expectedLinks) !== JSON.stringify(returnedLinks)) {
         setLastSave({
           status: "resposta divergente",
           request: requestSnapshot,
@@ -604,7 +615,20 @@ export function EditorWorkspace({
           </NavButton>
         }
       />
+      <div className="actions studio-header">
+        <Badge>{publishedSlug ? "Publicado" : "Rascunho"}</Badge>
+        <Button variant="ghost" onClick={()=>setSection("identity")}>{client.doctors.find(d=>d.id===draft.doctorId)?.name ?? "Sem profissional específico"}</Button>
+        <Button variant="outline" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}>Histórico de versões</Button>
+        <Button variant="outline" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void studioArea.current?.requestFullscreen().catch(()=>setNotice("O navegador não permitiu ampliar o editor."))}}>Ampliar editor</Button>
+        {persistedId&&<Button variant="outline" aria-expanded={insightsOpen} onClick={()=>setInsightsOpen(!insightsOpen)}>Insights</Button>}
+        {publishedSlug && <PublicFormLink key={publishedSlug} origin={origin} slug={publishedSlug}/>}
+      </div>
+      {insightsOpen&&persistedId&&<FormInsights id={persistedId} versions={draft.versions}/>}
+      {historyOpen&&<section className="card"><h3>Histórico de versões</h3>
+        {draft.updatedAt&&<p>Última alteração · {new Date(draft.updatedAt).toLocaleString("pt-BR")}</p>}
+        {[...draft.versions].reverse().map(v=><p key={v.id}>Versão {v.number} · {v.state==="snapshot"?"Publicada":"Rascunho"}{v.editedAt?" · Salva em "+new Date(v.editedAt).toLocaleString("pt-BR"):v.createdAt&&" · Criada em "+new Date(v.createdAt).toLocaleString("pt-BR")}</p>)}</section>}
       <div className="actions editor-save-bar">
+        {frozen&&<Button onClick={()=>{const prepared=prepareEditorForm(draft,client);setDraft(prepared.form);setInitialEditorState(prepared);markDirty();setSection("studio")}}>Editar em novo rascunho</Button>}
         <Button disabled={frozen || saving} onClick={() => save(true)}>
           {saving ? "Salvando…" : "Salvar e publicar"}
         </Button>
@@ -632,10 +656,17 @@ export function EditorWorkspace({
       <p role="status" className="notice">
         {notice}
       </p>
-      {publishedSlug && <PublicFormLink key={publishedSlug} origin={origin} slug={publishedSlug} />}
+
       <PathDiagnostics report={diagnosticReport} />
-      <div className={`editor-grid preview-${previewMode}`}>
-        <div className="editor-fields">
+      <nav className="studio-sections" aria-label="Seções do formulário">{[
+        ["studio","Editor visual"],["identity","01 Identidade"],["presentation","02 Apresentação"],["contacts","03 Contatos"],["appearance","04 Aparência"],
+        ...(!version.visualFlow?[["flow","05 Caminhos"],["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
+      ].map(([id,label])=><button key={id} type="button" aria-expanded={section===id} aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}</nav>
+      <div ref={studioArea} className={`editor-grid studio-grid preview-${previewMode}`}>
+        <div className="editor-fields studio-fields">
+          {section==="studio"&&<VisualEditor key={version.id} version={version} fields={fields} disabled={frozen||saving} contacts={()=>setSection("contacts")} change={(next,nextFields)=>{
+            markDirty();setDraft(current=>({...current,fields:nextFields,versions:current.versions.map(v=>v.id===current.activeVersionId?next:v)}));
+          }}/>}
           <EditorAccordion
             id="identity"
             number="01"
@@ -1225,7 +1256,7 @@ export function EditorWorkspace({
           )}
           <div className="phone-frame">
             <FormWizard
-              key={`${previewKey}-${settingsOf(version.settings).introduction.mode}-${version.steps.map((s) => s.id).join()}`}
+              key={`${previewKey}-${settingsOf(version.settings).contactPosition}-${settingsOf(version.settings).introduction.mode}-${version.steps.map((s) => s.id).join()}`}
               compact
               form={draft}
               version={version}

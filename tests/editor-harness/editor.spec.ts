@@ -116,7 +116,7 @@ test("editor conserva opções sem Aplicar e concentra caminhos em Fluxo", async
   await page
     .getByRole("button", { name: "Salvar rascunho", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("salvo");
+  await expect(page.locator("p.notice")).toContainText("salvo");
   await page.reload();
   await page.getByRole("button", { name: /05 Caminhos/ }).click();
   await expect(page.getByLabel("Destino de Ginecológica")).toHaveValue(a!);
@@ -184,14 +184,12 @@ test("editor conserva opções sem Aplicar e concentra caminhos em Fluxo", async
     "background-color",
     "rgb(255, 255, 255)",
   );
-  await preview.getByRole("radio", { name: /Ginecológica/ }).check();
-  await preview.getByRole("button", { name: /Continuar/ }).click();
+  await preview.getByRole("radio", { name: /Ginecológica/ }).click();
   await expect(
     preview.getByRole("heading", { name: "Pergunta exclusiva A", exact: true }),
   ).toBeVisible();
   await preview.getByRole("button", { name: /Voltar/ }).click();
-  await preview.getByRole("radio", { name: /Obstétrica/ }).check();
-  await preview.getByRole("button", { name: /Continuar/ }).click();
+  await preview.getByRole("radio", { name: /Obstétrica/ }).click();
   await expect(
     preview.getByRole("heading", { name: "Pergunta exclusiva B", exact: true }),
   ).toBeVisible();
@@ -362,7 +360,7 @@ test("aparência funciona antes das perguntas e permanece após salvar", async (
   await page
     .getByRole("button", { name: "Salvar rascunho", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("salvo");
+  await expect(page.locator("p.notice")).toContainText("salvo");
   await page.reload();
   const persistedBackground = preview.locator(".form-background-layer");
   await expect(persistedBackground).toBeVisible();

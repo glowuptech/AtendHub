@@ -11,7 +11,7 @@ async function listForms(auth: Awaited<ReturnType<typeof sessionOrganizationCont
   const { data: rows, error } = await query;
   if (error) throw error;
   const ids = (rows ?? []).map((row) => row.id);
-  const { data: versions, error: versionError } = ids.length ? await auth.supabase.from("atendhub_form_versions").select("id,form_id,organization_id,client_id,number,state,definition,paths,choice_assets").in("form_id", ids).order("number") : { data: [], error: null };
+  const { data: versions, error: versionError } = ids.length ? await auth.supabase.from("atendhub_form_versions").select("*").in("form_id", ids).order("number") : { data: [], error: null };
   if (versionError) throw versionError;
   return (rows ?? []).map((row) => persistedForm(row, (versions ?? []).filter((version) => version.form_id === row.id)));
 }

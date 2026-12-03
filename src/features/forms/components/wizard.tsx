@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { FieldInput } from "./field-input";
 import { settingsOf } from "../services/settings";
 import { questionStage } from "../services/button-events";
+import { answerEvent, walkFlow } from "../services/visual-flow";
 import { eligibleSteps } from "../services/routing";
 import type { CaptureRepository } from "../services/capture";
 type Capture = CaptureRepository["capture"];
@@ -359,6 +360,7 @@ export function FormWizard({
                           );
                         else throw Error("Pergunta indisponível");
                         if (isLast) {
+                          if(version.visualFlow && !walkFlow(version,fields,answers).complete)throw Error("Conecte esta saída à próxima etapa no editor do fluxo.");
                           validateContacts();
                           for (const s of routedSteps) {
                             const f = fields.find(
@@ -406,7 +408,7 @@ export function FormWizard({
                         setError("");
                         transition.current = {
                           action: forwardAction,
-                          eventName: step?.metaEvent,
+                          eventName: step ? answerEvent(version,step,field,answers[step.question.id]) : undefined,
                         };
                         if (isLast) setDone(true);
                         else setIndex((i) => i + 1);
