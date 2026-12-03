@@ -14,8 +14,9 @@ beforeAll(async () => {
     create table atendhub_team_members(id uuid, organization_id uuid, status text, role text default 'super_admin');
     create table atendhub_professionals(id uuid, organization_id uuid, client_id uuid);
     create table atendhub_clients(id uuid, organization_id uuid);
+    create type form_status as enum ('draft','demo','archived');
     create table atendhub_forms(id uuid primary key, organization_id uuid, client_id uuid, doctor_id uuid,
-      name text, description text, slug text unique, status text, active_version_id uuid, updated_at timestamptz default now());
+      name text, description text, slug text unique, status form_status, active_version_id uuid, updated_at timestamptz default now());
     create table atendhub_form_versions(id uuid primary key, organization_id uuid, client_id uuid, form_id uuid references atendhub_forms,
       number integer, state text, definition jsonb, paths jsonb, choice_assets jsonb, created_by_id uuid, unique(form_id,number));
     create table atendhub_leads(id uuid primary key default gen_random_uuid(), organization_id uuid, client_id uuid, professional_id uuid,
@@ -40,6 +41,7 @@ beforeAll(async () => {
   );
 });
 beforeAll(async () => {
+  await db.exec(readFileSync("supabase/migrations/20261203230000_form_save_typed_status.sql","utf8"));
   await db.exec(readFileSync("supabase/migrations/20261203090000_form_save_super_admin.sql","utf8"));
 });
 afterAll(() => db.close());

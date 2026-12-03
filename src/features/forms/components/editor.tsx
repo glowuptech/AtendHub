@@ -577,6 +577,8 @@ export function EditorWorkspace({
         request: requestSnapshot,
         error: message,
       });
+      setSaved(false);
+      hasLocalChanges.current = true;
       setFailure(message);
       requestAnimationFrame(() => errorBox.current?.focus());
     } finally {
@@ -606,11 +608,17 @@ export function EditorWorkspace({
         {failure && <div role="alert" tabIndex={-1} ref={errorBox} className="form-save-error">
           <strong>{copyUrl ? "Rascunho de recuperação" : "O formulário não foi salvo"}</strong>
           <p>{failure}</p>
+          {!copyUrl && <Button variant="outline" onClick={() => {
+            const url = URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
+            const link = document.createElement("a");
+            link.href=url; link.download=`rascunho-${draft.id}.json`; link.click();
+            window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+          }}>Baixar backup desta edição</Button>}
           {canCopy && <Button variant="outline" disabled={saving} onClick={saveRecoveryCopy}>Salvar minhas alterações em uma cópia</Button>}
           {copyUrl && <NavButton href={copyUrl}>Abrir cópia salva</NavButton>}
         </div>}
         <span className="muted">
-          {saved
+          {failure ? "" : saved
             ? "Alterações salvas"
             : "Rascunho — salve para manter as alterações"}
         </span>

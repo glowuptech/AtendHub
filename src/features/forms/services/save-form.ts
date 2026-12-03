@@ -61,9 +61,13 @@ export async function saveForm(request: Request, existingId?: string) {
   );
   if (error) {
     const supportId = crypto.randomUUID();
-    const status = error.code === "40001" || error.code === "23505" ? 409
+    const missingFunction = ["PGRST202","42883"].includes(error.code);
+    const status = missingFunction ? 503 : error.code === "40001" || error.code === "23505" ? 409
       : error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 500;
-    const reason = error.code === "40001"
+    const reason = missingFunction
+      ? "O Supabase não encontrou a função de salvamento. A gestão precisa conferir as migrações e o cache da API do banco."
+      : error.code === "42804" ? "O banco recusou o tipo de um campo na gravação. A gestão precisa conferir a migração de salvamento."
+      : error.code === "40001"
       ? "A versão aberta ficou desatualizada ou o formulário foi arquivado. Você pode guardar suas edições em uma cópia."
       : error.code === "23505"
         ? (/slug/i.test(error.message) ? "Este endereço público já está em uso. Altere o endereço do formulário e salve novamente." : "Já existe um registro com esse endereço ou versão. Confira o endereço ou guarde suas edições em uma cópia.")
@@ -71,7 +75,7 @@ export async function saveForm(request: Request, existingId?: string) {
         : status === 404 ? "O formulário não está disponível para esta sessão."
         : "O servidor não conseguiu gravar o formulário. Tente novamente.";
     console.error("[atendhub] form-save", { supportId, formId:form.id, code:error.code, status, publish });
-    return NextResponse.json({ error: reason, code:error.code, supportId }, {status});
+    return NextResponse.json({ error: reason + (status >= 500 && error.code ? " Código do banco: " + error.code + "." : ""), code:error.code, supportId }, {status});
   }
   return NextResponse.json(persistedForm(data.form, data.versions), {
     status: existingId ? 200 : 201,
