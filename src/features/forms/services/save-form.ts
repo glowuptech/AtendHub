@@ -103,7 +103,7 @@ export async function writeFormVersion(
     p_form: id,
     p_create: create,
     p_details: { name, slug, description, doctorId },
-    p_version: version,
+    p_version: { ...version, editedAt:new Date().toISOString() },
     p_fields: fields,
     p_publish: publish,
     p_expected_update: expectedUpdatedAt ?? null,

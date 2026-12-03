@@ -4,6 +4,7 @@ import { integrationAdmin } from "@/features/whatsapp/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { FieldValue } from "@/domain/schemas";
+import { walkFlow } from "@/features/forms/services/visual-flow";
 import { eligibleSteps } from "@/features/forms/services/routing";
 import { settingsOf } from "@/features/forms/services/settings";
 import { normalizeFormPhone, phoneHint, validateFormAnswer } from "@/features/forms/services/phone";
@@ -58,7 +59,9 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     if (!button.success) return NextResponse.json({ ok: false }, { status: 400 });
     const { action, eventId } = button.data;
     const step = version.steps.find(s => action === `avancar-pergunta-${s.trackingId ?? s.id}`);
-    const name = step?.metaEvent || tracking.buttonEvents?.[action];
+    const configured = step && version.visualFlow?.exits[step.trackingId ?? step.id];
+    const edgeEvent = configured && Object.values(configured).some(edge => edge.event && edge.event === body.eventName) ? String(body.eventName) : undefined;
+    const name = edgeEvent || step?.metaEvent || tracking.buttonEvents?.[action];
     if (tracking.pixelId && name && !["Lead","PageView"].includes(name)) {
       const result = await integrationAdmin().from("atendhub_public_form_events").upsert({
         form_id:form.id,form_version_id:version.id,session_id:eventId,event_type:"action",action_id:"pixel:"+name
@@ -106,6 +109,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
   const fields = form.fields ?? [];
   const submittedAnswers = parsed.data.answers as Record<string, FieldValue>;
   const steps = eligibleSteps(version, fields, submittedAnswers);
+  if(parsed.data.complete && version.visualFlow && !walkFlow(version, fields, submittedAnswers).complete) return NextResponse.json({ error:"Conclua as perguntas do caminho selecionado." },{status:422});
   const allowed = new Set(steps.map((step) => step.question.id));
   const answers = Object.fromEntries(Object.entries(submittedAnswers).filter(([id]) => allowed.has(id))) as Record<string, FieldValue>;
   for (const step of steps) {

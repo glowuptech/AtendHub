@@ -15,6 +15,7 @@ type FormRow = {
   updated_at?: string;
 };
 type VersionRow = {
+  created_at?: string;
   id: string;
   form_id: string;
   organization_id: string;
@@ -62,6 +63,7 @@ export function persistedForm(
       successMessage: completionMessage(v.definition.version?.successMessage),
       id: v.id,
       formId: v.form_id,
+      createdAt:v.created_at,
       organizationId: v.organization_id,
       clientId: v.client_id,
       number: v.number,

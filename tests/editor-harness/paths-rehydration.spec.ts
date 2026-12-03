@@ -337,11 +337,11 @@ test("formulário público segue a resposta atual e aguarda a gravação antes d
     ["set", "autoConfig", "false", pixelId],
     ["init", pixelId],
     ["trackSingle", pixelId, "PageView", {}, {eventID: expect.any(String)}],
-    ["trackSingle", pixelId, "Contact"],
-    ["trackSingleCustom", pixelId, "EscolheuTurno"],
-    ["trackSingleCustom", pixelId, "VoltouDaManha"],
+    ["trackSingle", pixelId, "Contact", {}, {eventID: expect.any(String)}],
+    ["trackSingleCustom", pixelId, "EscolheuTurno", {}, {eventID: expect.any(String)}],
+    ["trackSingleCustom", pixelId, "VoltouDaManha", {}, {eventID: expect.any(String)}],
     ["trackSingle", pixelId, "Lead", {}, { eventID: key }],
-    ["trackSingle", pixelId, "CompleteRegistration"],
+    ["trackSingle", pixelId, "CompleteRegistration", {}, {eventID: expect.any(String)}],
   ]);
   await expect(page).toHaveURL(/etapa=concluido&acao=avancar-contato/);
   expect(new URL(page.url()).searchParams.get("utm_source")).toBe("meta");

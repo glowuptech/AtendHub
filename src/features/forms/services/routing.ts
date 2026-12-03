@@ -1,3 +1,4 @@
+import { flowIssues, walkFlow } from "./visual-flow";
 import type {
   CustomFieldDefinition,
   FormVersion,
@@ -16,6 +17,7 @@ export function validateRouting(
   if (buttonNames.some((name) => name === "PageView" || name === "Lead")) {
     throw new Error("Configure PageView e Lead nas opções de conversão. Escolha outro evento para o botão.");
   }
+  if(version.visualFlow){const [problem]=flowIssues(version,fields,version.visualFlow);if(problem)throw Error(problem);return}
   const paths = version.paths ?? [];
   const ids = new Set(paths.map((path) => path.id));
   if (
@@ -106,6 +108,7 @@ export function eligibleSteps(
   fields: CustomFieldDefinition[],
   answers: Record<string, FieldValue>,
 ) {
+  if(version.visualFlow)return walkFlow(version,fields,answers).steps;
   const selectedPath = pathForAnswer(version, fields, answers);
   return version.steps.filter((step) =>
     includedInPath(step.question, selectedPath),
