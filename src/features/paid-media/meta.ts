@@ -32,6 +32,7 @@ const insightSchema = z.object({
   ad_name: z.string().max(512),
   spend: z.coerce.number().finite().nonnegative(),
   impressions: z.coerce.number().int().nonnegative(),
+  instagram_profile_visits: z.union([z.string(), z.number()]).nullish(),
   actions: actionSchema,
   video_thruplay_watched_actions: actionSchema,
   video_p50_watched_actions: actionSchema,
@@ -570,7 +571,7 @@ export async function fetchMetaSnapshot(
         time_increment: "1",
         level: "ad",
         fields:
-          "date_start,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,actions,video_thruplay_watched_actions,video_p50_watched_actions",
+          "date_start,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,instagram_profile_visits,actions,video_thruplay_watched_actions,video_p50_watched_actions",
       },
       insightSchema,
       signal,
@@ -616,11 +617,14 @@ export async function fetchMetaSnapshot(
               "onsite_conversion.messaging_conversation_started_7d",
             ])
           : null,
-      profile_visits: count(row.actions, [
-        "visit_instagram_profile",
-        "onsite_conversion.instagram_profile_visit",
-        "instagram_profile_visit",
-      ]),
+      profile_visits:
+        row.instagram_profile_visits != null
+          ? Number(row.instagram_profile_visits)
+          : count(row.actions, [
+              "visit_instagram_profile",
+              "onsite_conversion.instagram_profile_visit",
+              "instagram_profile_visit",
+            ]),
       video_half: count(row.video_p50_watched_actions, ["video_view"]),
       link_clicks: count(row.actions, ["link_click"]),
       thruplays: count(row.video_thruplay_watched_actions, [
