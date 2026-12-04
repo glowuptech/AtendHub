@@ -237,7 +237,12 @@ export function PaidMediaWorkspace({
                     .map((c) => c.name)
                     .join(" · ") || a.name}
                 </strong>
-                <AccountFunds accountId={a.account_id} configured compact />
+                <AccountFunds
+                  accountId={a.account_id}
+                  name={a.name}
+                  configured
+                  compact
+                />
               </article>
             ))}
         </section>
@@ -436,6 +441,7 @@ export function PaidMediaWorkspace({
                         <strong>{a.name}</strong>
                         <AccountFunds
                           accountId={a.account_id}
+                          name={a.name}
                           configured
                           compact
                         />
@@ -1385,10 +1391,12 @@ function AccountFunds({
   accountId,
   configured,
   compact = false,
+  name,
 }: {
   accountId: string;
   configured: boolean;
   compact?: boolean;
+  name?: string;
 }) {
   const { data, error, isValidating, mutate } = useSWR<{
     prepaid: boolean | null;
@@ -1415,7 +1423,8 @@ function AccountFunds({
           {data?.prepaid === false
             ? "Cobrança em aberto · " + money(data.amountDue, data.currency)
             : (data?.available ??
-              (isValidating ? "Consultando saldo…" : "Saldo indisponível"))}
+              name ??
+              (isValidating ? "Consultando saldo…" : "Conta de anúncios"))}
         </b>
         <small>
           Limite restante{" "}
