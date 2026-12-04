@@ -48,6 +48,8 @@ export function combinedMetaLeads(
   if (m.form_leads == null && m.whatsapp_conversations == null) return null;
   return (m.form_leads ?? 0) + (m.whatsapp_conversations ?? 0);
 }
+export const cadastrosOf = (m: Pick<Metrics, "form_leads" | "crmLeads">) =>
+  m.form_leads == null && m.crmLeads === 0 ? null : (m.form_leads ?? 0) + m.crmLeads;
 export const percentage = (total: number | null, base: number | null) =>
   total !== null && base !== null && base > 0 ? (total / base) * 100 : null;
 export type LeadRecord = {

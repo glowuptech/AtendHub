@@ -35,11 +35,15 @@ export function mountReport(root, options) {
     clients = report.clients;
   const stages = ["Visibilidade", "Interesse", "Desejo", "Agendamento"],
     codes = ["ATR", "INT", "DES", "ACA"];
+  const cadastrosOf = (m) =>
+    m.form_leads == null && !m.crmLeads
+      ? null
+      : (m.form_leads ?? 0) + (m.crmLeads ?? 0);
   const toRow = (m, date = "", stage = "") => ({
     date,
     stage,
     spend: m.spend,
-    leads: m.form_leads,
+    leads: cadastrosOf(m),
     impressions: m.impressions,
     clicks: m.link_clicks,
     profileVisits: m.profile_visits,
@@ -125,7 +129,7 @@ export function mountReport(root, options) {
     [
       "Use principalmente remarketing, com provas sociais e informações relevantes para quem demonstrou interesse. Convide a pessoa a agendar.",
       "leads",
-      "Cadastros Meta",
+      "Cadastros",
       fmt,
       5,
       "mínimo",
@@ -133,7 +137,7 @@ export function mountReport(root, options) {
     [
       "Retome o contato com quem avançou pelo Desejo e ainda não agendou. Esclareça dúvidas e combine um horário. Exclua quem já agendou.",
       "leads",
-      "Cadastros Meta",
+      "Cadastros",
       fmt,
       10,
       "mínimo",
@@ -914,7 +918,7 @@ export function mountReport(root, options) {
                 [
                   "Cliente",
                   "Investimento",
-                  "Cadastros Meta",
+                  "Cadastros",
                   "Atribuídos CRM",
                   "Qualificados",
                   "Agendamentos",
@@ -1061,7 +1065,7 @@ export function mountReport(root, options) {
               "</b></div>",
           )
           .join("") +
-        '</div><div class="chart-wrap"><small>Evolução diária · ▮ Cadastros Meta · ● ' +
+        '</div><div class="chart-wrap"><small>Evolução diária · ▮ Cadastros · ● ' +
         label +
         (comparison ? " · tracejado: período anterior" : "") +
         '</small><canvas id="vidaChart" tabindex="0" aria-label="Evolução diária da etapa"></canvas><small id="hover" hidden></small></div></section><section class="box"><h2>Indicadores da etapa</h2><div class="vida-metrics">' +
@@ -1070,7 +1074,7 @@ export function mountReport(root, options) {
           ["Alcance estimado", fmt(options.reach?.[codes[activeVida]])],
           ["Cliques no link", fmt(value.clicks)],
           ["CTR do link", pct(value.clicks, value.impressions)],
-          ["Cadastros Meta", fmt(value.leads)],
+          ["Cadastros", fmt(value.leads)],
           ["CPL Meta", cost(value.spend, value.leads)],
           ["Visitas ao perfil", fmt(value.profileVisits)],
           ["Visualizações de 50% do vídeo ou mais", fmt(value.video50)],
