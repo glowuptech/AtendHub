@@ -50,6 +50,31 @@ export function combinedMetaLeads(
 }
 export const percentage = (total: number | null, base: number | null) =>
   total !== null && base !== null && base > 0 ? (total / base) * 100 : null;
+export type LeadRecord = {
+  id: string;
+  client_id: string;
+  phone: string | null;
+  email: string | null;
+  created_at: string;
+};
+// Phone identifies the person; e-mail is used only when there is no usable phone.
+export function identityKey(lead: LeadRecord) {
+  const digits = (lead.phone ?? "").replace(/\D/g, "");
+  if (digits.length >= 10) return `${lead.client_id}|phone|${digits.slice(-11)}`;
+  const email = (lead.email ?? "").trim().toLowerCase();
+  if (email) return `${lead.client_id}|email|${email}`;
+  return `${lead.client_id}|lead|${lead.id}`;
+}
+export function groupPeople<T extends LeadRecord>(leads: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const lead of leads) {
+    const key = identityKey(lead);
+    const group = groups.get(key);
+    if (group) group.push(lead);
+    else groups.set(key, [lead]);
+  }
+  return [...groups.values()];
+}
 export function primaryResult(stage: Stage | null, m: Metrics) {
   if (stage === "ATR") return m.profile_visits;
   if (stage === "INT") return m.video_half ?? null;

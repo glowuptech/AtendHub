@@ -177,12 +177,19 @@ export type SourceTotal = {
   leads: number;
   bookings: number;
 };
+export type LeadTotals = {
+  total: number;
+  withCampaign: number;
+  withoutCampaign: number;
+  duplicatesRemoved: number;
+};
 export type MediaReport = {
   campaignDays?: {day:string; campaign_id:string; metrics:Metrics}[];
   services: ServiceTotal[];
   sources: SourceTotal[];
   canManage: boolean;
   attributionAvailable: boolean;
+  leadTotals: LeadTotals;
   clients: Client[];
   accounts: Array<
     Account & {
