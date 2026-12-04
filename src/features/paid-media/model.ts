@@ -28,8 +28,8 @@ export type MetaCredentialStatus = {
 export const stageMetric: Record<Stage, string> = {
   ATR: "Visitas ao perfil",
   INT: "Visualizações de 50% ou mais",
-  DES: "Cadastros Meta",
-  ACA: "Cadastros Meta",
+  DES: "Cadastros",
+  ACA: "Cadastros",
 };
 export const planStage = z.object({
   budgetCents: z.number().int().min(0).max(100000000000),

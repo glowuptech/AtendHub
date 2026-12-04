@@ -29,6 +29,7 @@ import {
   emptyMetrics,
   percentage,
   primaryResult,
+  cadastrosOf,
 } from "./metrics";
 import {
   stagePrefixes,
@@ -861,8 +862,8 @@ function Campaigns({
             "Alcance",
             "Cliques no link",
             "CTR",
-            "Cadastros Meta",
-            "Qualificados",
+"Cadastros",
+  "Qualificados",
             "Custo/qualificado",
           ]}
         >
@@ -890,7 +891,7 @@ function Campaigns({
                 <td>
                   {percent(percentage(m.link_clicks ?? null, m.impressions))}
                 </td>
-                <td>{displayNumber(m.form_leads)}</td>
+                <td>{displayNumber(cadastrosOf(m))}</td>
                 <td>
                   {displayNumber(
                     data.attributionAvailable ? m.appointments : null,
@@ -1030,7 +1031,7 @@ function MetricDetails({
     <Table headers={["Indicador", "Valor"]}>
       {[
         ["Investimento", money(m.spend, currency)],
-        ["Cadastros Meta", displayNumber(m.form_leads)],
+        ["Cadastros", displayNumber(cadastrosOf(m))],
         ["Leads atribuídos CRM", displayNumber(available ? m.crmLeads : null)],
         ["Agendamentos CRM", displayNumber(available ? m.appointments : null)],
         [
@@ -1233,7 +1234,7 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
           impressions: ad.metrics.impressions,
           clicks: ad.metrics.link_clicks ?? null,
           reach: reach.data?.[ad.ad_id] ?? null,
-          leads: ad.metrics.form_leads,
+          leads: cadastrosOf(ad.metrics),
           conversations: ad.metrics.whatsapp_conversations,
         },
       })),
@@ -1345,7 +1346,7 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
                       ),
                     ),
                   ],
-                  ["Cadastros Meta", displayNumber(c.metrics?.leads ?? null)],
+                  ["Cadastros", displayNumber(c.metrics?.leads ?? null)],
                   ["Agendamentos", displayNumber(crm?.appointments ?? null)],
                   [
                     "Custo por qualificado",
