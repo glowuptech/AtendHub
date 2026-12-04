@@ -155,11 +155,15 @@ export function FormWizard({
     // A visit remains stable across context refreshes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.id, version.id, live, settings.tracking.viewSeconds]);
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [index, done]);
   const appearance = settings.appearance;
   const introVisible = settings.introduction.mode === "separate" && !introSeen;
+  useEffect(() => {
+    const target = heading.current;
+    if (!introVisible && target?.closest(".public-form-page")) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    target?.focus({ preventScroll: true });
+  }, [index, done, introVisible]);
   const stage = done
     ? "concluido"
     : introVisible
