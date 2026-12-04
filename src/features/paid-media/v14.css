@@ -1063,6 +1063,26 @@
     align-items: center;
     gap: 6px;
   }
+  .filters select,
+  .period-custom input,
+  .period-custom button {
+    min-height: 36px;
+    margin: 0;
+  }
+  .period-custom {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .period-custom input[type="date"] {
+    display: inline-block;
+    width: auto;
+  }
+  .period-custom button {
+    padding: 8px 14px;
+    white-space: nowrap;
+  }
   #fixedWallet small {
     font-size: 12px;
   }

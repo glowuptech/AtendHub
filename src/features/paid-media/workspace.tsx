@@ -270,7 +270,7 @@ export function PaidMediaWorkspace({
           <option value="custom">Personalizado</option>
         </select>
         {preset === "custom" && (
-          <form className="row" onSubmit={apply}>
+          <form className="period-custom" onSubmit={apply}>
             <input
               aria-label="De"
               type="date"
