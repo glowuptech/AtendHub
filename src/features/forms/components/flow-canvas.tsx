@@ -357,7 +357,7 @@ export function FlowCanvas({
         if (
           space.current ||
           e.button === 1 ||
-          (e.pointerType === "touch" && e.target === surface.current)
+          (e.button === 0 && e.target === surface.current)
         )
           begin(e, "pan", "", "", { x: c.x, y: c.y });
       }}
@@ -397,6 +397,11 @@ export function FlowCanvas({
             <div
               key={n.id}
               data-flow-node={n.id}
+              onPointerDown={(event) => {
+                if (!(event.target as Element).closest("button, input, textarea, select, a")) {
+                  begin(event, "move", n.id, "", p);
+                }
+              }}
               className={css.node}
               style={{ left: p.x, top: p.y }}
             >

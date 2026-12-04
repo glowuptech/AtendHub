@@ -376,3 +376,12 @@
   color: #e0d6ff;
   padding: 0;
 }
+
+.surface { cursor: grab; }
+.surface:active { cursor: grabbing; }
+.node { cursor: grab; }
+.node input, .node textarea { cursor: text; }
+@media (min-width: 951px) {
+  .studio { flex: 1; min-width: 0; min-height: 0; height: auto; }
+  .workspace { min-height: 0; }
+}
