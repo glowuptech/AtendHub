@@ -5,9 +5,15 @@ import type { InboxConversation } from "../model";
 import { newArrivals } from "../services/arrival";
 import styles from "./inbox-alerts.module.css";
 
-export function UnreadBadge({ count }: { count: number }) {
+export function UnreadBadge({
+  count,
+  label = "mensagens não lidas",
+}: {
+  count: number;
+  label?: string;
+}) {
   return count > 0 ? (
-    <b className={styles.badge} aria-label={count + " mensagens não lidas"}>
+    <b className={styles.badge} aria-label={count + " " + label}>
       {count > 99 ? "99+" : count}
     </b>
   ) : null;
@@ -31,11 +37,19 @@ function remember(key: string, on: boolean) {
 export function InboxAlerts({
   conversations,
   unread,
+  queue,
 }: {
   conversations?: InboxConversation[];
   unread: number;
+  queue?: {
+    id: string;
+    stage_entered_at?: string | null;
+    queue_entered_at: string;
+  }[];
 }) {
   const previous = useRef<InboxConversation[] | undefined>(undefined);
+  const previousQueue = useRef<Set<string> | undefined>(undefined);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const [sound, setSound] = useState(false);
   const [desktop, setDesktop] = useState(false);
@@ -58,18 +72,39 @@ export function InboxAlerts({
     };
   }, [unread]);
   useEffect(() => {
-    if (!conversations) return;
-    const incoming = newArrivals(previous.current, conversations);
-    previous.current = conversations;
-    if (!incoming.length) return;
-    if (sound && audio.current) {
+    const incoming = conversations
+      ? newArrivals(previous.current, conversations)
+      : [];
+    if (conversations) previous.current = conversations;
+    let queued = false;
+    if (queue) {
+      const entries = new Set(
+        queue.map((lead) =>
+          JSON.stringify([
+            lead.id,
+            lead.stage_entered_at ?? lead.queue_entered_at,
+          ]),
+        ),
+      );
+      const known = previousQueue.current;
+      queued = Boolean(
+        known && [...entries].some((entry) => !known.has(entry)),
+      );
+      previousQueue.current = entries;
+    }
+    if ((incoming.length || queued) && sound && audio.current) {
       audio.current.currentTime = 0;
       void audio.current
         .play()
-        .catch(() =>
-          setNotice("Clique em testar som para liberar o áudio nesta aba."),
-        );
+        .then(() => setSoundBlocked(false))
+        .catch(() => {
+          setSoundBlocked(true);
+          setNotice(
+            "Seu navegador pediu uma interação. Clique em Ativar som para liberar os alertas.",
+          );
+        });
     }
+    if (!incoming.length) return;
     if (
       desktop &&
       "Notification" in window &&
@@ -92,13 +127,14 @@ export function InboxAlerts({
         setNotice("Este navegador não conseguiu exibir o aviso de mensagem.");
       }
     }
-  }, [conversations, sound, desktop]);
+  }, [conversations, queue, sound, desktop]);
   async function testSound() {
     try {
       if (!audio.current) return;
       audio.current.currentTime = 0;
       await audio.current.play();
       setSound(true);
+      setSoundBlocked(false);
       remember(soundKey, true);
       setNotice("Som ativado.");
     } catch {
@@ -136,23 +172,30 @@ export function InboxAlerts({
         aria-label={`Notificações do Inbox, ${unread} mensagens não lidas`}
       >
         <Bell size={18} />
+        {soundBlocked && (
+          <span aria-label="Áudio bloqueado" title="Abra para ativar o som">
+            !
+          </span>
+        )}
         <UnreadBadge count={unread} />
       </summary>
       <div className={styles.panel}>
-        <strong>Notificações do Inbox</strong>
+        <strong>Notificações do Inbox e da fila</strong>
+        <a href="/app/fila">Fila de atendimento · {queue?.length ?? 0} novos</a>
         <a href="/app/inbox">
           {unread
             ? `Abrir Inbox · ${unread} não lidas`
             : "Abrir Inbox · nenhuma não lida"}
         </a>
         <button type="button" onClick={testSound}>
-          {sound ? "Testar som" : "Ativar som"}
+          {sound && !soundBlocked ? "Testar som" : "Ativar som"}
         </button>
         {sound && (
           <button
             type="button"
             onClick={() => {
               setSound(false);
+              setSoundBlocked(false);
               remember(soundKey, false);
               setNotice("Som desativado.");
             }}

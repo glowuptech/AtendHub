@@ -11,5 +11,8 @@ it("toca apenas para novas entradas e ignora carga inicial, leitura e saída", (
   expect(newArrivals([row], [row])).toEqual([]);
   const next = { ...row, lastInboundAt: "2026-12-03T12:01:00Z" };
   expect(newArrivals([row], [next])).toEqual([next]);
+  const alreadyRead = { ...next, unreadCount: 0 };
+  expect(newArrivals([row], [alreadyRead])).toEqual([alreadyRead]);
+  expect(newArrivals([], [alreadyRead])).toEqual([]);
   expect(newArrivals([], [row])).toEqual([row]);
 });
