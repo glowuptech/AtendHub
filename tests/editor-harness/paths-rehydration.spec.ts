@@ -45,8 +45,11 @@ test("salvar e publicar exibe um link que permanece ao reabrir o editor", async 
   await expect(page.getByLabel("Link público")).toHaveCount(0);
   await page.getByRole("button", { name: "Salvar e publicar" }).click();
   const url = "https://atendehub.app/f/" + form.slug;
+  await page.getByText("Compartilhar", { exact: true }).click();
+  await expect(page.getByLabel("Link público")).toBeVisible();
   await expect(page.getByLabel("Link público")).toHaveValue(url);
   await page.reload();
+  await page.getByText("Compartilhar", { exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Abrir formulário" }),
   ).toHaveAttribute("href", url);

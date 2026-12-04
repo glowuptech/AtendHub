@@ -4625,3 +4625,57 @@ input.form-color-picker::-moz-color-swatch { border: 1px solid #cbd5e1; border-r
   .form-editor-page .studio-grid { grid-template-columns: minmax(0, 1fr) clamp(245px, 21vw, 360px); }
   .form-editor-page .studio-grid.preview-wide { grid-template-columns: minmax(0, 1fr) minmax(310px, 37%); }
 }
+
+.form-editor-page > .studio-sections { margin: 0 0 8px; }
+.form-editor-page > .notice:empty { display: none; }
+.form-editor-page .editor-command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: #272b38;
+  color: #f6f6fc;
+  padding: 7px 9px;
+  border-radius: 8px 8px 0 0;
+  font-size: 12px;
+}
+.form-editor-page > .editor-command-bar { margin-bottom: 8px; border-radius: 8px; }
+.editor-command-bar > button, .editor-command-menu > summary {
+  color: inherit;
+  background: #383d50;
+  border: 0;
+  border-radius: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.editor-published, .editor-draft { padding: 3px 8px; border-radius: 12px; }
+.editor-published { background: #154c37; color: #b5f7d3; }
+.editor-draft { background: #424657; }
+.editor-command-save { margin-left: auto; display:flex; gap: 6px; flex-wrap:wrap; }
+.editor-command-save .button { min-height: 29px; font-size: 12px; padding: 4px 9px; }
+.editor-command-menu { position: relative; }
+.editor-command-menu > summary { list-style: none; }
+.editor-command-menu > summary::-webkit-details-marker { display: none; }
+.editor-command-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(360px, 78vw);
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: white;
+  color: var(--text-primary);
+  box-shadow: 0 8px 24px #10142430;
+  padding: 10px;
+}
+.editor-command-popover p { margin: 4px 0; }
+.editor-share .public-form-link label { flex-basis: 100%; }
+.editor-share .public-form-link input { width: 100%; }
+@media (max-width: 650px) {
+  .editor-command-menu { position: static; }
+  .form-editor-page .editor-command-bar { position: relative; }
+  .editor-command-popover { left: auto; right: 8px; }
+}

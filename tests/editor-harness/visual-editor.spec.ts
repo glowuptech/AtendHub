@@ -57,7 +57,7 @@ test("edita um percurso publicado, salva no formulário, clona a versão e prese
   await expect(
     page.getByRole("button", { name: "0 pendências" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Histórico de versões" }).click();
+  await page.locator("summary").getByText("Histórico de versões", { exact: true }).click();
   await expect(page.getByText(/Versão 3 · Rascunho/)).toBeVisible();
   let submitted: Record<string, unknown> | null = null;
   await page.route("**/api/public/forms/*", (route) => {
