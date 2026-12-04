@@ -8,6 +8,7 @@ import { daysBetween, localDay, RangeSchema } from "@/lib/date-range";
 import {
   discoverMetaAccounts,
   readAccountFunds,
+  periodReach,
   readCreativeAssets,
   getMetaAccount,
   MetaError,
@@ -23,6 +24,7 @@ import {
   MediaError,
   paidMediaAdmin,
   readPlans,
+  readGoals,
   readReport,
   readReportScope,
   reportFailure,
@@ -63,6 +65,14 @@ const command = z.discriminatedUnion("action", [
     clientId: id.nullable(),
     stage: z.enum(stages).nullable(),
   }),
+  z.object({
+    action: z.literal("goals"),
+    clientId: id,
+    month: z.iso.date().endsWith("-01"),
+    daily_budget: z.number().nonnegative().max(1e10),
+    leads: z.number().int().min(0).max(1e9),
+    bookings: z.number().int().min(0).max(1e9),
+  }),
   z.object({ action: z.literal("plan"), plan: planInput }),
   z.object({
     action: z.literal("phrase"),
@@ -94,7 +104,11 @@ export async function GET(request: Request) {
       return json({ error: "Portal indisponível." }, 404);
     if (
       portalClient &&
-      ((kind && kind !== "analytics" && kind !== "assets") ||
+      ((kind &&
+        kind !== "analytics" &&
+        kind !== "assets" &&
+        kind !== "goals" &&
+        kind !== "reach") ||
         (query.has("clientId") && query.get("clientId") !== portalClient))
     )
       return json(
@@ -137,6 +151,11 @@ export async function GET(request: Request) {
     const client = rawClient ? id.safeParse(rawClient) : null;
     if (client && !client.success)
       return json({ error: "Cliente inválido." }, 400);
+    if (kind === "goals") {
+      const month = z.iso.date().endsWith("-01").safeParse(query.get("month"));
+      if (!month.success) return json({ error: "Mês inválido." }, 400);
+      return json(await readGoals(auth, month.data, client?.data));
+    }
     if (kind === "plans" || kind === "phrases") {
       if (!client?.success)
         return json({ error: "Selecione um cliente." }, 400);
@@ -173,10 +192,22 @@ export async function GET(request: Request) {
         { error: range.error.issues[0]?.message ?? "Período inválido." },
         400,
       );
-    if (kind === "assets") {
+    if (kind === "assets" || kind === "reach") {
       const scope = await readReportScope(auth, client?.data);
       const account = query.get("account");
       const campaigns = scope.campaigns.filter((c) => c.account_id === account);
+      if (kind === "reach")
+        return json(
+          account && campaigns.length
+            ? await periodReach(
+                await getMetaAccess(scope.admin, auth.organizationId),
+                account,
+                campaigns.map((c) => c.campaign_id),
+                range.data,
+                query.get("level") === "ad" ? "ad" : "campaign",
+              )
+            : {},
+        );
       if (!account || !campaigns.length)
         return json({ assets: [], warnings: [] });
       const access = await getMetaAccess(scope.admin, auth.organizationId);
@@ -220,6 +251,19 @@ export async function POST(request: Request) {
     requireAdmin(auth);
     if (value.action === "plan") return json(await writePlan(auth, value.plan));
     const admin = paidMediaAdmin();
+    if (value.action === "goals") {
+      await clientScope(auth, value.clientId);
+      const { error } = await admin.from("atendhub_paid_media_goals").upsert({
+        organization_id: org,
+        client_id: value.clientId,
+        month: value.month,
+        daily_budget: value.daily_budget,
+        leads: value.leads,
+        bookings: value.bookings,
+      });
+      if (error) throw error;
+      return json({ saved: true });
+    }
     if (value.action === "saveMetaCredential")
       return json(await saveMetaAccess(admin, org, value.token));
     if (value.action === "link") {

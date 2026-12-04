@@ -12,10 +12,12 @@ const compact = new Intl.NumberFormat("pt-BR", {
 });
 
 export function DailyChart({
+  dailyTarget,
   rows,
   range,
   currency,
 }: {
+  dailyTarget?: number;
   rows: MediaDay[];
   range: { from: string; to: string };
   currency: string;
@@ -45,15 +47,24 @@ export function DailyChart({
       row.whatsapp_conversations ?? 0,
     ]),
   );
-  const spendMax = Math.max(1, ...rows.map((row) => row.spend));
+  const spendMax = Math.max(
+    1,
+    dailyTarget ?? 0,
+    ...rows.map((row) => row.spend),
+  );
   const barWidth = Math.min(step * 0.35, 16);
   const tickStep = Math.max(1, Math.ceil((days.length - 1) / 5));
   let path = "";
   let connected = false;
   days.forEach((day, index) => {
     const row = lookup.get(day);
-    if (row)
-      path += `${connected ? "L" : "M"}${x(index)} ${scale(row.spend, spendMax)} `;
+    if (row) {
+      const y = scale(row.spend, spendMax);
+      const mid = x(index) - step / 2;
+      path += connected
+        ? `C${mid} ${scale(lookup.get(days[index - 1])!.spend, spendMax)} ${mid} ${y} ${x(index)} ${y} `
+        : `M${x(index)} ${y} `;
+    }
     connected = !!row;
   });
   const spendAxis = new Intl.NumberFormat("pt-BR", {
@@ -111,6 +122,18 @@ export function DailyChart({
             </g>
           );
         })}
+        {!!dailyTarget && (
+          <line
+            x1={left}
+            x2={right}
+            y1={scale(dailyTarget, spendMax)}
+            y2={scale(dailyTarget, spendMax)}
+            stroke="#33876e"
+            strokeDasharray="5 3"
+          >
+            <title>Meta diária · {money(dailyTarget, currency)}</title>
+          </line>
+        )}
         {leadTicks.map((value) => (
           <text key={value} x={right + 7} y={scale(value, leadsMax) + 4}>
             {compact.format(value)}
@@ -162,10 +185,23 @@ export function DailyChart({
           );
         })}
         <path className="paid-investment-line" d={path} />
+        <line
+          x1={x(days.indexOf(activeDay))}
+          x2={x(days.indexOf(activeDay))}
+          y1={top}
+          y2={bottom}
+          stroke="currentColor"
+          opacity=".4"
+          strokeDasharray="3 4"
+        />
         {days.map((day, index) => {
           const row = lookup.get(day);
           return (
             <g key={day}>
+              <title>
+                {fullDate(day)} · {money(row?.spend ?? null, currency)} ·{" "}
+                {displayNumber(row?.form_leads ?? null)} cadastros
+              </title>
               {row &&
                 (day === activeDay ||
                   (!lookup.has(days[index - 1]) &&

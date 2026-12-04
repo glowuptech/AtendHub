@@ -65,7 +65,7 @@ const genderLabel = (key: string) =>
 
 function segmentData(
   accounts: DetailAccount[],
-  key: "placements" | "ages" | "genders",
+  key: "placements" | "ages" | "genders" | "regions",
   metric: SegmentMetric,
   labelFor: (key: string) => string,
 ) {
@@ -189,6 +189,12 @@ function Audience({
     { key: "genders", label: "Gênero", labelFor: genderLabel },
     { key: "placements", label: "Posicionamentos", labelFor: placementLabel },
     { key: "ages", label: "Faixas etárias", labelFor: ageLabel },
+    {
+      key: "regions",
+      label: "Localização",
+      labelFor: (region: string) =>
+        region === "unknown" ? "Sem informação" : region,
+    },
   ] as const;
   const format = (value: number) =>
     metric === "spend" ? money(value, currency) : displayNumber(value);
@@ -317,11 +323,13 @@ function Billing({
 }
 
 export function AnalyticsModules({
+  section,
   report,
   range,
   clientId,
   portal,
 }: {
+  section: "Público" | "Carteira";
   report: MediaReport;
   range: { from: string; to: string };
   clientId: string;
@@ -373,18 +381,19 @@ export function AnalyticsModules({
     );
   return (
     <>
-      {[...byCurrency].map(([currency, rows]) => (
-        <div
-          className="paid-live-modules"
-          key={currency}
-          aria-label={`Indicadores da Meta em ${currency}`}
-        >
-          {byCurrency.size > 1 && <h2>Indicadores da Meta em {currency}</h2>}
-          <Delivery accounts={rows} currency={currency} />
-          <Audience accounts={rows} currency={currency} />
-        </div>
-      ))}
-      {report.canManage && !portal && (
+      {section === "Público" &&
+        [...byCurrency].map(([currency, rows]) => (
+          <div
+            className="paid-live-modules"
+            key={currency}
+            aria-label={`Indicadores da Meta em ${currency}`}
+          >
+            {byCurrency.size > 1 && <h2>Indicadores da Meta em {currency}</h2>}
+            <Delivery accounts={rows} currency={currency} />
+            <Audience accounts={rows} currency={currency} />
+          </div>
+        ))}
+      {section === "Carteira" && report.canManage && !portal && (
         <Billing accounts={accounts} clients={report.clients} />
       )}
     </>

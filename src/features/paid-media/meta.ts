@@ -34,6 +34,7 @@ const insightSchema = z.object({
   impressions: z.coerce.number().int().nonnegative(),
   actions: actionSchema,
   video_thruplay_watched_actions: actionSchema,
+  video_p50_watched_actions: actionSchema,
 });
 const creativeSchema = z.object({
   id: identifiers.entity,
@@ -227,6 +228,7 @@ const breakdownSchema = deliverySchema.extend({
   platform_position: z.string().optional(),
   age: z.string().optional(),
   gender: z.string().optional(),
+  region: z.string().optional(),
 });
 function metaNumber(value: z.infer<typeof numberField>) {
   if (value == null || value === "") return null;
@@ -270,8 +272,23 @@ function groupSegments(
 
 export async function readAccountFunds(access: MetaAccess, accountId: string) {
   const signal = AbortSignal.timeout(12000);
-  const account = await graph(access, accountId, {fields:"currency,balance,is_prepay_account"},
-    z.object({currency:z.string().regex(/^[A-Z]{3}$/), balance:numberField, is_prepay_account:z.boolean().nullish()}), signal);
+  const account = await graph(
+    access,
+    accountId,
+    {
+      fields:
+        "currency,balance,is_prepay_account,spend_cap,amount_spent,timezone_name",
+    },
+    z.object({
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      balance: numberField,
+      spend_cap: numberField,
+      amount_spent: numberField,
+      timezone_name: z.string().optional(),
+      is_prepay_account: z.boolean().nullish(),
+    }),
+    signal,
+  );
   const prepaid = account.is_prepay_account ?? null;
   const balance = metaNumber(account.balance);
   const digits = new Intl.NumberFormat("pt-BR",{style:"currency",currency:account.currency}).resolvedOptions().maximumFractionDigits ?? 2;
@@ -284,8 +301,56 @@ export async function readAccountFunds(access: MetaAccess, accountId: string) {
     const match = /^(?:available funds|prepaid balance|saldo disponível|saldo pré-pago|fundos disponíveis)\s*[:(–-]?\s*((?:[A-Z]{3}|R\$|US\$|[$€£¥])\s*[0-9][0-9., ]*|[0-9][0-9., ]*\s*(?:[A-Z]{3}|[$€£¥]))\)?$/iu.exec(description);
     available = match?.[1].trim() ?? null;
   }
-  return {prepaid, available, currency:account.currency, amountDue:prepaid===false && balance!==null ? balance/10**digits : null,
-    checkedAt:new Date().toISOString()};
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: account.timezone_name ?? "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const offset = (days: number) =>
+    new Date(Date.parse(today + "T00:00:00Z") + days * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  const delivery = await graph(
+    access,
+    accountId + "/insights",
+    {
+      fields: "spend",
+      level: "account",
+      time_range: JSON.stringify({ since: offset(-7), until: offset(-1) }),
+    },
+    z.object({ data: z.array(z.object({ spend: numberField })) }),
+    signal,
+  ).catch(() => null);
+  const spend = delivery
+    ? metaNumber(
+        delivery.data[0]?.spend ?? (delivery.data.length === 0 ? 0 : null),
+      )
+    : null;
+  const average = spend === null ? null : spend / 7;
+  const cap = metaNumber(account.spend_cap),
+    used = metaNumber(account.amount_spent);
+  const remaining =
+    cap && used !== null ? Math.max(0, cap - used) / 10 ** digits : null;
+  const raw = available?.replace(/[^0-9.,]/g, "");
+  // Parse only unambiguous whole or decimal amounts explicitly labelled by Meta.
+  const amount =
+    raw && /^\d+$/.test(raw)
+      ? Number(raw)
+      : raw && /^\d{1,3}(?:[.,]\d{3})*[.,]\d{2}$|^\d+[.,]\d{2}$/.test(raw)
+        ? Number(raw.slice(0, -3).replace(/[.,]/g, "") + "." + raw.slice(-2))
+        : null;
+  return {
+    prepaid,
+    available,
+    average,
+    remaining,
+    daysLeft: average && amount !== null ? amount / average : null,
+    currency: account.currency,
+    amountDue:
+      prepaid === false && balance !== null ? balance / 10 ** digits : null,
+    checkedAt: new Date().toISOString(),
+  };
 }
 
 async function readMetaBilling(
@@ -314,6 +379,47 @@ async function readMetaBilling(
     remainingLimit:
       cap && charged !== null ? Math.max(0, cap - charged) / unit : null,
   };
+}
+
+export async function periodReach(
+  access: MetaAccess,
+  account: string,
+  ids: string[],
+  range: { from: string; to: string },
+  level: "campaign" | "ad",
+) {
+  const values: Record<string, number | null> = {};
+  const signal = AbortSignal.timeout(35000);
+  for (let start = 0; start < ids.length; start += 100) {
+    const selected = ids.slice(start, start + 100);
+    const rows = await pages(
+      access,
+      account + "/insights",
+      {
+        level,
+        fields:
+          level === "campaign"
+            ? "campaign_id,reach"
+            : "campaign_id,ad_id,reach",
+        time_range: JSON.stringify({ since: range.from, until: range.to }),
+        filtering: JSON.stringify([
+          { field: "campaign.id", operator: "IN", value: selected },
+        ]),
+      },
+      z.object({
+        campaign_id: identifiers.entity,
+        ad_id: identifiers.entity.optional(),
+        reach: numberField,
+      }),
+      signal,
+    );
+    for (const row of rows) {
+      const key = level === "campaign" ? row.campaign_id : row.ad_id;
+      if (key && selected.includes(row.campaign_id))
+        values[key] = metaNumber(row.reach);
+    }
+  }
+  return values;
 }
 
 export async function fetchMetaAnalytics(
@@ -364,7 +470,7 @@ export async function fetchMetaAnalytics(
     }
   };
   const hasCampaigns = campaignIds === null || campaignIds.length > 0;
-  const [deliveryRows, placementRows, demographicRows, limit] =
+  const [deliveryRows, placementRows, demographicRows, limit, regionRows] =
     await Promise.allSettled([
       hasCampaigns
         ? graph(
@@ -381,6 +487,7 @@ export async function fetchMetaAnalytics(
       hasCampaigns ? segments("publisher_platform,platform_position") : null,
       hasCampaigns ? segments("age,gender") : null,
       billing ? readMetaBilling(access, account, signal) : null,
+      hasCampaigns ? segments("region") : null,
     ]);
   const row =
     deliveryRows.status === "fulfilled" ? deliveryRows.value?.data[0] : null;
@@ -414,6 +521,14 @@ export async function fetchMetaAnalytics(
     genders:
       demographics &&
       groupSegments(demographics, (value) => value.gender ?? "unknown"),
+    ...(regionRows.status === "fulfilled" && regionRows.value
+      ? {
+          regions: groupSegments(
+            regionRows.value,
+            (v) => v.region ?? "unknown",
+          ),
+        }
+      : {}),
     billing: limit.status === "fulfilled" ? limit.value : null,
   };
 }
@@ -448,7 +563,7 @@ export async function fetchMetaSnapshot(
         time_increment: "1",
         level: "ad",
         fields:
-          "date_start,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,actions,video_thruplay_watched_actions",
+          "date_start,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,actions,video_thruplay_watched_actions,video_p50_watched_actions",
       },
       insightSchema,
       signal,
@@ -498,6 +613,8 @@ export async function fetchMetaSnapshot(
         "onsite_conversion.instagram_profile_visit",
         "instagram_profile_visit",
       ]),
+      video_half: count(row.video_p50_watched_actions, ["video_view"]),
+      link_clicks: count(row.actions, ["link_click"]),
       thruplays: count(row.video_thruplay_watched_actions, [
         "video_view",
         "thruplay",
@@ -577,7 +694,7 @@ export async function readCreativeAssets(
                 filtering,
                 fields: historical
                   ? "ad_id,campaign_id,ad_name"
-                  : "ad_id,campaign_id,ad_name,impressions,spend,inline_link_clicks,actions",
+                  : "ad_id,campaign_id,ad_name,impressions,reach,spend,inline_link_clicks,actions",
               },
               assetRow,
               signal,
@@ -617,6 +734,7 @@ export async function readCreativeAssets(
                 : {
                     spend: metaNumber(row.spend),
                     impressions: metaNumber(row.impressions),
+                    reach: metaNumber(row.reach),
                     clicks: metaNumber(row.inline_link_clicks),
                     leads: count(row.actions, [
                       "onsite_conversion.lead_grouped",

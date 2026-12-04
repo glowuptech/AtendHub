@@ -14,6 +14,8 @@ const empty = {
   totals: [],
   daily: [],
   pending: [],
+  sources: [],
+  services: [],
 } satisfies MediaReport;
 const metrics = {
   ...emptyMetrics(),
@@ -91,6 +93,16 @@ test("vincula uma conta, sincroniza e exibe o indicador de Visibilidade", async 
       }
       return route.fulfill({ json: { ok: true } });
     }
+    if (url.searchParams.get("kind") === "accountFunds")
+      return route.fulfill({
+        json: {
+          prepaid: true,
+          available: "R$ 50,00",
+          currency: "BRL",
+          amountDue: null,
+          checkedAt: "2026-12-04T10:00:00Z",
+        },
+      });
     if (url.searchParams.get("kind") === "metaAccounts")
       return route.fulfill({
         json: [
@@ -301,15 +313,19 @@ test("mostra os resultados, os recortes da Meta e o limite por conta no resumo",
   await expect(
     page.getByRole("combobox", { name: "Dia no gráfico" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Público", exact: true }).click();
   await expect(page.getByText("Instagram · Feed")).toBeVisible();
   await expect(page.getByText("Feminino")).toBeVisible();
   await expect(page.getByText("75%")).toBeVisible();
-  await expect(page.getByText("R$ 750,00")).toBeVisible();
+
   await expect(page.getByText("2.000", { exact: true })).toBeVisible();
   await page
     .getByRole("combobox", { name: "Comparar por" })
     .selectOption("linkClicks");
   await expect(page.getByText("150", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Carteira", exact: true }).click();
+  await expect(page.getByText("R$ 750,00")).toBeVisible();
+  await page.getByRole("button", { name: "Resumo", exact: true }).click();
   await page.getByRole("button", { name: "Últimos 7 dias" }).click();
   const day = page.getByRole("combobox", { name: "Dia no gráfico" });
   await expect(day.locator("option")).toHaveCount(7);
@@ -353,6 +369,16 @@ test("perfil do cliente usa a mesma faixa de datas na Visão geral e no dashboar
   });
   await page.route("**/api/paid-media?**", async (route) => {
     const search = new URL(route.request().url()).searchParams;
+    if (search.get("kind") === "accountFunds")
+      return route.fulfill({
+        json: {
+          prepaid: null,
+          available: null,
+          currency: "BRL",
+          amountDue: null,
+          checkedAt: new Date().toISOString(),
+        },
+      });
     expect(search.get("clientId")).toBe(profileId);
     if (search.get("kind") === "analytics")
       return route.fulfill({ json: { accounts: [] } });

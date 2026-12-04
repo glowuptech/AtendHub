@@ -2,12 +2,14 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { endpoint, reportPath, requestMedia } from "./transport";
+import { FinancialPanel, SourcePanel } from "./financial-panel";
+import { GoalPanel, useGoals } from "./goals";
 import { MediaAssistant } from "./assistant";
 import { PixelPanel } from "./pixel-panel";
 import { AnalyticsModules } from "./analytics-summary";
 import { DailyChart } from "./analytics-charts";
 import { displayNumber, money, percent } from "./format";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, Heading, NavButton } from "@/components/layout/shared";
@@ -46,7 +48,11 @@ const readDate = (value: string) =>
   }).format(new Date(value));
 const views = [
   "Resumo",
+  "Diário",
+  "Metas",
   "Funil VIDA",
+  "Público",
+  "Carteira",
   "Campanhas",
   "Criativos",
   "Eventos do Pixel",
@@ -78,23 +84,19 @@ export function PaidMediaWorkspace({
   const range = period ?? localRange;
   const setRange = onPeriodChange ?? setLocalRange;
   const [draft, setDraft] = useState(range);
-  const [filter, setFilter] = useState(clientId ?? "");
+  const filter = clientId ?? "";
   const [view, setView] = useState<View>("Resumo");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
-  const options = useSWR<MediaReport>(
-    clientId ? null : `${endpoint}?from=${today}&to=${today}`,
-    requestMedia,
-    { revalidateOnFocus: false },
-  );
   const { data, error, isLoading, mutate } = useSWR<MediaReport>(
     reportPath(range, filter),
     requestMedia,
     { keepPreviousData: false, revalidateOnFocus: false },
   );
+  const { mutate: refreshCache } = useSWRConfig();
   const canManage = !!data?.canManage && !portal;
-  const clients = options.data?.clients ?? data?.clients ?? [];
+
   async function run(value: unknown, success: string) {
     if (pending) return;
     setPending(true);
@@ -102,10 +104,46 @@ export function PaidMediaWorkspace({
     setProblem("");
     try {
       await requestMedia(endpoint, value);
-      await Promise.all([mutate(), options.mutate()]);
+      await mutate();
       setNotice(success);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Falha ao salvar.");
+    } finally {
+      setPending(false);
+    }
+  }
+  async function refresh() {
+    if (!data || pending) return;
+    setPending(true);
+    setProblem("");
+    setNotice("");
+    const failures: string[] = [];
+    try {
+      for (const account of data.accounts.filter((a) => a.clientIds.length)) {
+        try {
+          await requestMedia(endpoint, {
+            action: "sync",
+            accountId: account.account_id,
+            ...range,
+          });
+        } catch {
+          failures.push(account.name);
+        }
+      }
+      await mutate();
+      await refreshCache(
+        (key) =>
+          typeof key === "string" &&
+          key.startsWith(endpoint + "?") &&
+          key !== reportPath(range, filter),
+      );
+      if (failures.length)
+        setProblem("Falha na sincronização de " + failures.join(", "));
+      else setNotice("Dados atualizados.");
+    } catch (error) {
+      setProblem(
+        error instanceof Error ? error.message : "Falha ao atualizar.",
+      );
     } finally {
       setPending(false);
     }
@@ -190,23 +228,21 @@ export function PaidMediaWorkspace({
               onChange={(e) => setDraft({ ...draft, to: e.target.value })}
             />
           </label>
-          {!clientId && (
-            <label>
-              Cliente
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="">Todos os clientes</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <Button type="submit">Aplicar período</Button>
+          {canManage && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                pending ||
+                !data?.accounts.some((a) => a.clientIds.length) ||
+                daysBetween(range.from, range.to) >= 31
+              }
+              onClick={refresh}
+            >
+              {pending ? "Atualizando…" : "Atualizar da Meta"}
+            </Button>
+          )}
         </form>
       </Card>
       {problem && (
@@ -226,12 +262,27 @@ export function PaidMediaWorkspace({
       )}
       {data && !error && (
         <>
+          {canManage && data.accounts.some((a) => a.clientIds.length) && (
+            <div className="paid-wallet-strip" aria-label="Carteira">
+              {data.accounts
+                .filter((a) => a.clientIds.length)
+                .map((a) => (
+                  <div key={a.account_id}>
+                    <strong>{a.name}</strong>
+                    <small>{data.clients.filter(c=>a.clientIds.includes(c.id)).map(c=>c.name).join(" · ")}{a.shared && " · Conta compartilhada"}</small>
+                    <AccountFunds accountId={a.account_id} configured compact />
+                  </div>
+                ))}
+            </div>
+          )}
           <nav className="tabs" aria-label="Tráfego pago">
             {views
               .filter(
                 (tab) =>
                   canManage ||
-                  (tab !== "Eventos do Pixel" && tab !== "Contas vinculadas" &&
+                  (tab !== "Carteira" &&
+                    tab !== "Eventos do Pixel" &&
+                    tab !== "Contas vinculadas" &&
                     tab !== "Atribuição do WhatsApp" &&
                     tab !== "Assistente IA"),
               )
@@ -246,7 +297,9 @@ export function PaidMediaWorkspace({
                 </Button>
               ))}
           </nav>
-          {activeView === "Eventos do Pixel" && <PixelPanel range={range} client={filter} />}
+          {activeView === "Eventos do Pixel" && (
+            <PixelPanel range={range} client={filter} />
+          )}
           {activeView === "Resumo" && (
             <Summary
               data={data}
@@ -255,9 +308,28 @@ export function PaidMediaWorkspace({
               portal={portal}
             />
           )}
+          {activeView === "Metas" && (
+            <GoalPanel
+              key={filter + range.to.slice(0, 7)}
+              month={range.to.slice(0, 7) + "-01"}
+              clientId={filter}
+              editable={!!filter && canManage}
+            />
+          )}
+          {activeView === "Diário" && <Diary data={data} />}
+          {(activeView === "Público" || activeView === "Carteira") && (
+            <AnalyticsModules
+              section={activeView}
+              report={data}
+              range={range}
+              clientId={filter}
+              portal={portal}
+            />
+          )}
           {activeView === "Funil VIDA" && <Funnel data={data} />}
           {activeView === "Campanhas" && (
             <Campaigns
+              path={reportPath(range, filter)}
               key={filter}
               data={data}
               canManage={canManage}
@@ -265,7 +337,13 @@ export function PaidMediaWorkspace({
               pending={pending}
             />
           )}
-          {activeView === "Criativos" && <Creatives key={reportPath(range, filter)} path={reportPath(range, filter)} data={data} />}
+          {activeView === "Criativos" && (
+            <Creatives
+              key={reportPath(range, filter)}
+              path={reportPath(range, filter)}
+              data={data}
+            />
+          )}
           {activeView === "Contas vinculadas" && (
             <Accounts
               key={filter}
@@ -313,7 +391,19 @@ function Summary({
   clientId: string;
   portal: boolean;
 }) {
+  const month = range.to.slice(0, 7) + "-01";
+  const goals = useGoals(month, clientId);
   const days = daysBetween(range.from, range.to) + 1;
+  const [compare, setCompare] = useState(false);
+  const previousRange = {
+    from: shiftDay(range.from, -days),
+    to: shiftDay(range.from, -1),
+  };
+  const prior = useSWR<MediaReport>(
+    compare ? reportPath(previousRange, clientId) : null,
+    requestMedia,
+    { revalidateOnFocus: false },
+  );
   const needsCampaigns = !!clientId && data.accounts.length > 0 && !data.campaigns.length;
   const covered = data.accounts.some((a) => a.coveredDays > 0);
   const complete =
@@ -330,6 +420,86 @@ function Summary({
 
   return (
     <>
+      {!clientId && (
+        <Card title="Desempenho por cliente">
+          <Table
+            headers={[
+              "Cliente",
+              "Investimento",
+              "Formulários Meta",
+              "WhatsApp Meta",
+              "CRM atribuído",
+              "Agendados",
+              "CPMQL",
+            ]}
+          >
+            {data.clients.flatMap((c) => {
+              const byCurrency = byMoney(
+                data.campaigns.filter((row) => row.client_id === c.id),
+              );
+              if (!byCurrency.size)
+                return [
+                  <tr key={c.id}>
+                    <td>
+                      {portal ? (
+                        c.name
+                      ) : (
+                        <Link href={`/app/clientes/${c.id}?aba=trafego-pago`}>
+                          {c.name}
+                        </Link>
+                      )}
+                    </td>
+                    <td colSpan={6}>Sem campanhas no período</td>
+                  </tr>,
+                ];
+              return [...byCurrency].map(([currency, m]) => (
+                <tr key={c.id + currency}>
+                  <td>
+                    {portal ? (
+                      c.name
+                    ) : (
+                      <Link href={`/app/clientes/${c.id}?aba=trafego-pago`}>
+                        {c.name}
+                      </Link>
+                    )}
+                  </td>
+                  <td>{money(m.spend, currency)}</td>
+                  <td>{displayNumber(m.form_leads)}</td>
+                  <td>{displayNumber(m.whatsapp_conversations)}</td>
+                  <td>
+                    {data.attributionAvailable
+                      ? displayNumber(m.crmLeads)
+                      : "—"}
+                  </td>
+                  <td>
+                    {displayNumber(
+                      data.attributionAvailable ? m.appointments : null,
+                    )}
+                  </td>
+                  <td>
+                    {money(
+                      data.attributionAvailable
+                        ? cost(m.spend, m.appointments)
+                        : null,
+                      currency,
+                    )}
+                  </td>
+                </tr>
+              ));
+            })}
+          </Table>
+        </Card>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={compare}
+          onChange={(e) => setCompare(e.target.checked)}
+        />{" "}
+        Comparar com período anterior
+      </label>
+      {compare && prior.error && <p role="alert">{prior.error.message}</p>}
+      <GoalPanel key={clientId + month} month={month} clientId={clientId} />
       {!data.accounts.length && (
         <Card>
           <p>Nenhuma conta vinculada neste recorte.</p>
@@ -353,95 +523,164 @@ function Summary({
           <p>Nenhuma campanha vinculada a este cliente.</p>
         </Card>
       )}
-      {!needsCampaigns && totals.map((m) => {
-        const hasData = data.accounts.some(
-          (a) => a.currency === m.currency && a.coveredDays > 0,
-        );
-        const leads = hasData ? combinedMetaLeads(m) : null;
-        const conversion = data.attributionAvailable
-          ? percentage(m.appointments, m.crmLeads)
-          : null;
-        return (
-          <div className="paid-summary" key={m.currency}>
-            <Card title={`Resumo em ${m.currency}`}>
-              <dl className="paid-values paid-headline-values">
-                <Value title="Investimento">
-                  {money(hasData ? m.spend : null, m.currency)}
-                </Value>
-                <Value title="Leads Meta">{displayNumber(leads)}</Value>
-                <Value title="CPL combinado">
-                  {money(cost(m.spend, leads), m.currency)}
-                </Value>
-                <Value title="Conversão em agendamento">
-                  {percent(conversion)}
-                </Value>
-              </dl>
-              <p className="muted">
-                O CPL divide o investimento pela soma dos formulários Meta e das
-                conversas de WhatsApp reportadas. A conversão usa as
-                oportunidades atribuídas ao CRM no período que têm pelo menos um
-                agendamento não cancelado.
-              </p>
-            </Card>
-            <div className="paid-summary-grid">
-              {hasData && (
-                <DailyChart
-                  rows={data.daily.filter((row) => row.currency === m.currency)}
-                  range={range}
-                  currency={m.currency}
-                />
-              )}
-              <Card title="Resultados e atribuição">
-                <dl className="paid-values">
-                  <Value title="Impressões">
-                    {displayNumber(hasData ? m.impressions : null)}
+      {!needsCampaigns &&
+        totals.map((m) => {
+          const hasData = data.accounts.some(
+            (a) => a.currency === m.currency && a.coveredDays > 0,
+          );
+          const leads = hasData ? combinedMetaLeads(m) : null;
+          const conversion = data.attributionAvailable
+            ? percentage(m.appointments, m.crmLeads)
+            : null;
+          return (
+            <div className="paid-summary" key={m.currency}>
+              <Card title={`Resumo em ${m.currency}`}>
+                <dl className="paid-values paid-headline-values">
+                  <Value title="Investimento">
+                    {money(hasData ? m.spend : null, m.currency)}
                   </Value>
-                  <Value title="CPM">
-                    {money(hasData ? cpm(m) : null, m.currency)}
+                  <Value title="Leads Meta">{displayNumber(leads)}</Value>
+                  <Value title="CPL combinado">
+                    {money(cost(m.spend, leads), m.currency)}
                   </Value>
-                  <Value title="Formulários instantâneos da Meta">
-                    {displayNumber(hasData ? m.form_leads : null)}
-                  </Value>
-                  <Value title="Conversas de WhatsApp na Meta">
-                    {displayNumber(hasData ? m.whatsapp_conversations : null)}
-                  </Value>
-                  <Value title="Leads atribuídos no CRM">
-                    {displayNumber(
-                      data.attributionAvailable ? m.crmLeads : null,
-                    )}
-                  </Value>
-                  <Value title="Formulários Atend&Hub atribuídos">
-                    {displayNumber(
-                      data.attributionAvailable ? m.crmForms : null,
-                    )}
-                  </Value>
-                  <Value title="WhatsApp atribuído no CRM">
-                    {displayNumber(
-                      data.attributionAvailable ? m.crmWhatsApp : null,
-                    )}
-                  </Value>
-                  <Value title="Qualificadas no CRM">
-                    {displayNumber(
-                      data.attributionAvailable ? m.qualified : null,
-                    )}
-                  </Value>
-                  <Value title="Oportunidades com agendamento">
-                    {displayNumber(
-                      data.attributionAvailable ? m.appointments : null,
-                    )}
+                  <Value title="Conversão em agendamento">
+                    {percent(conversion)}
                   </Value>
                 </dl>
+                {compare &&
+                  (() => {
+                    const previous = prior.data?.totals.find(
+                      (r) => r.currency === m.currency,
+                    );
+                    return (
+                      <p className="muted">
+                        Período anterior ·{" "}
+                        {prior.isLoading
+                          ? "Carregando…"
+                          : previous
+                            ? money(previous.spend, m.currency) +
+                              " investidos · " +
+                              displayNumber(combinedMetaLeads(previous)) +
+                              " leads Meta · " +
+                              displayNumber(
+                                prior.data?.attributionAvailable
+                                  ? previous.appointments
+                                  : null,
+                              ) +
+                              " agendados"
+                            : "Sem dados"}
+                      </p>
+                    );
+                  })()}
+                <p className="muted">
+                  O CPL divide o investimento pela soma dos formulários Meta e
+                  das conversas de WhatsApp reportadas. A conversão usa as
+                  oportunidades atribuídas ao CRM no período que têm pelo menos
+                  um agendamento não cancelado.
+                </p>
               </Card>
+              <div className="paid-summary-grid">
+                <Card title="Conversão no CRM">
+                  {[
+                    ["Cadastros atribuídos", m.crmLeads],
+                    ["Agendados", m.appointments],
+                    ["Confirmados", m.confirmed ?? 0],
+                    ["Comparecidos", m.attended ?? 0],
+                  ].map(([label, value], i, rows) => (
+                    <div className="paid-funnel-row" key={label}>
+                      <span>{label}</span>
+                      <strong>
+                        {displayNumber(
+                          data.attributionAvailable ? Number(value) : null,
+                        )}
+                      </strong>
+                      <small>
+                        {i > 0 && data.attributionAvailable
+                          ? percent(
+                              percentage(Number(value), Number(rows[i - 1][1])),
+                            )
+                          : ""}
+                      </small>
+                      <progress
+                        max={m.crmLeads || 1}
+                        value={Number(value)}
+                        aria-label={String(label)}
+                      />
+                    </div>
+                  ))}
+                  <p>
+                    CPMQL ·{" "}
+                    <strong>
+                      {money(
+                        hasData && data.attributionAvailable
+                          ? cost(m.spend, m.appointments)
+                          : null,
+                        m.currency,
+                      )}
+                    </strong>
+                  </p>
+                </Card>
+                {hasData && (
+                  <DailyChart
+                    dailyTarget={
+                      m.currency === "BRL" && range.from >= month
+                        ? goals.data?.daily_budget
+                        : undefined
+                    }
+                    rows={data.daily.filter(
+                      (row) => row.currency === m.currency,
+                    )}
+                    range={range}
+                    currency={m.currency}
+                  />
+                )}
+              </div>
+              <div className="paid-summary-grid">
+                <Card title="Resultados e atribuição">
+                  <dl className="paid-values">
+                    <Value title="Impressões">
+                      {displayNumber(hasData ? m.impressions : null)}
+                    </Value>
+                    <Value title="CPM">
+                      {money(hasData ? cpm(m) : null, m.currency)}
+                    </Value>
+                    <Value title="Formulários instantâneos da Meta">
+                      {displayNumber(hasData ? m.form_leads : null)}
+                    </Value>
+                    <Value title="Conversas de WhatsApp na Meta">
+                      {displayNumber(hasData ? m.whatsapp_conversations : null)}
+                    </Value>
+                    <Value title="Leads atribuídos no CRM">
+                      {displayNumber(
+                        data.attributionAvailable ? m.crmLeads : null,
+                      )}
+                    </Value>
+                    <Value title="Formulários Atend&Hub atribuídos">
+                      {displayNumber(
+                        data.attributionAvailable ? m.crmForms : null,
+                      )}
+                    </Value>
+                    <Value title="WhatsApp atribuído no CRM">
+                      {displayNumber(
+                        data.attributionAvailable ? m.crmWhatsApp : null,
+                      )}
+                    </Value>
+                    <Value title="Confirmações registradas no CRM">
+                      {displayNumber(
+                        data.attributionAvailable ? m.qualified : null,
+                      )}
+                    </Value>
+                    <Value title="Oportunidades com agendamento">
+                      {displayNumber(
+                        data.attributionAvailable ? m.appointments : null,
+                      )}
+                    </Value>
+                  </dl>
+                </Card>
+              </div>
             </div>
-          </div>
-        );
-      })}
-      <AnalyticsModules
-        report={data}
-        range={range}
-        clientId={clientId}
-        portal={portal}
-      />
+          );
+        })}
       {covered &&
         data.campaigns.some(
           ({ metrics: m }) => m.impressions || m.spend || m.crmLeads,
@@ -528,47 +767,117 @@ function Summary({
           ))}
         </Card>
       )}
-      {covered && data.campaigns.some((c) => c.client_id) && (
-        <Card title="Desempenho por cliente">
-          <Table
-            headers={[
-              "Cliente",
-              "Investimento",
-              "Formulários Meta",
-              "WhatsApp Meta",
-              "CRM atribuído",
-            ]}
-          >
-            {data.clients.flatMap((c) => {
-              const byCurrency = byMoney(
-                data.campaigns.filter((row) => row.client_id === c.id),
-              );
-              return [...byCurrency].map(([currency, m]) => (
-                <tr key={c.id + currency}>
-                  <td>
-                    {portal ? (
-                      c.name
-                    ) : (
-                      <Link href={`/app/trafego-pago?clientId=${c.id}`}>
-                        {c.name}
-                      </Link>
-                    )}
-                  </td>
-                  <td>{money(m.spend, currency)}</td>
-                  <td>{displayNumber(m.form_leads)}</td>
-                  <td>{displayNumber(m.whatsapp_conversations)}</td>
-                  <td>
-                    {data.attributionAvailable
-                      ? displayNumber(m.crmLeads)
-                      : "—"}
-                  </td>
-                </tr>
-              ));
-            })}
-          </Table>
-        </Card>
-      )}
+      <div className="paid-summary-grid">
+        <SourcePanel rows={data.sources} />
+        <FinancialPanel rows={data.services} />
+      </div>
     </>
+  );
+}
+function Diary({ data }: { data: MediaReport }) {
+  const rows = [...data.daily].sort(
+    (a, b) =>
+      b.day.localeCompare(a.day) || a.currency.localeCompare(b.currency),
+  );
+  const lookup = new Map(rows.map((r) => [r.currency + r.day, r]));
+  function trend(
+    value: number | null,
+    previous: number | null | undefined,
+    lower = false,
+  ) {
+    if (value == null || previous == null || value === previous) return null;
+    const up = value > previous;
+    return (
+      <span
+        className={up === lower ? "paid-decline" : "paid-improvement"}
+        title={"Dia anterior: " + displayNumber(previous)}
+      >
+        {" "}
+        {up ? "↑" : "↓"}
+      </span>
+    );
+  }
+  return (
+    <Card title="Resultados por dia">
+      {rows.length ? (
+        <Table
+          headers={[
+            "Dia",
+            "Investimento",
+            "Cliques no link",
+            "Cadastros Meta",
+            "Conversas WhatsApp",
+            "CRM atribuído",
+            "Agendados",
+            "CPMQL",
+          ]}
+        >
+          {rows.map((r) => {
+            const previous = lookup.get(r.currency + shiftDay(r.day, -1));
+            return (
+              <tr key={r.currency + r.day}>
+                <td>{r.day.split("-").reverse().join("/")}</td>
+                <td>
+                  {money(r.spend, r.currency)}
+                  {trend(r.spend, previous?.spend, true)}
+                </td>
+                <td>
+                  {displayNumber(r.clicks ?? null)}
+                  {trend(r.clicks ?? null, previous?.clicks)}
+                </td>
+                <td>
+                  {displayNumber(r.form_leads)}
+                  {trend(r.form_leads, previous?.form_leads)}
+                </td>
+                <td>
+                  {displayNumber(r.whatsapp_conversations)}
+                  {trend(
+                    r.whatsapp_conversations,
+                    previous?.whatsapp_conversations,
+                  )}
+                </td>
+                <td>
+                  {displayNumber(
+                    data.attributionAvailable ? (r.attributed ?? 0) : null,
+                  )}
+                  {data.attributionAvailable &&
+                    trend(
+                      r.attributed ?? 0,
+                      previous && (previous.attributed ?? 0),
+                    )}
+                </td>
+                <td>
+                  {displayNumber(
+                    data.attributionAvailable ? (r.bookings ?? 0) : null,
+                  )}
+                  {data.attributionAvailable &&
+                    trend(
+                      r.bookings ?? 0,
+                      previous && (previous.bookings ?? 0),
+                    )}
+                </td>
+                <td>
+                  {money(
+                    data.attributionAvailable
+                      ? cost(r.spend, r.bookings ?? 0)
+                      : null,
+                    r.currency,
+                  )}
+                  {data.attributionAvailable &&
+                    trend(
+                      cost(r.spend, r.bookings ?? 0),
+                      previous && cost(previous.spend, previous.bookings ?? 0),
+                      true,
+                    )}
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      ) : (
+        <p>Sem dias sincronizados neste período.</p>
+      )}
+    </Card>
   );
 }
 function Value({ title, children }: { title: string; children: ReactNode }) {
@@ -614,6 +923,7 @@ function byMoney(rows: MediaReport["campaigns"]) {
   return result;
 }
 function Funnel({ data }: { data: MediaReport }) {
+  const [selected, setSelected] = useState<Stage>("ATR");
   if (!data.accounts.some((a) => a.coveredDays > 0))
     return (
       <Card>
@@ -621,75 +931,136 @@ function Funnel({ data }: { data: MediaReport }) {
       </Card>
     );
   return (
-    <div className="paid-grid">
-      {stages.map((stage) => (
-        <Card key={stage} title={stageLabels[stage]}>
-          <p>{stageGuide[stage]}</p>
+    <>
+      <div className="paid-grid paid-vida-grid">
+        {stages.map((stage) => (
+          <Card key={stage} title={stageLabels[stage]}>
+            <p>{stageGuide[stage]}</p>
+            <Button
+              size="sm"
+              variant={selected === stage ? "default" : "outline"}
+              aria-pressed={selected === stage}
+              onClick={() => setSelected(stage)}
+            >
+              Analisar etapa
+            </Button>
+            {[
+              ...byMoney(
+                data.campaigns.filter((c) => c.stage === stage && c.client_id),
+              ),
+            ].map(([currency, m]) => (
+              <dl className="paid-values" key={currency}>
+                <Value title={stageMetric[stage]}>
+                  {displayNumber(primaryResult(stage, m))}
+                </Value>
+                <Value
+                  title={
+                    stage === "DES" || stage === "ACA"
+                      ? "CPL"
+                      : "Custo por resultado"
+                  }
+                >
+                  {money(cost(m.spend, primaryResult(stage, m)), currency)}
+                </Value>
+                <Value title="Investimento">{money(m.spend, currency)}</Value>
+                <Value title="Impressões">{displayNumber(m.impressions)}</Value>
+                <Value title="CTR do link">
+                  {percent(percentage(m.link_clicks ?? null, m.impressions))}
+                </Value>
+                <Value title="Agendados">
+                  {displayNumber(
+                    data.attributionAvailable ? m.appointments : null,
+                  )}
+                </Value>
+              </dl>
+            ))}
+            {!data.campaigns.some((c) => c.stage === stage && c.client_id) && (
+              <p className="muted">
+                Nenhuma campanha classificada nesta etapa.
+              </p>
+            )}
+          </Card>
+        ))}
+        {data.campaigns.some((c) => c.client_id && !c.stage) && (
+          <Card title="Sem etapa">
+            {[
+              ...byMoney(data.campaigns.filter((c) => c.client_id && !c.stage)),
+            ].map(([currency, m]) => (
+              <p key={currency}>{money(m.spend, currency)}</p>
+            ))}
+          </Card>
+        )}
+      </div>
+      <div className="paid-summary-grid">
+        <Card title={"Conversão no CRM · " + stageLabels[selected]}>
           {[
             ...byMoney(
-              data.campaigns.filter((c) => c.stage === stage && c.client_id),
+              data.campaigns.filter((c) => c.stage === selected && c.client_id),
             ),
           ].map(([currency, m]) => (
-            <dl className="paid-values" key={currency}>
-              <Value title="Investimento">{money(m.spend, currency)}</Value>
-              {stage === "DES" ? (
-                <>
-                  <Value title="Formulários instantâneos">
-                    {displayNumber(m.form_leads)}
-                  </Value>
-                  <Value title="Conversas WhatsApp">
-                    {displayNumber(m.whatsapp_conversations)}
-                  </Value>
-                </>
-              ) : (
-                <>
-                  <Value title={stageMetric[stage]}>
-                    {displayNumber(
-                      stage === "ACA" && !data.attributionAvailable
-                        ? null
-                        : primaryResult(stage, m),
-                    )}
-                  </Value>
-                  <Value title="Custo por resultado">
-                    {money(
-                      stage === "ACA" && !data.attributionAvailable
-                        ? null
-                        : cost(m.spend, primaryResult(stage, m)),
-                      currency,
-                    )}
-                  </Value>
-                </>
+            <p key={currency}>
+              {currency} ·{" "}
+              {displayNumber(data.attributionAvailable ? m.crmLeads : null)}{" "}
+              cadastros ·{" "}
+              {displayNumber(data.attributionAvailable ? m.appointments : null)}{" "}
+              agendados ·{" "}
+              {percent(
+                data.attributionAvailable
+                  ? percentage(m.appointments, m.crmLeads)
+                  : null,
               )}
-            </dl>
-          ))}
-          {!data.campaigns.some((c) => c.stage === stage && c.client_id) && (
-            <p className="muted">Nenhuma campanha classificada nesta etapa.</p>
-          )}
-        </Card>
-      ))}
-      {data.campaigns.some((c) => c.client_id && !c.stage) && (
-        <Card title="Sem etapa">
-          {[
-            ...byMoney(data.campaigns.filter((c) => c.client_id && !c.stage)),
-          ].map(([currency, m]) => (
-            <p key={currency}>{money(m.spend, currency)}</p>
+            </p>
           ))}
         </Card>
-      )}
-    </div>
+        <FinancialPanel
+          rows={data.services.filter((r) => r.stage === selected)}
+        />
+      </div>
+    </>
+  );
+}
+function usePeriodReach(
+  data: MediaReport,
+  path: string,
+  level: "campaign" | "ad",
+) {
+  const accounts = [...new Set(data.campaigns.map((c) => c.account_id))];
+  return useSWR(
+    accounts.length ? [path, level, accounts] : null,
+    async () => {
+      const rows = await Promise.allSettled(
+        accounts.map((account) =>
+          requestMedia<Record<string, number | null>>(
+            path +
+              "&kind=reach&level=" +
+              level +
+              "&account=" +
+              encodeURIComponent(account),
+          ),
+        ),
+      );
+      return Object.assign(
+        {} as Record<string, number | null>,
+        ...rows.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
+      );
+    },
+    { revalidateOnFocus: false },
   );
 }
 function Campaigns({
+  path,
   data,
   canManage,
   run,
   pending,
 }: {
+  path: string;
   data: MediaReport;
   canManage: boolean;
   run: Run;
   pending: boolean;
 }) {
+  const reach = usePeriodReach(data, path, "campaign");
   const [show, setShow] = useState("all");
   const [copy, setCopy] = useState("");
   const filtered = data.campaigns.filter(
@@ -724,6 +1095,10 @@ function Campaigns({
             "Cliente",
             "Etapa",
             "Investimento",
+            "Impressões",
+            "Alcance",
+            "Cliques no link",
+            "CTR do link",
             "Resultados",
             "Ações",
           ]}
@@ -754,12 +1129,20 @@ function Campaigns({
                   {account?.coveredDays ? money(m.spend, c.currency) : "—"}
                 </td>
                 <td>
+                  {displayNumber(account?.coveredDays ? m.impressions : null)}
+                </td>
+                <td>{displayNumber(reach.data?.[c.campaign_id] ?? null)}</td>
+                <td>{displayNumber(m.link_clicks ?? null)}</td>
+                <td>
+                  {percent(percentage(m.link_clicks ?? null, m.impressions))}
+                </td>
+                <td>
                   Meta · Form.: {displayNumber(m.form_leads)} · WhatsApp:{" "}
                   {displayNumber(m.whatsapp_conversations)}
                   <br />
                   CRM ·{" "}
                   {data.attributionAvailable
-                    ? `${displayNumber(m.crmLeads)} atribuídos · ${displayNumber(m.qualified)} qualificados`
+                    ? `${displayNumber(m.crmLeads)} atribuídos · ${displayNumber(m.appointments)} agendados`
                     : "—"}
                 </td>
                 <td>
@@ -882,6 +1265,7 @@ function CreativePlayer({media, name}: {media: CreativePreview; name: string}) {
 }
 
 function Creatives({ data, path }: { data: MediaReport; path: string }) {
+  const reach = usePeriodReach(data, path, "ad");
   const [stage, setStage] = useState("");
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState("spend");
@@ -942,7 +1326,8 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
         metrics: {
           spend: ad.metrics.spend,
           impressions: ad.metrics.impressions,
-          clicks: null,
+          clicks: ad.metrics.link_clicks ?? null,
+          reach: reach.data?.[ad.ad_id] ?? null,
           leads: ad.metrics.form_leads,
           conversations: ad.metrics.whatsapp_conversations,
         },
@@ -1019,7 +1404,7 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
         </p>
       ))}
       {!cards.length && !detail.isLoading && <p>Nenhum criativo encontrado.</p>}
-      <div className="paid-grid">
+      <div className="paid-grid paid-creative-grid">
         {cards.slice(0, count).map((card) => {
           const campaign = campaigns.get(card.campaignId);
           return (
@@ -1048,6 +1433,9 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
                   <Value title="Impressões">
                     {displayNumber(card.metrics.impressions)}
                   </Value>
+                  <Value title="Alcance">
+                    {displayNumber(card.metrics.reach ?? null)}
+                  </Value>
                   <Value title="Cliques no link">
                     {displayNumber(card.metrics.clicks)}
                   </Value>
@@ -1057,14 +1445,74 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
                   <Value title="Conversas">
                     {displayNumber(card.metrics.conversations)}
                   </Value>
-                  {card.type === "ad" && (() => {
+                  {(() => {
                     const ad = adsById.get(card.adId);
                     if (!ad) return null;
-                    return <>
-                      <Value title="CPM">{money(cpm(ad.metrics), ad.currency)}</Value>
-                      <Value title="Conversão em agendamento">{percent(data.attributionAvailable ? percentage(ad.metrics.appointments, ad.metrics.crmLeads) : null)}</Value>
-                      {ad.stage && ad.stage !== "DES" && <Value title={stageMetric[ad.stage]}>{displayNumber(ad.stage === "ACA" && !data.attributionAvailable ? null : primaryResult(ad.stage, ad.metrics))}</Value>}
-                    </>;
+                    return (
+                      <>
+                        <Value title="CPM">
+                          {money(cpm(ad.metrics), ad.currency)}
+                        </Value>
+                        <Value title="Conversão em agendamento">
+                          {percent(
+                            data.attributionAvailable
+                              ? percentage(
+                                  ad.metrics.appointments,
+                                  ad.metrics.crmLeads,
+                                )
+                              : null,
+                          )}
+                        </Value>
+                        <Value title="Follow-up · anúncio">
+                          <span className="paid-decline">
+                            {displayNumber(
+                              data.attributionAvailable
+                                ? (ad.metrics.followUp ?? 0)
+                                : null,
+                            )}{" "}
+                            ·{" "}
+                            {percent(
+                              data.attributionAvailable
+                                ? percentage(
+                                    ad.metrics.followUp ?? 0,
+                                    ad.metrics.crmLeads,
+                                  )
+                                : null,
+                            )}
+                          </span>
+                        </Value>
+                        <Value title="Perdidos no CRM · anúncio">
+                          <span className="paid-decline">
+                            {displayNumber(
+                              data.attributionAvailable
+                                ? (ad.metrics.lost ?? 0)
+                                : null,
+                            )}{" "}
+                            ·{" "}
+                            {percent(
+                              data.attributionAvailable
+                                ? percentage(
+                                    ad.metrics.lost ?? 0,
+                                    ad.metrics.crmLeads,
+                                  )
+                                : null,
+                            )}
+                          </span>
+                        </Value>
+                        <Value title="Agendados · anúncio">
+                          {displayNumber(
+                            data.attributionAvailable
+                              ? ad.metrics.appointments
+                              : null,
+                          )}
+                        </Value>
+                        {ad.stage && (
+                          <Value title={stageMetric[ad.stage]}>
+                            {displayNumber(primaryResult(ad.stage, ad.metrics))}
+                          </Value>
+                        )}
+                      </>
+                    );
                   })()}
                 </dl>
               ) : (
@@ -1096,19 +1544,105 @@ const autoSyncLabel = {
   failed: "Falha na sincronização",
 } satisfies Record<MetaAutoSyncStatus["accounts"][number]["state"], string>;
 
-function AccountFunds({accountId, configured}:{accountId:string; configured:boolean}) {
-  const {data,error,isValidating,mutate}=useSWR<{prepaid:boolean|null;available:string|null;currency:string;amountDue:number|null;checkedAt:string}>(
-    configured ? endpoint+"?kind=accountFunds&accountId="+encodeURIComponent(accountId) : null,requestMedia,{shouldRetryOnError:false,revalidateOnFocus:false});
-  const billingUrl="https://business.facebook.com/billing_hub/payment_settings?asset_id="+encodeURIComponent(accountId.replace(/^act_/,""));
-  return <div>
-    {data && <p>{data.prepaid===false ? "Cobrança em aberto" : data.prepaid===true ? "Saldo pré-pago disponível" : "Saldo da conta"} · <strong>{data.prepaid===false && data.amountDue!==null ? money(data.amountDue,data.currency) : data.available ?? "Não informado pela Meta"}</strong>
-      <small className="muted"> · Consultado em {readDate(data.checkedAt)}</small></p>}
-    {error && <p role="alert">{error.message}</p>}
-    {isValidating && <p role="status">Consultando cobrança…</p>}
-    <div className="paid-filter"><a href={billingUrl} target="_blank" rel="noopener noreferrer">{data?.prepaid===true ? "Adicionar saldo na Meta" : "Abrir cobrança na Meta"} ↗</a>
-    <Button size="sm" variant="outline" disabled={!configured || isValidating} onClick={()=>void mutate()}>Atualizar saldo</Button></div>
-    {data?.prepaid===true && <small className="muted">Escolha Pix na Meta se disponível para esta conta.</small>}
-  </div>
+function AccountFunds({
+  accountId,
+  configured,
+  compact = false,
+}: {
+  accountId: string;
+  configured: boolean;
+  compact?: boolean;
+}) {
+  const { data, error, isValidating, mutate } = useSWR<{
+    prepaid: boolean | null;
+    available: string | null;
+    average?: number | null;
+    remaining?: number | null;
+    daysLeft?: number | null;
+    currency: string;
+    amountDue: number | null;
+    checkedAt: string;
+  }>(
+    configured
+      ? endpoint +
+          "?kind=accountFunds&accountId=" +
+          encodeURIComponent(accountId)
+      : null,
+    requestMedia,
+    { shouldRetryOnError: false, revalidateOnFocus: false },
+  );
+  if (compact)
+    return (
+      <>
+        <small>
+          {data?.prepaid === false
+            ? "Cobrança em aberto · " + money(data.amountDue, data.currency)
+            : (data?.available ??
+              (isValidating ? "Consultando saldo…" : "Saldo indisponível"))}
+        </small>
+        {data && (
+          <small>
+            Limite restante {money(data.remaining ?? null, data.currency)} ·
+            Média de 7 dias {money(data.average ?? null, data.currency)}/dia
+            {data.daysLeft != null &&
+              " · " +
+                data.daysLeft.toLocaleString("pt-BR", {
+                  maximumFractionDigits: 1,
+                }) +
+                " dias de saldo"}
+          </small>
+        )}
+      </>
+    );
+  const billingUrl =
+    "https://business.facebook.com/billing_hub/payment_settings?asset_id=" +
+    encodeURIComponent(accountId.replace(/^act_/, ""));
+  return (
+    <div>
+      {data && (
+        <p>
+          {data.prepaid === false
+            ? "Cobrança em aberto"
+            : data.prepaid === true
+              ? "Saldo pré-pago disponível"
+              : "Saldo da conta"}{" "}
+          ·{" "}
+          <strong>
+            {data.prepaid === false && data.amountDue !== null
+              ? money(data.amountDue, data.currency)
+              : (data.available ?? "Não informado pela Meta")}
+          </strong>
+          <small className="muted">
+            {" "}
+            · Consultado em {readDate(data.checkedAt)}
+          </small>
+        </p>
+      )}
+      {error && <p role="alert">{error.message}</p>}
+      {isValidating && <p role="status">Consultando cobrança…</p>}
+      <div className="paid-filter">
+        <a href={billingUrl} target="_blank" rel="noopener noreferrer">
+          {data?.prepaid === true
+            ? "Adicionar saldo na Meta"
+            : "Abrir cobrança na Meta"}{" "}
+          ↗
+        </a>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!configured || isValidating}
+          onClick={() => void mutate()}
+        >
+          Atualizar saldo
+        </Button>
+      </div>
+      {data?.prepaid === true && (
+        <small className="muted">
+          Escolha Pix na Meta se disponível para esta conta.
+        </small>
+      )}
+    </div>
+  );
 }
 
 function Accounts({

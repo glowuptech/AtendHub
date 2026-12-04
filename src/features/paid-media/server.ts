@@ -131,12 +131,74 @@ type Attribution = {
   ad_id: string | null;
   lead_id: string;
   channel: string;
+  evidence: string;
+  occurred_at: string;
   client_id: string;
 };
 const fromDate = (day: string) =>
   new Date(day + "T00:00:00-03:00").toISOString();
 const beforeNextDate = (day: string) =>
   new Date(Date.parse(fromDate(day)) + 86400000).toISOString();
+
+export async function readGoals(auth: Auth, month: string, clientId?: string) {
+  const clients = await clientScope(auth, clientId);
+  const admin = paidMediaAdmin();
+  const totals = { daily_budget: 0, leads: 0, bookings: 0, configured: 0 };
+  const cutoff = new Date(month + "T00:00:00Z");
+  cutoff.setUTCMonth(cutoff.getUTCMonth() + 1);
+  const series = new Map<string, { leads: number; bookings: number }>();
+  for (const ids of chunks(clients.map((c) => c.id))) {
+    const goals = await allRows<{
+      client_id: string;
+      daily_budget: number;
+      leads: number;
+      bookings: number;
+    }>((a, b) =>
+      admin
+        .from("atendhub_paid_media_goals")
+        .select("client_id,daily_budget,leads,bookings")
+        .eq("organization_id", auth.organizationId)
+        .in("client_id", ids)
+        .eq("month", month)
+        .order("client_id")
+        .range(a, b),
+    );
+    for (const goal of goals) {
+      totals.daily_budget += Number(goal.daily_budget);
+      totals.leads += goal.leads;
+      totals.bookings += goal.bookings;
+      totals.configured++;
+    }
+    if (!goals.length) continue;
+    for (const metric of ["leads", "bookings"] as const) {
+      const rows = await allRows<{ created_at: string }>((a, b) => {
+        let query = auth.supabase
+          .from(metric === "leads" ? "atendhub_leads" : "atendhub_appointments")
+          .select("created_at")
+          .eq("organization_id", auth.organizationId)
+          .in(
+            "client_id",
+            goals.map((g) => g.client_id),
+          )
+          .gte("created_at", fromDate(month))
+          .lt("created_at", fromDate(cutoff.toISOString().slice(0, 10)))
+          .order("id")
+          .range(a, b);
+        if (metric === "bookings") query = query.neq("status", "cancelled");
+        return query;
+      });
+      for (const row of rows) {
+        const day = new Date(Date.parse(row.created_at) - 10800000)
+          .toISOString()
+          .slice(0, 10);
+        const value = series.get(day) ?? { leads: 0, bookings: 0 };
+        value[metric]++;
+        series.set(day, value);
+      }
+    }
+  }
+  return { ...totals, series: Object.fromEntries(series) };
+}
 
 export async function readReportScope(auth: Auth, clientId?: string) {
   const org = auth.organizationId;
@@ -279,7 +341,7 @@ export async function readReport(
       admin
         .from("atendhub_meta_ad_insights")
         .select(
-          "ad_id,day,spend,impressions,form_leads,whatsapp_conversations,profile_visits,thruplays",
+          "ad_id,day,spend,impressions,form_leads,whatsapp_conversations,profile_visits,thruplays,video_half,link_clicks",
         )
         .eq("organization_id", org)
         .in("ad_id", ids)
@@ -298,6 +360,8 @@ export async function readReport(
       const day = daily.get(currency + row.day);
       if (!day) continue;
       day.spend += Number(row.spend);
+      if (row.link_clicks != null)
+        day.clicks = (day.clicks ?? 0) + Number(row.link_clicks);
       if (row.form_leads != null)
         day.form_leads = (day.form_leads ?? 0) + Number(row.form_leads);
       if (row.whatsapp_conversations != null)
@@ -325,6 +389,8 @@ export async function readReport(
         ]
       : [];
   });
+  const services = new Map<string, MediaReport["services"][number]>();
+  const sources = new Map<string, MediaReport["sources"][number]>();
   let attributionAvailable = true;
   try {
     const attributed = new Map<string, Attribution>();
@@ -334,7 +400,9 @@ export async function readReport(
       const rows = await allRows<Attribution>((a, b) =>
         admin
           .from("atendhub_paid_attributions")
-          .select("lead_id,campaign_id,ad_id,channel,client_id")
+          .select(
+            "lead_id,campaign_id,ad_id,channel,evidence,client_id,occurred_at",
+          )
           .eq("organization_id", org)
           .in("campaign_id", ids)
           .gte("occurred_at", fromDate(range.from))
@@ -351,23 +419,88 @@ export async function readReport(
           attributed.set(row.lead_id, row);
       }
     }
+    for (const clientIds of chunks(clients.map((c) => c.id))) {
+      const direct = await allRows<{ id: string }>((a, b) =>
+        auth.supabase
+          .from("atendhub_leads")
+          .select("id")
+          .eq("organization_id", org)
+          .in("client_id", clientIds)
+          .eq("source", "whatsapp")
+          .gte("created_at", fromDate(range.from))
+          .lt("created_at", beforeNextDate(range.to))
+          .order("id")
+          .range(a, b),
+      );
+      for (const ids of chunks(direct.map((l) => l.id))) {
+        const links = await allRows<{ lead_id: string }>((a, b) =>
+          admin
+            .from("atendhub_paid_attributions")
+            .select("lead_id")
+            .eq("organization_id", org)
+            .in("lead_id", ids)
+            .order("lead_id")
+            .order("channel")
+            .range(a, b),
+        );
+        const linked = new Set(links.map((l) => l.lead_id));
+        const directIds = ids.filter((id) => !linked.has(id));
+        if (!directIds.length) continue;
+        const bookings = await allRows<{ lead_id: string }>((a, b) =>
+          auth.supabase
+            .from("atendhub_appointments")
+            .select("lead_id")
+            .eq("organization_id", org)
+            .in("lead_id", directIds)
+            .neq("status", "cancelled")
+            .order("id")
+            .range(a, b),
+        );
+        const source = "WhatsApp direto";
+        const row = sources.get(source) ?? {
+          source,
+          campaign: "Sem campanha identificada",
+          leads: 0,
+          bookings: 0,
+        };
+        row.leads += directIds.length;
+        row.bookings += new Set(bookings.map((b) => b.lead_id)).size;
+        sources.set(source, row);
+      }
+    }
+    const originForms = new Map<string, string>();
     const leadStatuses = new Map<string, string | null>();
+    const followUp = new Set<string>();
+    const lost = new Set<string>();
+    const confirmed = new Set<string>();
+    const attended = new Set<string>();
     const appointmentLeads = new Set<string>();
     for (const ids of chunks([...attributed.keys()])) {
       const [leads, bookings] = await Promise.all([
-        allRows<{ id: string; qualified_at: string | null }>((a, b) =>
+        allRows<{
+          id: string;
+          qualified_at: string | null;
+          stage: string;
+          form_id: string | null;
+        }>((a, b) =>
           auth.supabase
             .from("atendhub_leads")
-            .select("id,qualified_at")
+            .select("id,qualified_at,stage,form_id")
             .eq("organization_id", org)
             .in("id", ids)
             .order("id")
             .range(a, b),
         ),
-        allRows<{ lead_id: string }>((a, b) =>
+        allRows<{
+          id: string;
+          starts_at: string;
+          lead_id: string;
+          status: string;
+          attendance: string;
+        }>((a, b) =>
           auth.supabase
             .from("atendhub_appointments")
-            .select("lead_id")
+            .select("id,starts_at,lead_id,status,attendance")
             .eq("organization_id", org)
             .in("lead_id", ids)
             .neq("status", "cancelled")
@@ -375,13 +508,122 @@ export async function readReport(
             .range(a, b),
         ),
       ]);
-      leads.forEach((l) => leadStatuses.set(l.id, l.qualified_at));
-      bookings.forEach((a) => appointmentLeads.add(a.lead_id));
+      const formIds = [
+        ...new Set(leads.flatMap((l) => (l.form_id ? [l.form_id] : []))),
+      ];
+      if (formIds.length) {
+        const forms = await allRows<{ id: string; name: string }>((a, b) =>
+          auth.supabase
+            .from("atendhub_forms")
+            .select("id,name")
+            .eq("organization_id", org)
+            .in("id", formIds)
+            .order("id")
+            .range(a, b),
+        );
+        const names = new Map(forms.map((f) => [f.id, f.name]));
+        for (const lead of leads)
+          if (lead.form_id && names.has(lead.form_id))
+            originForms.set(lead.id, names.get(lead.form_id)!);
+      }
+      leads.forEach((l) => {
+        leadStatuses.set(l.id, l.qualified_at);
+        if (l.stage === "recovery") followUp.add(l.id);
+        if (l.stage === "lost") lost.add(l.id);
+      });
+      const appointments = new Map(
+        bookings
+          .filter(
+            (b) =>
+              leadStatuses.has(b.lead_id) &&
+              b.attendance === "present" &&
+              Date.parse(b.starts_at) >= Date.parse(fromDate(range.from)) &&
+              Date.parse(b.starts_at) < Date.parse(beforeNextDate(range.to)),
+          )
+          .map((b) => [b.id, b]),
+      );
+      for (const appointmentIds of chunks([...appointments.keys()])) {
+        const values = await allRows<{
+          appointment_id: string;
+          description: string;
+          amount_cents: number;
+        }>((a, b) =>
+          auth.supabase
+            .from("atendhub_service_values")
+            .select("appointment_id,description,amount_cents")
+            .eq("organization_id", org)
+            .in("appointment_id", appointmentIds)
+            .not("amount_cents", "is", null)
+            .order("id")
+            .range(a, b),
+        );
+        for (const row of values) {
+          const booking = appointments.get(row.appointment_id)!;
+          const day = new Date(Date.parse(booking.starts_at) - 10800000)
+            .toISOString()
+            .slice(0, 10);
+          const stage =
+            byCampaign.get(attributed.get(booking.lead_id)!.campaign_id)
+              ?.stage ?? null;
+          const key = JSON.stringify([day, row.description, stage]);
+          const result = services.get(key) ?? {
+            day,
+            service: row.description,
+            stage,
+            count: 0,
+            cents: 0,
+          };
+          result.cents += Number(row.amount_cents);
+          result.count++;
+          services.set(key, result);
+        }
+      }
+      bookings.forEach((a) => {
+        appointmentLeads.add(a.lead_id);
+        if (a.status === "confirmed" || a.attendance === "present")
+          confirmed.add(a.lead_id);
+        if (a.attendance === "present") attended.add(a.lead_id);
+      });
     }
     for (const row of attributed.values()) {
       if (!leadStatuses.has(row.lead_id)) continue;
       const campaign = campaignMetrics.get(row.campaign_id) ?? emptyMetrics();
+      const source =
+        row.channel === "form"
+          ? "Formulário · Meta Ads"
+          : row.evidence === "whatsapp_ad"
+            ? "WhatsApp · anúncio"
+            : "WhatsApp · palavra-chave";
+      const form =
+        row.channel === "form" ? originForms.get(row.lead_id) : undefined;
+      const sourceKey = JSON.stringify([row.campaign_id, source, form]);
+      const currency = accountById.get(
+        byCampaign.get(row.campaign_id)!.account_id,
+      )!.currency;
+      const day = new Date(Date.parse(row.occurred_at) - 10800000)
+        .toISOString()
+        .slice(0, 10);
+      const dailyRow = daily.get(currency + day);
+      if (dailyRow) {
+        dailyRow.attributed = (dailyRow.attributed ?? 0) + 1;
+        dailyRow.bookings =
+          (dailyRow.bookings ?? 0) + Number(appointmentLeads.has(row.lead_id));
+      }
+      const detail = sources.get(sourceKey) ?? {
+        source,
+        form,
+        campaign: byCampaign.get(row.campaign_id)!.name,
+        leads: 0,
+        bookings: 0,
+      };
+      detail.leads++;
+      if (appointmentLeads.has(row.lead_id)) detail.bookings++;
+      sources.set(sourceKey, detail);
       campaign.crmLeads++;
+      campaign.confirmed =
+        (campaign.confirmed ?? 0) + Number(confirmed.has(row.lead_id));
+      campaign.attended =
+        (campaign.attended ?? 0) + Number(attended.has(row.lead_id));
       if (row.channel === "form") campaign.crmForms++;
       else campaign.crmWhatsApp++;
       if (leadStatuses.get(row.lead_id)) campaign.qualified++;
@@ -390,6 +632,8 @@ export async function readReport(
       const ad = row.ad_id ? adMetrics.get(row.ad_id) : undefined;
       if (ad) {
         ad.crmLeads++;
+        ad.followUp = (ad.followUp ?? 0) + Number(followUp.has(row.lead_id));
+        ad.lost = (ad.lost ?? 0) + Number(lost.has(row.lead_id));
         if (row.channel === "form") ad.crmForms++;
         else ad.crmWhatsApp++;
         if (leadStatuses.get(row.lead_id)) ad.qualified++;
@@ -442,6 +686,8 @@ export async function readReport(
   return {
     canManage,
     attributionAvailable,
+    services: attributionAvailable ? [...services.values()] : [],
+    sources: attributionAvailable ? [...sources.values()] : [],
     clients: clients.map((c) => ({
       ...c,
       code: clientCodes.get(c.id) ?? null,
