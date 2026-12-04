@@ -1276,19 +1276,26 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
             m = ad?.metrics,
             crm = data.attributionAvailable && m ? m : null,
             currency = campaign?.currency ?? "BRL",
-            clientName =
-              data.clients.find((cl) => cl.id === campaign?.client_id)?.name ??
-              "Cliente";
+            clientRecord = data.clients.find((cl) => cl.id === campaign?.client_id),
+            clientName = clientRecord?.name ?? "Cliente";
           return (
             <section className="box" key={c.key}>
               <h2>{c.name}</h2>
               <div className="creative-post-head">
                 <span className="creative-post-avatar" aria-hidden="true">
-                  {clientName.slice(0, 2).toUpperCase()}
+                  {clientRecord?.logo ? (
+                    <img src={clientRecord.logo} alt="" />
+                  ) : (
+                    clientName.slice(0, 2).toUpperCase()
+                  )}
                 </span>
                 <div>
                   <b>{clientName}</b>
-                  <small>Patrocinado</small>
+                  <small>
+                    {clientRecord?.instagram
+                      ? `@${clientRecord.instagram} · Patrocinado`
+                      : "Patrocinado"}
+                  </small>
                 </div>
               </div>
               <div
