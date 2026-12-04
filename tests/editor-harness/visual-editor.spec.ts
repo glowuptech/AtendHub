@@ -108,6 +108,23 @@ test("move o cadastro acima da origem, mantém a posição salva e permite desco
   await expect(page.locator(".notice")).toContainText("salvo");
   await page.reload();
   expect(await lead.evaluate((n) => (n as HTMLElement).style.top)).toBe(top);
+  const empty = await surface.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    for (let y = bounds.bottom - 45; y > bounds.top + 20; y -= 20) {
+      const x = bounds.left + bounds.width / 2;
+      if (document.elementFromPoint(x, y) === element) return { x, y };
+    }
+    throw Error("Fundo do mapa indisponível");
+  });
+  const beforePan = (await lead.boundingBox())!.x;
+  await page.mouse.move(empty.x, empty.y);
+  await page.mouse.down();
+  await page.mouse.move(empty.x + 60, empty.y, { steps: 5 });
+  await page.mouse.up();
+  expect((await lead.boundingBox())!.x - beforePan).toBeCloseTo(60, 0);
+  expect(await lead.evaluate(node => (node as HTMLElement).style.top)).toBe(top);
+  const phone = await page.locator(".phone-frame").evaluate(el => ({ width: el.clientWidth, height: el.clientHeight }));
+  expect(phone.width / phone.height).toBeCloseTo(390 / 844, 2);
   const wire = surface.getByRole("button", { name: "Desconectar Manhã" });
   await wire.focus();
   await page.keyboard.press("Enter");

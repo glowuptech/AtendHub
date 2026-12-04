@@ -704,7 +704,7 @@ export function VisualEditor({
         />
         <small className={css.hint} role="status">
           {message ||
-            "Arraste pelo cabeçalho para organizar. Segure Espaço e arraste para mover o mapa."}
+            "Arraste os cartões para organizar ou arraste o fundo para mover o mapa."}
         </small>
       </div>
       <dialog

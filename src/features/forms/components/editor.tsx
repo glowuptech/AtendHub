@@ -313,12 +313,6 @@ export function EditorWorkspace({
     [options, setOptions] = useState(""),
     [confirmed, setConfirmed] = useState(false),
     [notice, setNotice] = useState(""),
-    [saved, setSaved] = useState(() => {
-      const active = source?.versions.find(
-        (item) => item.id === source.activeVersionId,
-      );
-      return Boolean(source && active?.state === "draft");
-    }),
     [previewKey, setPreviewKey] = useState(0),
     [previewMode, setPreviewMode] = useState<"mobile" | "wide">("mobile"),
     [previewImageErrorSrc, setPreviewImageErrorSrc] = useState("");
@@ -333,7 +327,7 @@ export function EditorWorkspace({
   );
   function markDirty() {
     hasLocalChanges.current = true;
-    setSaved(false);
+
   }
   useEffect(() => {
     latestDraft.current = draft;
@@ -378,7 +372,7 @@ export function EditorWorkspace({
       setInitialEditorState(prepared);
       setDraft(prepared.form);
       setPersistedId(source.id);
-      setSaved(!prepared.initialization.snapshotPreparedForEditing);
+
       setActiveStep("");
       recordDiagnostic(
         "C",
@@ -536,7 +530,7 @@ export function EditorWorkspace({
         { revalidate: false },
       );
       hasLocalChanges.current = !unchanged;
-      setSaved(unchanged);
+
       setLastSave({
         status: "confirmado",
         httpStatus: response.status,
@@ -570,7 +564,7 @@ export function EditorWorkspace({
         request: requestSnapshot,
         error: message,
       });
-      setSaved(false);
+
       hasLocalChanges.current = true;
       setFailure(message);
       requestAnimationFrame(() => errorBox.current?.focus());
@@ -615,7 +609,7 @@ export function EditorWorkspace({
     </div>
   </>;
   return (
-    <div className="form-editor-page">
+    <div className={section === "studio" ? "form-editor-page is-visual" : "form-editor-page"}>
       <nav className="studio-sections" aria-label="Seções do formulário">{[
         ["studio","Editor visual"],["identity","01 Identidade"],["presentation","02 Apresentação"],["contacts","03 Contatos"],["appearance","04 Aparência"],
         ...(!version.visualFlow?[["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
@@ -1150,13 +1144,6 @@ export function EditorWorkspace({
               onStepEvent={(id, metaEvent) => updateStep(id, { metaEvent })}
             />
           </EditorAccordion>
-          {saved && (
-            <NavButton
-              href={`/app/clientes/${clientId}/formularios/${draft.id}/preview`}
-            >
-              Abrir prévia salva
-            </NavButton>
-          )}
         </div>
         <aside className="editor-preview">
           <div className="section-caption">
@@ -1199,7 +1186,7 @@ export function EditorWorkspace({
           <div className="phone-frame">
             <FormWizard
               key={`${previewKey}-${settingsOf(version.settings).contactPosition}-${settingsOf(version.settings).introduction.mode}-${version.steps.map((s) => s.id).join()}`}
-              compact
+              compact={previewMode === "wide"}
               form={draft}
               version={version}
               fields={fields}
