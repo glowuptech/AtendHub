@@ -1,5 +1,8 @@
 import { formCapiSecret } from "@/features/forms/services/form-capi-secret";
-import { retryFormConversions } from "@/features/forms/services/conversions-api";
+import {
+  queueCrmQualifications,
+  retryFormConversions,
+} from "@/features/forms/services/conversions-api";
 import { matchContacts } from "@/features/forms/services/meta-match";
 import { timingSafeEqual } from "node:crypto";
 import { integrationAdmin } from "@/features/whatsapp/server";
@@ -16,7 +19,13 @@ export async function GET(request: Request) {
     !timingSafeEqual(received, expected)
   )
     return new Response(null, { status: 401 });
-  const retries = retryFormConversions().catch(() => false);
+  const retries = queueCrmQualifications()
+    .catch(() => false)
+    .then(async (queued) => {
+      await retryFormConversions();
+      return queued;
+    })
+    .catch(() => false);
   const db = integrationAdmin();
   const now = new Date().toISOString();
   const queue = db.from("atendhub_confirmed_purchases");

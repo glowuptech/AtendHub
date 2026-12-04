@@ -14,10 +14,15 @@ export function FormCapiEditor({
     const response = await fetch(key);
     const result = await response.json();
     if (!response.ok) throw Error(result.error);
-    return result as { pixel?: string; testCode?: string };
+    return result as {
+      pixel?: string;
+      testCode?: string;
+      crmQualification?: boolean;
+    };
   });
   const [token, setToken] = useState("");
   const [code, setCode] = useState<string>();
+  const [crmEnabled, setCrmEnabled] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function save(remove: boolean) {
@@ -34,15 +39,36 @@ export function FormCapiEditor({
               pixel,
               token,
               testCode: code ?? data?.testCode ?? "",
+              crmQualification: crmEnabled ?? data?.crmQualification ?? false,
             }),
       });
       if (!response.ok) throw Error((await response.json()).error);
       setToken("");
       setCode(undefined);
+      setCrmEnabled(undefined);
       await mutate();
       setMessage(remove ? "Token removido." : "Configuração salva.");
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "Falha ao salvar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function testQualification() {
+    if (!url) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(url, { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      setMessage(
+        "Meta recebeu o evento Schedule de teste. Confira em Eventos de teste.",
+      );
+    } catch (cause) {
+      setMessage(
+        cause instanceof Error ? cause.message : "Falha ao enviar o teste.",
+      );
     } finally {
       setBusy(false);
     }
@@ -73,6 +99,25 @@ export function FormCapiEditor({
               onChange={(e) => setCode(e.target.value)}
             />
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={crmEnabled ?? data?.crmQualification ?? false}
+              onChange={(e) => setCrmEnabled(e.target.checked)}
+            />
+            Enviar Schedule quando o agendamento for confirmado
+          </label>
+          <button
+            type="button"
+            disabled={
+              !data?.testCode ||
+              data.pixel !== pixel ||
+              (code !== undefined && code !== data.testCode)
+            }
+            onClick={() => void testQualification()}
+          >
+            Enviar evento CRM de teste
+          </button>
           <button
             type="button"
             disabled={

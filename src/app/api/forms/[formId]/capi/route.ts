@@ -1,3 +1,4 @@
+import { testCrmQualification } from "@/features/forms/services/conversions-api";
 import { z } from "zod";
 import { sessionOrganizationContext } from "@/lib/supabase/organization-session";
 import { integrationAdmin } from "@/features/whatsapp/server";
@@ -35,22 +36,45 @@ async function manage(request: Request, context: Context) {
     );
   if (request.method === "GET") {
     const { data, error } = await table
-      .select("pixel_id,test_code")
+      .select("pixel_id,test_code,crm_qualification_enabled")
       .eq("form_id", formId)
       .maybeSingle();
     return error
       ? failed()
-      : Response.json({ pixel: data?.pixel_id, testCode: data?.test_code });
+      : Response.json({
+          pixel: data?.pixel_id,
+          testCode: data?.test_code,
+          crmQualification: data?.crm_qualification_enabled,
+        });
   }
   if (request.method === "DELETE") {
     const { error } = await table.delete().eq("form_id", formId);
     return error ? failed() : Response.json({ ok: true });
+  }
+  if (request.method === "POST") {
+    const { data, error } = await table
+      .select("pixel_id")
+      .eq("form_id", formId)
+      .maybeSingle();
+    if (error) return failed();
+    if (!data)
+      return Response.json(
+        { error: "Salve a configuração da CAPI primeiro." },
+        { status: 400 },
+      );
+    const issue = await testCrmQualification(formId, data.pixel_id).catch(
+      () => "Não foi possível executar o teste.",
+    );
+    return issue
+      ? Response.json({ error: issue }, { status: 422 })
+      : Response.json({ ok: true });
   }
   const parsed = z
     .object({
       pixel: z.string().regex(/^\d{5,30}$/),
       token: z.string().trim().max(8192),
       testCode: z.string().trim().max(100),
+      crmQualification: z.boolean().optional(),
     })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success)
@@ -58,10 +82,14 @@ async function manage(request: Request, context: Context) {
       { error: "Confira o Pixel e a credencial." },
       { status: 400 },
     );
-  const { token, pixel, testCode } = parsed.data;
+  const { token, pixel, testCode, crmQualification } = parsed.data;
+  const settings =
+    crmQualification === undefined
+      ? {}
+      : { crm_qualification_enabled: crmQualification };
   if (!token) {
     const { data, error } = await table
-      .update({ test_code: testCode || null })
+      .update({ test_code: testCode || null, ...settings })
       .eq("form_id", formId)
       .eq("pixel_id", pixel)
       .select("form_id")
@@ -80,7 +108,8 @@ async function manage(request: Request, context: Context) {
     pixel_id: pixel,
     secret: sealPassword(token, `form-capi:${formId}:${pixel}`),
     test_code: testCode || null,
+    ...settings,
   });
   return error ? failed() : Response.json({ ok: true });
 }
-export { manage as GET, manage as PUT, manage as DELETE };
+export { manage as GET, manage as PUT, manage as DELETE, manage as POST };
