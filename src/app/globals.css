@@ -4612,3 +4612,16 @@ input.form-color-picker::-moz-color-swatch { border: 1px solid #cbd5e1; border-r
 .studio-grid.preview-wide { grid-template-columns:minmax(0,1fr) minmax(310px,38%) }
 @media(max-width:950px){.studio-grid,.studio-grid.preview-wide{grid-template-columns:minmax(0,1fr)}}
 .studio-grid:fullscreen {padding:12px;background:var(--surface);height:100dvh;overflow:auto;width:100vw}
+
+.workspace main:has(> .form-editor-page) {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 16px clamp(12px, 1.5vw, 24px) 24px;
+}
+.form-editor-page .page-heading { margin-bottom: 12px; }
+.form-editor-page .studio-grid { gap: 12px; }
+@media (min-width: 951px) {
+  .form-editor-page .studio-grid { grid-template-columns: minmax(0, 1fr) clamp(245px, 21vw, 360px); }
+  .form-editor-page .studio-grid.preview-wide { grid-template-columns: minmax(0, 1fr) minmax(310px, 37%); }
+}

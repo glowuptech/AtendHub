@@ -87,7 +87,7 @@ export function FlowCanvas({
     frame = useRef(0);
   const [, render] = useState(0);
   const redraw = () => render((n) => n + 1);
-  function fit() {
+  function fit(initial = false) {
     const rect = surface.current?.getBoundingClientRect();
     if (!rect || !nodes.length) return;
     const x = Math.min(...nodes.map((n) => n.point.x)),
@@ -96,11 +96,18 @@ export function FlowCanvas({
       bottom = Math.max(
         ...nodes.map((n) => n.point.y + 120 + n.rows.length * 32),
       );
-    const z = Math.min(
+    const fittedZoom = Math.min(
       1.15,
       (rect.width - 45) / (right - x),
       (rect.height - 70) / (bottom - y),
     );
+    if (initial && fittedZoom < 0.9) {
+      const first = nodes[0].point;
+      camera.current = { x: 30 - first.x, y: 48 - first.y, z: 1 };
+      redraw();
+      return;
+    }
+    const z = Math.max(0.01, fittedZoom);
     camera.current = {
       x: (rect.width - (right + x) * z) / 2,
       y: (rect.height - (bottom + y) * z) / 2,
@@ -112,12 +119,10 @@ export function FlowCanvas({
   useLayoutEffect(() => {
     fitRef.current = fit;
   });
+  const hasNodes = nodes.length > 0;
   useLayoutEffect(() => {
-    fitRef.current();
-    const observer = new ResizeObserver(() => fitRef.current());
-    if (surface.current) observer.observe(surface.current);
-    return () => observer.disconnect();
-  }, []);
+    if (hasNodes) fitRef.current(true);
+  }, [hasNodes]);
   const previousNodes = useRef(new Set(nodes.map((n) => n.id)));
   useLayoutEffect(() => {
     const added = nodes.find((n) => !previousNodes.current.has(n.id));
@@ -497,7 +502,7 @@ export function FlowCanvas({
         <button aria-label="Aumentar zoom" onClick={() => zoom(1.25)}>
           <Plus size={16} />
         </button>
-        <button aria-label="Enquadrar fluxo" onClick={fit}>
+        <button aria-label="Enquadrar fluxo" onClick={() => fit()}>
           <Scan size={16} />
         </button>
       </div>

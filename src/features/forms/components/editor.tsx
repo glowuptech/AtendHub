@@ -43,12 +43,10 @@ import { VisualEditor } from "./visual-editor";
 import { FlowEditor } from "./flow-editor";
 import { commonQuestion, validateRouting } from "../services/routing";
 import {
-  createPathDiagnosticReport,
   fieldsForVersion,
   routingSnapshot,
   type PathDiagnosticEvent,
 } from "../services/path-diagnostics";
-import { PathDiagnostics } from "./path-diagnostics";
 import { settingsOf } from "../services/settings";
 import { copyStep, duplicateForm } from "../services/duplicate-form";
 import { ButtonEventsEditor } from "./button-events-editor";
@@ -258,7 +256,7 @@ export function EditorWorkspace({
     prepareEditorForm(source, client),
   );
   const [draft, setDraft] = useState<FormDefinition>(initialEditorState.form);
-  const [diagnosticEvents, setDiagnosticEvents] = useState<
+  const [, setDiagnosticEvents] = useState<
     PathDiagnosticEvent[]
   >(() =>
     source
@@ -292,7 +290,7 @@ export function EditorWorkspace({
         ]
       : [],
   );
-  const [lastSave, setLastSave] = useState<unknown>({
+  const [, setLastSave] = useState<unknown>({
     status: "não executado",
   });
   const latestDraft = useRef(draft);
@@ -411,14 +409,6 @@ export function EditorWorkspace({
   const previewImageError = Boolean(
     previewBackgroundImage && previewImageErrorSrc === previewBackgroundImage,
   );
-  const diagnosticReport = createPathDiagnosticReport({
-    receivedForm: source,
-    displayedForm: draft,
-    receivedActiveVersionId: source?.activeVersionId,
-    initialization: initialEditorState.initialization,
-    events: diagnosticEvents,
-    lastSave,
-  });
   function updateVersion(change: Partial<FormVersion>) {
     markDirty();
     setDraft((f) => ({
@@ -604,7 +594,7 @@ export function EditorWorkspace({
     }
   }
   return (
-    <>
+    <div className="form-editor-page">
       <Heading
         eyebrow={client.name}
         title={source ? "Editor de formulário" : "Novo formulário"}
@@ -657,7 +647,6 @@ export function EditorWorkspace({
         {notice}
       </p>
 
-      <PathDiagnostics report={diagnosticReport} />
       <nav className="studio-sections" aria-label="Seções do formulário">{[
         ["studio","Editor visual"],["identity","01 Identidade"],["presentation","02 Apresentação"],["contacts","03 Contatos"],["appearance","04 Aparência"],
         ...(!version.visualFlow?[["flow","05 Caminhos"],["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
@@ -1270,6 +1259,6 @@ export function EditorWorkspace({
           </div>
         </aside>
       </div>
-    </>
+    </div>
   );
 }
