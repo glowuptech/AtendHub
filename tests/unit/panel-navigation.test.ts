@@ -8,7 +8,7 @@ import { afterLoginPath } from "@/features/auth/navigation";
 
 const { redirect, exchangeCodeForSession, updateSession } = vi.hoisted(() => ({
   redirect: vi.fn(),
-  exchangeCodeForSession: vi.fn(),
+  exchangeCodeForSession: vi.fn().mockResolvedValue({ error: null }),
   updateSession: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ redirect }));
@@ -40,6 +40,7 @@ it("depois do login preserva a página solicitada e usa a Fila como padrão", as
   expect(afterLoginPath(null)).toBe("/app/fila");
   expect(afterLoginPath("/app?foo=bar")).toBe("/app/fila?foo=bar");
   expect(afterLoginPath("/app/visao-geral")).toBe("/app/visao-geral");
+  expect(afterLoginPath("/definir-senha")).toBe("/definir-senha");
   expect(afterLoginPath("/")).toBe("/");
   expect(afterLoginPath("/portal/agendamentos")).toBe("/portal/agendamentos");
   expect(afterLoginPath("/login?next=/app/fila")).toBe("/app/fila");
@@ -48,6 +49,10 @@ it("depois do login preserva a página solicitada e usa a Fila como padrão", as
   );
   expect(exchangeCodeForSession).toHaveBeenCalledWith("abc");
   expect(result.headers.get("location")).toBe(origin + "/app/fila");
+  const invite = await authCallback(
+    new Request(origin + "/auth/callback?code=invite&next=%2Fdefinir-senha"),
+  );
+  expect(invite.headers.get("location")).toBe(origin + "/definir-senha");
   const unsafe = new URL(origin + "/auth/callback");
   unsafe.searchParams.set("next", "/\n/example.com");
   expect(
