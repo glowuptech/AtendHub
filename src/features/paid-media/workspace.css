@@ -390,3 +390,21 @@
 }
 
 video.paid-creative, .paid-video-embed { width: 100%; border: 0; }
+
+.paid-wallet-strip {display:flex;gap:.6rem;overflow:auto;position:sticky;top:0;z-index:4;background:var(--surface,#fff);padding:.45rem;border:1px solid #ddd9ed;border-radius:.65rem}
+.paid-wallet-strip > div {display:grid;flex:1 0 max-content;padding:.35rem .75rem;border-left:3px solid #7356c8}
+.paid-funnel-row {display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.4rem;margin:.7rem 0}
+.paid-funnel-row progress {grid-column:1/-1;width:100%;height:.45rem;accent-color:#7653ca}
+.paid-improvement {color:#06744c}
+.paid-decline {color:#b42c39}
+.paid-workspace .paid-creative-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(200px,22%)),1fr))}
+.paid-source-bar {grid-column:1/-1;height:.6rem;background:#b9a4e7;border-radius:4px;overflow:hidden}
+.paid-source-bar i {display:block;height:100%;background:#39846e}
+@media(min-width:1000px){.paid-workspace .paid-vida-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.paid-wallet-strip small {color:var(--muted-foreground,#625f70)}
+.paid-workspace > section:has([aria-label="Períodos rápidos"]) {display:flex;align-items:end;gap:.8rem;flex-wrap:wrap}
+.paid-workspace > section:has([aria-label="Períodos rápidos"]) .paid-filter {display:flex;align-items:end;gap:.5rem;flex-wrap:wrap;margin:0}
+.paid-vida-grid > section {border-top:3px solid #6951bf}
+.paid-vida-grid > section:nth-child(2){border-top-color:#297381}
+.paid-vida-grid > section:nth-child(3){border-top-color:#95663f}
+.paid-vida-grid > section:nth-child(4){border-top-color:#397457}

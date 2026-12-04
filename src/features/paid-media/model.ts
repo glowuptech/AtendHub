@@ -27,9 +27,9 @@ export type MetaCredentialStatus = {
 };
 export const stageMetric: Record<Stage, string> = {
   ATR: "Visitas ao perfil",
-  INT: "ThruPlays",
-  DES: "Captações por origem",
-  ACA: "Leads qualificados",
+  INT: "Visualizações de 50% ou mais",
+  DES: "Cadastros Meta",
+  ACA: "Cadastros Meta",
 };
 export const planStage = z.object({
   budgetCents: z.number().int().min(0).max(100000000000),
@@ -107,6 +107,8 @@ export type Insight = {
   whatsapp_conversations: number | null;
   profile_visits: number | null;
   thruplays: number | null;
+  video_half?: number | null;
+  link_clicks?: number | null;
 };
 export type Metrics = Omit<Insight, "day" | "ad_id"> & {
   crmLeads: number;
@@ -114,8 +116,15 @@ export type Metrics = Omit<Insight, "day" | "ad_id"> & {
   crmWhatsApp: number;
   qualified: number;
   appointments: number;
+  confirmed?: number;
+  attended?: number;
+  lost?: number;
+  followUp?: number;
 };
 export type MediaDay = {
+  clicks?: number | null;
+  attributed?: number;
+  bookings?: number;
   currency: string;
   day: string;
   spend: number;
@@ -142,10 +151,27 @@ export type MetaAccountAnalytics = {
   placements: MetaSegment[] | null;
   ages: MetaSegment[] | null;
   genders: MetaSegment[] | null;
+  regions?: MetaSegment[] | null;
   billing: { spendLimit: number | null; remainingLimit: number | null } | null;
 };
 export type MediaAnalytics = { accounts: MetaAccountAnalytics[] };
+export type ServiceTotal = {
+  day: string;
+  service: string;
+  stage: Stage | null;
+  cents: number;
+  count: number;
+};
+export type SourceTotal = {
+  source: string;
+  campaign: string;
+  form?: string;
+  leads: number;
+  bookings: number;
+};
 export type MediaReport = {
+  services: ServiceTotal[];
+  sources: SourceTotal[];
   canManage: boolean;
   attributionAvailable: boolean;
   clients: Client[];
@@ -201,6 +227,7 @@ export type CreativeAsset = CreativePreview & {
   metrics: {
     spend: number | null;
     impressions: number | null;
+    reach?: number | null;
     clicks: number | null;
     leads: number | null;
     conversations: number | null;

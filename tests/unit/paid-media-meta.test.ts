@@ -332,8 +332,19 @@ it("separa cobrança pós-paga, crédito pré-pago e ausência de saldo",async()
     {currency:"BRL",balance:"9999",is_prepay_account:true},
     {funding_source_details:{display_string:"Visa 1234"}}
   ];
-  vi.stubGlobal("fetch",async()=>Response.json(responses.shift()));
+  vi.stubGlobal("fetch", async (url: URL) =>
+    Response.json(
+      url.pathname.endsWith("/insights")
+        ? { data: [{ spend: "70" }] }
+        : responses.shift(),
+    ),
+  );
   expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:12.34,available:null});
-  expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:null,available:"R$ 45,67"});
+  expect(await readAccountFunds(access, "act_123")).toMatchObject({
+    amountDue: null,
+    available: "R$ 45,67",
+    average: 10,
+    daysLeft: 4.567,
+  });
   expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:null,available:null});
 });

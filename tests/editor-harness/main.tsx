@@ -451,6 +451,11 @@ window.fetch = async (input, init) => {
     }
     return Response.json([...clients, ...existing]);
   }
+  if (
+    url.includes("/overview?") &&
+    new URLSearchParams(location.search).has("client-profile")
+  )
+    return original(input, init);
   if (url === "/api/clients") return Response.json(clients);
   if (url.startsWith("/api/clients")) return Response.json(clients);
   if (url.startsWith("/api/forms")) {

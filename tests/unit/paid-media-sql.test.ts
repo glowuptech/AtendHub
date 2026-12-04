@@ -39,6 +39,8 @@ beforeAll(async () => {
     "20261123030000_atendhub_meta_auto_sync",
     "20261123040000_atendhub_meta_credentials",
     "20261125020000_atendhub_vida",
+    "20261204180000_paid_media_video_clicks",
+    "20261204181000_paid_media_goals",
   ])
     await db.exec(await readFile(`supabase/migrations/${file}.sql`, "utf8"));
 });

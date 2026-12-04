@@ -18,6 +18,8 @@ const actionKeys = [
   "whatsapp_conversations",
   "profile_visits",
   "thruplays",
+  "video_half",
+  "link_clicks",
 ] as const;
 export function addMetrics(
   target: Metrics,
@@ -32,6 +34,8 @@ export function addMetrics(
   target.crmWhatsApp += row.crmWhatsApp ?? 0;
   target.qualified += row.qualified ?? 0;
   target.appointments += row.appointments ?? 0;
+  target.confirmed = (target.confirmed ?? 0) + (row.confirmed ?? 0);
+  target.attended = (target.attended ?? 0) + (row.attended ?? 0);
   return target;
 }
 export const cpm = (m: Metrics) =>
@@ -48,8 +52,8 @@ export const percentage = (total: number | null, base: number | null) =>
   total !== null && base !== null && base > 0 ? (total / base) * 100 : null;
 export function primaryResult(stage: Stage | null, m: Metrics) {
   if (stage === "ATR") return m.profile_visits;
-  if (stage === "INT") return m.thruplays;
-  if (stage === "ACA") return m.qualified;
+  if (stage === "INT") return m.video_half ?? null;
+  if (stage === "ACA" || stage === "DES") return m.form_leads;
   // Preserve separate denominators for forms and conversations.
   return null;
 }
