@@ -51,6 +51,7 @@ const report: MediaReport = {
     },
   ],
   totals: [{ currency: "BRL", ...metrics }],
+  campaignDays:[{day:"2026-12-03",campaign_id:"100",metrics}],
 };
 
 test("vincula uma conta, sincroniza e exibe o indicador de Visibilidade", async ({
@@ -103,6 +104,7 @@ test("vincula uma conta, sincroniza e exibe o indicador de Visibilidade", async 
           checkedAt: "2026-12-04T10:00:00Z",
         },
       });
+    if(url.searchParams.get("kind")==="phrases")return route.fulfill({json:{rules:[],connections:[]}});
     if (url.searchParams.get("kind") === "metaAccounts")
       return route.fulfill({
         json: [
@@ -144,9 +146,10 @@ test("vincula uma conta, sincroniza e exibe o indicador de Visibilidade", async 
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/tests/editor-harness/index.html?paid-media");
   await expect(
-    page.getByText("Nenhuma conta vinculada neste recorte."),
+    page.getByRole("heading",{name:"Evolução diária"}),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Contas vinculadas" }).click();
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByText("Gerenciar contas vinculadas",{exact:true}).click();
   const tokenField = page.getByLabel("Token de acesso");
   await expect(tokenField).toHaveAttribute("type", "password");
   await expect(page.getByLabel("Versão da Graph API")).toHaveCount(0);
@@ -175,10 +178,7 @@ test("vincula uma conta, sincroniza e exibe o indicador de Visibilidade", async 
     page.getByText("Sincronização concluída.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Funil VIDA" }).click();
-  const attraction = page.locator("section").filter({
-    has: page.getByRole("heading", { name: "Visibilidade", exact: true }),
-  });
-  await expect(attraction).toContainText("Visitas ao perfil");
+  const attraction=page.getByRole("button",{name:/Visibilidade.*Visitas ao perfil/});
   await expect(attraction).toContainText("10");
   expect(
     await page.evaluate(
@@ -302,35 +302,22 @@ test("mostra os resultados, os recortes da Meta e o limite por conta no resumo",
   });
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/tests/editor-harness/index.html?paid-media");
-  const summary = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Resumo em BRL" }) });
-  await expect(summary.getByText("R$ 45,00")).toBeVisible();
-  await expect(summary.getByText("50%")).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: /Investimento e leads por dia/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("combobox", { name: "Dia no gráfico" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Público", exact: true }).click();
+  await expect(page.getByRole("heading",{name:"Funil de conversão"})).toBeVisible();
+  await expect(page.locator("#chart")).toBeVisible();
+  await expect(page.locator("#financeChart")).toBeVisible();
+  await expect(page.locator("#goalChart")).toBeVisible();
+  await page.getByLabel("Métrica do gráfico").selectOption("appointments");
+  await page.locator("#chart").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#hover")).toBeVisible();
+  await page.getByRole("button",{name:"Público",exact:true}).click();
   await expect(page.getByText("Instagram · Feed")).toBeVisible();
   await expect(page.getByText("Feminino")).toBeVisible();
-  await expect(page.getByText("75%")).toBeVisible();
-
-  await expect(page.getByText("2.000", { exact: true })).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Comparar por" })
-    .selectOption("linkClicks");
-  await expect(page.getByText("150", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Carteira", exact: true }).click();
-  await expect(page.getByText("R$ 750,00")).toBeVisible();
-  await page.getByRole("button", { name: "Resumo", exact: true }).click();
-  await page.getByRole("button", { name: "Últimos 7 dias" }).click();
-  const day = page.getByRole("combobox", { name: "Dia no gráfico" });
-  await expect(day.locator("option")).toHaveCount(7);
-  await day.selectOption({ index: 0 });
-  await expect(page.getByText("Dia sem dados importados.")).toBeVisible();
+  await page.getByRole("button",{name:"Carteira",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Planejamento do orçamento"})).toBeVisible();
+  await page.getByRole("button",{name:"Diário",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Resultados por dia"})).toBeVisible();
+  await page.getByLabel("Período",{exact:true}).selectOption("30");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -422,20 +409,76 @@ test("perfil do cliente usa a mesma faixa de datas na Visão geral e no dashboar
     name: "Dashboard de tráfego pago do cliente",
   });
   await expect(
-    dashboard.getByRole("heading", { name: "Resumo em BRL" }),
+    dashboard.getByRole("heading", { name: "Evolução diária" }),
   ).toBeVisible();
   await expect(dashboard.getByLabel("De", { exact: true })).toHaveValue(from);
   await expect(
-    dashboard.getByRole("img", { name: /Investimento e leads por dia/ }),
+    dashboard.locator("#chart"),
   ).toBeVisible();
   await expect(
     dashboard.getByRole("combobox", { name: "Cliente", exact: true }),
   ).toHaveCount(0);
-  await dashboard.getByRole("button", { name: "Últimos 30 dias" }).click();
+  await dashboard.getByLabel("Período",{exact:true}).selectOption("30");
+  await dashboard.getByLabel("Período",{exact:true}).selectOption("custom");
   const updatedFrom = await dashboard
     .getByLabel("De", { exact: true })
     .inputValue();
   await page.getByRole("button", { name: "Visão geral" }).click();
   await expect(page.getByLabel("De", { exact: true })).toHaveValue(updatedFrom);
   await expect(page.getByText("R$ 180,00", { exact: true })).toBeVisible();
+});
+
+test("preserva as dez abas, os gráficos e os pares de módulos do protótipo v14", async ({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror", e=>errors.push(e.message));
+  const metrics={...report.campaigns[0].metrics,form_leads:12,crmLeads:10,appointments:6,confirmed:4,attended:3,video_half:25};
+  const sample={...report,campaigns:[{...report.campaigns[0],metrics}],totals:[{...metrics,currency:"BRL"}],
+    campaignDays:[{day:"2026-12-03",campaign_id:"100",metrics}],daily:[{day:"2026-12-03",currency:"BRL",spend:100,form_leads:12,bookings:6,attributed:10}],
+    sources:[{source:"WhatsApp direto",campaign:"Sem campanha",bookings:2,leads:4}],
+    services:[{day:"2026-12-03",stage:"ATR",service:"Consulta inicial",count:3,cents:60000,scheduledCents:90000}]};
+  await page.route("**/api/paid-media**",route=>{
+    const url=new URL(route.request().url()),kind=url.searchParams.get("kind");
+    const json=kind==="accountFunds"?{prepaid:true,available:"R$ 128,40",average:42,currency:"BRL",remaining:350,daysLeft:3.1,checkedAt:"2026-12-03T12:00:00Z"}
+      :kind==="goals"?{configured:1,daily_budget:45,leads:105,bookings:28,series:{"2026-12-03":{leads:10,bookings:6}}}
+      :kind==="analytics"||kind==="syncStatus"?{accounts:[]}:kind==="assets"?{assets:[],warnings:[]}:kind==="phrases"?{connections:[],rules:[]}:kind?{}:sample;
+    return route.fulfill({json});
+  });
+  await page.setViewportSize({width:1582,height:900});
+  await page.goto("/tests/editor-harness/index.html?paid-media");
+  const tabs=page.locator("#tabs button");
+  await expect(tabs).toHaveText(["Resumo","Diário","Funil VIDA","Campanhas","Criativos","Público","Carteira","Diagnóstico","Configurações","Metas"]);
+  const headingOrder=page.locator(".paid-v14 h2");
+  await expect(headingOrder).toHaveText(["Evolução diária","Funil de conversão","Eficiência e entrega","Desempenho por cliente","Acompanhamento de metas","Fontes dos leads no CRM","Financeiro","Faturamento diário","Faturamento por serviço"]);
+  for(const pair of [["Evolução diária","Funil de conversão"],["Acompanhamento de metas","Fontes dos leads no CRM"],["Faturamento diário","Faturamento por serviço"]]){
+    const a=await page.getByRole("heading",{name:pair[0],exact:true}).locator("..").boundingBox();
+    const b=await page.getByRole("heading",{name:pair[1],exact:true}).boundingBox();
+    expect(a!.x).toBeLessThan(b!.x);expect(Math.abs(a!.y-b!.y)).toBeLessThan(50);
+  }
+  await expect(page.locator(".source-ranking")).toBeVisible();
+  await page.locator("#goalMetric").selectOption("crm");
+  await page.locator("#financeChart").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".finance-hover")).toBeVisible();
+  if(process.env.PAID_MEDIA_CAPTURE){
+    await page.locator("#goalMetric").selectOption("appointments");
+    await page.locator(".paid-v14 h1").click();
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:process.env.PAID_MEDIA_CAPTURE,fullPage:true});
+  }
+  await tabs.getByText("Diário",{exact:true}).click();await expect(page.locator("#chart")).toBeVisible();
+  await tabs.getByText("Funil VIDA",{exact:true}).click();
+  await expect(page.locator(".vida-card")).toHaveCount(4);await page.locator(".vida-card").nth(1).click();
+  await expect(page.locator("#vidaChart")).toBeVisible();await expect(page.getByRole("heading",{name:"Faturamento atribuído"})).toBeVisible();
+  await page.getByText("Ver campanhas da etapa →").click();await expect(page.getByLabel("Etapa",{exact:true})).toHaveValue("INT");
+  await page.getByLabel("Etapa",{exact:true}).selectOption("all");await page.getByRole("button",{name:"Campanha de teste",exact:true}).click();
+  await expect(page.getByRole("dialog")).toBeVisible();await page.keyboard.press("Escape");
+  for(const [tab,heading] of [["Criativos","Buscar por nome"],["Público","Posicionamentos"],["Carteira","Planejamento do orçamento"],["Diagnóstico","Pixel e API de Conversões"],["Configurações","Atribuição do WhatsApp"],["Metas","Metas por cliente"]]){
+    await tabs.getByText(tab,{exact:true}).click();
+    if(tab==="Criativos")await expect(page.getByRole("searchbox")).toBeVisible();
+    else await expect(page.getByRole("heading",{name:heading,exact:true})).toBeVisible();
+  }
+  await tabs.getByText("Resumo",{exact:true}).click();await page.setViewportSize({width:390,height:844});
+  await expect(page.locator("#chart")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
 });

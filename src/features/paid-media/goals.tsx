@@ -60,100 +60,44 @@ export function GoalPanel({
       setBusy(false);
     }
   }
-  const days = new Date(
-    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0),
-  ).getUTCDate();
-  const today = localDay(new Date().toISOString());
-  let booked = 0,
-    leads = 0;
-  const points = [0];
-  for (let d = 1; d <= days; d++) {
-    const day = month.slice(0, 8) + String(d).padStart(2, "0");
-    if (day > today) break;
-    booked += data?.series?.[day]?.bookings ?? 0;
-    leads += data?.series?.[day]?.leads ?? 0;
-    points.push(booked);
-  }
-  const max = Math.max(1, data?.bookings ?? 0, booked);
   return (
-    <Card title={"Metas · " + month.slice(0, 7).split("-").reverse().join("/")}>
+    <>
       {error ? (
         <p role="alert">{error.message}</p>
       ) : !data ? (
         <p>Carregando metas…</p>
       ) : (
-        <>
+        <form onSubmit={save}>
+          <div className="goal-fields">
+            {(
+              [
+                ["daily_budget", "Investimento diário (R$)"],
+                ["leads", "Cadastros mensais no CRM"],
+                ["bookings", "Agendamentos mensais"],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <input
+                  type="number"
+                  name={key}
+                  required
+                  min="0"
+                  step={key === "daily_budget" ? ".01" : "1"}
+                  disabled={!editable}
+                  defaultValue={data[key]}
+                />
+              </label>
+            ))}
+          </div>
           {editable && (
-            <form onSubmit={save} className="paid-filter">
-              {(
-                [
-                  ["daily_budget", "Investimento diário (R$)"],
-                  ["leads", "Cadastros no mês"],
-                  ["bookings", "Agendamentos no mês"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  {label}
-                  <input
-                    type="number"
-                    name={key}
-                    required
-                    min="0"
-                    step={key === "daily_budget" ? ".01" : "1"}
-                    defaultValue={data[key]}
-                  />
-                </label>
-              ))}
-              <Button disabled={busy}>Salvar metas</Button>
-            </form>
+            <button className="goal-primary" disabled={busy}>
+              Salvar metas
+            </button>
           )}
-          {status && <p role="status">{status}</p>}
-          {data.configured ? (
-            <>
-              <p>
-                <strong>
-                  {booked} de {data.bookings} agendamentos
-                </strong>{" "}
-                · {percent(percentage(booked, data.bookings))}
-              </p>
-              <svg
-                viewBox="0 0 500 92"
-                style={{ width: "100%", maxHeight: 112 }}
-                role="img"
-                aria-label="Agendamentos acumulados e meta mensal proporcional"
-              >
-                <line
-                  x1="2"
-                  y1="88"
-                  x2="498"
-                  y2={88 - (84 * data.bookings) / max}
-                  stroke="#92889e"
-                  strokeDasharray="5 4"
-                />
-                <polyline
-                  points={points
-                    .map(
-                      (v, i) =>
-                        2 + (496 * i) / days + "," + (88 - (84 * v) / max),
-                    )
-                    .join(" ")}
-                  stroke="#29836a"
-                  strokeWidth="3"
-                  fill="none"
-                />
-              </svg>
-              <small>Agendamentos acumulados · meta tracejada</small>
-              <p>
-                {leads} de {data.leads} cadastros ·{" "}
-                {percent(percentage(leads, data.leads))} · Investimento diário
-                previsto {money(data.daily_budget, "BRL")}
-              </p>
-            </>
-          ) : (
-            <p>Nenhuma meta definida para este mês.</p>
-          )}
-        </>
+          <p role="status">{status}</p>
+        </form>
       )}
-    </Card>
+    </>
   );
 }

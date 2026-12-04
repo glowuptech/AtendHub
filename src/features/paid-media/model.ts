@@ -152,10 +152,12 @@ export type MetaAccountAnalytics = {
   ages: MetaSegment[] | null;
   genders: MetaSegment[] | null;
   regions?: MetaSegment[] | null;
+  remarketing?: string[];
   billing: { spendLimit: number | null; remainingLimit: number | null } | null;
 };
 export type MediaAnalytics = { accounts: MetaAccountAnalytics[] };
 export type ServiceTotal = {
+  scheduledCents?:number;
   day: string;
   service: string;
   stage: Stage | null;
@@ -170,6 +172,7 @@ export type SourceTotal = {
   bookings: number;
 };
 export type MediaReport = {
+  campaignDays?: {day:string; campaign_id:string; metrics:Metrics}[];
   services: ServiceTotal[];
   sources: SourceTotal[];
   canManage: boolean;

@@ -381,6 +381,11 @@ async function readMetaBilling(
   };
 }
 
+export async function stageReach(access: MetaAccess, account:string, campaignIds:string[], range:{from:string;to:string}){
+  const row=await graph(access,account+"/insights",{level:"account",fields:"reach",time_range:JSON.stringify({since:range.from,until:range.to}),filtering:JSON.stringify([{field:"campaign.id",operator:"IN",value:campaignIds}])},z.object({data:z.array(z.object({reach:numberField}))}),AbortSignal.timeout(15000));
+  return metaNumber(row.data[0]?.reach);
+}
+
 export async function periodReach(
   access: MetaAccess,
   account: string,
@@ -470,7 +475,7 @@ export async function fetchMetaAnalytics(
     }
   };
   const hasCampaigns = campaignIds === null || campaignIds.length > 0;
-  const [deliveryRows, placementRows, demographicRows, limit, regionRows] =
+  const [deliveryRows, placementRows, demographicRows, limit, regionRows, audiences] =
     await Promise.allSettled([
       hasCampaigns
         ? graph(
@@ -488,6 +493,7 @@ export async function fetchMetaAnalytics(
       hasCampaigns ? segments("age,gender") : null,
       billing ? readMetaBilling(access, account, signal) : null,
       hasCampaigns ? segments("region") : null,
+      hasCampaigns ? pages(access,account.account_id+"/adsets",{fields:"campaign_id,targeting",...(query.filtering?{filtering:query.filtering}:{})},z.object({campaign_id:identifiers.entity,targeting:z.object({custom_audiences:z.array(z.object({name:z.string().optional()})).optional()}).optional()}),signal) : null,
     ]);
   const row =
     deliveryRows.status === "fulfilled" ? deliveryRows.value?.data[0] : null;
@@ -529,6 +535,7 @@ export async function fetchMetaAnalytics(
           ),
         }
       : {}),
+    ...(audiences.status==="fulfilled" && audiences.value ? {remarketing:[...new Set(audiences.value.filter(r=>!campaignIds||campaignIds.includes(r.campaign_id)).flatMap(r=>r.targeting?.custom_audiences?.flatMap(a=>a.name?[a.name]:[])??[]))]} : {}),
     billing: limit.status === "fulfilled" ? limit.value : null,
   };
 }

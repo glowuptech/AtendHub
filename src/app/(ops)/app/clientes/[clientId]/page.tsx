@@ -3,7 +3,7 @@ export default async function Page({
   params,
   searchParams,
 }: {
-  searchParams: Promise<{ aba?: string }>;
+  searchParams: Promise<{ aba?: string;painel?:string }>;
   params: Promise<{ clientId: string }>;
 }) {
   const p = await params;
@@ -11,6 +11,7 @@ export default async function Page({
     <ClientProfile
       key={p.clientId}
       id={p.clientId}
+      initialGoals={(await searchParams).painel==="metas"}
       paidMedia={(await searchParams).aba === "trafego-pago"}
     />
   );

@@ -184,75 +184,9 @@ function Audience({
   accounts: DetailAccount[];
   currency: string;
 }) {
-  const [metric, setMetric] = useState<SegmentMetric>("impressions");
-  const breakdowns = [
-    { key: "genders", label: "Gênero", labelFor: genderLabel },
-    { key: "placements", label: "Posicionamentos", labelFor: placementLabel },
-    { key: "ages", label: "Faixas etárias", labelFor: ageLabel },
-    {
-      key: "regions",
-      label: "Localização",
-      labelFor: (region: string) =>
-        region === "unknown" ? "Sem informação" : region,
-    },
-  ] as const;
-  const format = (value: number) =>
-    metric === "spend" ? money(value, currency) : displayNumber(value);
-  return (
-    <section className="paid-audience">
-      <div className="paid-module-heading">
-        <h2>Público e posicionamentos</h2>
-        <label>
-          Comparar por
-          <select
-            value={metric}
-            onChange={(event) => setMetric(event.target.value as SegmentMetric)}
-          >
-            {Object.entries(segmentMetrics).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="paid-audience-grid">
-        {breakdowns.map(({ key, label, labelFor }) => {
-          const { covered, data } = segmentData(
-            accounts,
-            key,
-            metric,
-            labelFor,
-          );
-          data.sort((a, b) =>
-            key === "ages"
-              ? a.label.localeCompare(b.label, "pt-BR", { numeric: true })
-              : b.value - a.value,
-          );
-          return (
-            <Card key={key} title={label}>
-              {covered === 0 ? (
-                <p className="muted">Métrica indisponível neste recorte.</p>
-              ) : key === "genders" ? (
-                <GenderChart data={data} format={format} />
-              ) : (
-                <SegmentBars
-                  data={data}
-                  format={format}
-                  vertical={key === "ages"}
-                />
-              )}
-              {covered > 0 && covered < accounts.length && (
-                <p className="muted">
-                  {covered} de {accounts.length} contas com dados neste gráfico.
-                </p>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-    </section>
-  );
+  const breakdowns=[["placements","Posicionamentos",placementLabel],["ages","Faixa etária",ageLabel],["genders","Gênero",genderLabel],["regions","Localização · região",(r:string)=>r]] as const;
+  const audiences=accounts.flatMap(a=>a.detail?.remarketing??[]);
+  return <><div className="grid">{breakdowns.map(([key,title,label])=>{const {data,covered}=segmentData(accounts,key,"impressions",label);const total=data.reduce((n,v)=>n+v.value,0);return <section className="box" key={key}><h2>{title}</h2>{covered?data.map(v=><div key={v.label}><div className="pair"><span>{v.label}</span><b>{displayNumber(v.value)}</b></div><div className="bar"><i style={{width:(total?100*v.value/total:0)+"%"}}/></div></div>):<small>Métrica indisponível neste recorte.</small>}</section>})}</div><section className="box"><h2>Públicos de remarketing</h2>{audiences.length?[...new Set(audiences)].map(n=><p key={n}>{n}</p>):<small>{accounts.some(a=>a.detail?.remarketing)?"Nenhum público personalizado informado nas campanhas consultadas.":"Segmentação indisponível nesta conta."}</small>}</section></>
 }
 
 function Billing({
@@ -389,7 +323,7 @@ export function AnalyticsModules({
             aria-label={`Indicadores da Meta em ${currency}`}
           >
             {byCurrency.size > 1 && <h2>Indicadores da Meta em {currency}</h2>}
-            <Delivery accounts={rows} currency={currency} />
+
             <Audience accounts={rows} currency={currency} />
           </div>
         ))}

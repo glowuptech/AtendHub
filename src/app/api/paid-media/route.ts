@@ -9,6 +9,7 @@ import {
   discoverMetaAccounts,
   readAccountFunds,
   periodReach,
+  stageReach,
   readCreativeAssets,
   getMetaAccount,
   MetaError,
@@ -196,6 +197,10 @@ export async function GET(request: Request) {
       const scope = await readReportScope(auth, client?.data);
       const account = query.get("account");
       const campaigns = scope.campaigns.filter((c) => c.account_id === account);
+      if(kind==="reach" && query.get("level")==="stage"){
+        const groups=campaigns.filter(c=>c.stage===query.get("stage") && c.client_id);
+        return json({reach:account && groups.length ? await stageReach(await getMetaAccess(scope.admin,auth.organizationId),account,groups.map(c=>c.campaign_id),range.data):null});
+      }
       if (kind === "reach")
         return json(
           account && campaigns.length

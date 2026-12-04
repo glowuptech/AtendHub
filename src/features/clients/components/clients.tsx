@@ -21,10 +21,10 @@ import { KnowledgeBase } from "./knowledge-base";
 export { Clients } from "./directory";
 export function ClientProfile({
   id,
-  paidMedia = false,
+  paidMedia = false, initialGoals=false,
 }: {
   id: string;
-  paidMedia?: boolean;
+  paidMedia?: boolean;initialGoals?:boolean;
 }) {
   const { data: clients, error, isLoading } = useClients();
   const [tab, setTab] = useState(paidMedia ? "Tráfego pago" : "Visão geral");
@@ -123,7 +123,7 @@ export function ClientProfile({
       ) : tab === "Tráfego pago" ? (
         <section aria-label="Dashboard de tráfego pago do cliente">
           <PaidMediaWorkspace
-            key={id}
+            key={id} initialGoals={initialGoals}
             clientId={id}
             period={range}
             onPeriodChange={setRange}

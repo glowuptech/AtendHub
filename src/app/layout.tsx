@@ -1,6 +1,7 @@
 import "@/features/paid-media/workspace.css";
 import type { Metadata } from "next";
 import "./globals.css";
+import "@/features/paid-media/v14.css";
 export const metadata: Metadata = {
   title: {
     default: "Atend&Hub · Gestão de atendimento",
