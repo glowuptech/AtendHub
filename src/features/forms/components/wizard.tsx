@@ -116,6 +116,8 @@ export function FormWizard({
   }, [checkpoint, canCheckpoint, contacts.name, contacts.phone, current, done]);
   const step = version.steps.find((s) => s.id === current);
   const field = fields.find((f) => f.id === step?.question.fieldDefinitionId);
+  const currentStepNumber = Math.min(index + 1, sequence.length);
+  const progressPercent = Math.round((currentStepNumber / Math.max(sequence.length, 1)) * 100);
   const isLast = index === sequence.length - 1;
   const base = () => ({
     clientId: form.clientId,
@@ -332,14 +334,14 @@ export function FormWizard({
               <>
                 <div className="form-progress">
                   <span>
-                    Etapa {index + 1} de {sequence.length}
+                    Etapa {currentStepNumber} de {sequence.length}
                   </span>
                   <span>
-                    {Math.round((index / Math.max(sequence.length, 1)) * 100)}%
+                    {progressPercent}%
                   </span>
                 </div>
                 <progress
-                  value={index}
+                  value={currentStepNumber}
                   max={Math.max(sequence.length, 1)}
                   aria-label="Progresso do formulário"
                 />

@@ -25,6 +25,7 @@ import { appHomePath } from "@/features/auth/navigation";
 import { clientOperations } from "@/features/clients/operation";
 import { useDemo } from "./demo-context";
 
+import { useLeads } from "@/features/leads/hooks";
 import { useInboxConversations } from "@/features/inbox/hooks";
 import { InboxAlerts, UnreadBadge } from "@/features/inbox/components/inbox-alerts";
 import { DemoNotice } from "./shared";
@@ -37,6 +38,8 @@ export function Shell({
 }) {
   const { clientId, setClientId, authorizedClients: remoteClients } = useDemo();
   const inbox = useInboxConversations(!portal);
+  const queue = useLeads({ clientId: portal ? null : undefined, stage: "new", monitor: true });
+  const waiting = queue.data?.filter(lead => lead.stage === "new");
   const unread = inbox.data?.reduce((count, row) => count + row.unreadCount, 0) ?? 0;
   const pathname = usePathname(),
     router = useRouter();
@@ -198,6 +201,7 @@ export function Shell({
                   <Icon size={18} />
                   <span>{label}</span>
                   {href === "/app/inbox" && <UnreadBadge count={unread} />}
+                  {href === appHomePath && <UnreadBadge count={waiting?.length ?? 0} label="leads novos na fila" />}
                 </Link>
               ))}
             </nav>
@@ -282,7 +286,7 @@ export function Shell({
             </span>
           </div>
           <div className="topbar-controls">
-            {!portal && <InboxAlerts conversations={inbox.data} unread={unread} />}
+            {!portal && <InboxAlerts conversations={inbox.data} unread={unread} queue={waiting} />}
             {systemPage ? (
               <span className="badge badge-neutral">
                 {pathname === "/app/inbox"

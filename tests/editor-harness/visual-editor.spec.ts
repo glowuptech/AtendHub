@@ -71,6 +71,10 @@ test("edita um percurso publicado, salva no formulário, clona a versão e prese
   await page.getByRole("radio", { name: "Manhã" }).click();
   await page.getByLabel("Nome", { exact: false }).fill("Paciente de teste");
   await page.getByLabel("WhatsApp", { exact: false }).fill("11987654321");
+  await expect(page.locator(".form-progress")).toContainText("100%");
+  const bar = page.getByRole("progressbar", { name: "Progresso do formulário" });
+  await expect(bar).toHaveAttribute("value", "2");
+  await expect(bar).toHaveAttribute("max", "2");
   await page.getByRole("button", { name: "Enviar cadastro" }).click();
   await expect(
     page.getByRole("heading", { name: "Cadastro concluído" }),

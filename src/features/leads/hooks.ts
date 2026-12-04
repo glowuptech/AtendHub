@@ -78,7 +78,7 @@ export function useLead(leadId: string) {
 }
 
 export function useLeads(
-  params: { clientId?: string | null; search?: string; stage?: string } = {},
+  params: { clientId?: string | null; search?: string; stage?: string; monitor?: boolean } = {},
 ) {
   const query = new URLSearchParams();
   if (params.clientId) query.set("clientId", params.clientId);
@@ -89,7 +89,8 @@ export function useLeads(
       ? null
       : `/api/leads${query.size ? `?${query}` : ""}`;
   return useSWR<PersistedLead[]>(key, fetcher, {
-    revalidateOnFocus: false,
-    refreshInterval: 15000,
+    revalidateOnFocus: Boolean(params.monitor),
+    refreshWhenHidden: Boolean(params.monitor),
+    refreshInterval: params.monitor ? 5000 : 15000,
   });
 }
