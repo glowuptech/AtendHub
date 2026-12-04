@@ -16,7 +16,7 @@ const empty = {
   pending: [],
   sources: [],
   services: [],
-  leadTotals: { total: 0, withCampaign: 0, withoutCampaign: 0, duplicatesRemoved: 0 },
+  leadTotals: { total: 0, withCampaign: 0, withoutCampaign: 0, duplicatesRemoved: 0, daily: [] },
 } satisfies MediaReport;
 const metrics = {
   ...emptyMetrics(),

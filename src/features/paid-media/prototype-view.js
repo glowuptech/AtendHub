@@ -73,7 +73,7 @@ export function mountReport(root, options) {
         ...toRow(
           {
             spend: d.spend,
-            form_leads: d.form_leads,
+            form_leads: d.cadastros ?? null,
             link_clicks: d.clicks,
             whatsapp_conversations: d.whatsapp_conversations,
             crmLeads: d.attributed ?? 0,
@@ -99,6 +99,7 @@ export function mountReport(root, options) {
   };
   const totalFor = (r) => ({
     ...toRow((r?.totals ?? []).find((m) => m.currency === currency) ?? {}),
+    leads: r?.leadTotals?.total ?? null,
     cadastros: r?.leadTotals?.total ?? null,
   });
   let activeVida = 0,
@@ -140,8 +141,7 @@ export function mountReport(root, options) {
   ];
   const metrics = [
     ["spend", "Investimento", cash],
-    ["leads", "Cadastros Meta", fmt],
-    ["cadastros", "Total de cadastros", fmt],
+    ["leads", "Cadastros", fmt],
     ["crm", "Leads atribuídos CRM", fmt],
     ["qualified", "Qualificados CRM", fmt],
     ["appointments", "Agendamentos CRM", fmt],
@@ -328,7 +328,7 @@ export function mountReport(root, options) {
         : date.split("-").reverse().join("/") +
           " · " +
           fmt(r.leads) +
-          " cadastros Meta · " +
+          " cadastros · " +
           cash(r.spend) +
           " investidos · " +
           fmt(r.qualified) +
@@ -353,13 +353,13 @@ export function mountReport(root, options) {
   }
   function conversionFunnel(v) {
     const levels = [
-      ["Cadastros", v.crm],
+      ["Cadastros", v.leads],
       ["Agendados", v.appointments],
       ["Confirmados", v.confirmed],
       ["Comparecidos", v.attended],
     ];
     return (
-      '<section class="box conversion"><header class="conv-head"><div><h2>Funil de conversão</h2><p>Cadastros atribuídos no CRM no período</p></div><span class="conv-marker" aria-hidden="true"><i></i><i></i><i></i></span></header><div class="conv-list">' +
+      '<section class="box conversion"><header class="conv-head"><div><h2>Funil de conversão</h2><p>Todos os cadastros no período, de formulários, pixel e API de conversão</p></div><span class="conv-marker" aria-hidden="true"><i></i><i></i><i></i></span></header><div class="conv-list">' +
       levels
         .map(([label, count], i) => {
           const rate = i ? pct(count, levels[i - 1][1]) : "";
@@ -663,7 +663,7 @@ export function mountReport(root, options) {
         "Dia",
         "Gasto",
         "Cliques",
-        "Cadastros Meta",
+        "Cadastros",
         "WhatsApp Meta",
         "CRM atribuído",
         "Qualificados",
@@ -846,7 +846,7 @@ export function mountReport(root, options) {
           metrics
             .map(([k, l]) => '<option value="' + k + '">' + l + "</option>")
             .join("") +
-          "</select><small>▮ Cadastros Meta · ● Métrica selecionada" +
+          "</select><small>▮ Cadastros · ● Métrica selecionada" +
           (series === "spend" && monthly.goals.spend > 0
             ? " · linha verde: meta diária"
             : "") +
@@ -887,7 +887,7 @@ export function mountReport(root, options) {
               "CTR do link",
               "CPC",
               "CPM",
-              "CPL Meta",
+              "CPL",
               "Conversas WhatsApp Meta",
               "CRM → agendamento",
             ],

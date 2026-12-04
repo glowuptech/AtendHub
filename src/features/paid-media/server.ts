@@ -326,11 +326,22 @@ async function readLeadTotals(
   const campaignPeople = people.filter((group) =>
     group.some((lead) => withCampaign.has(lead.id)),
   ).length;
+  const dailyCounts = new Map<string, number>();
+  for (const group of people) {
+    const first = group.reduce((a, b) => (a.created_at <= b.created_at ? a : b));
+    const day = new Date(Date.parse(first.created_at) - 10800000)
+      .toISOString()
+      .slice(0, 10);
+    dailyCounts.set(day, (dailyCounts.get(day) ?? 0) + 1);
+  }
   return {
     total: people.length,
     withCampaign: campaignPeople,
     withoutCampaign: people.length - campaignPeople,
     duplicatesRemoved: leads.length - people.length,
+    daily: [...dailyCounts]
+      .map(([day, total]) => ({ day, total }))
+      .sort((a, b) => a.day.localeCompare(b.day)),
   };
 }
 
@@ -771,6 +782,20 @@ export async function readReport(
     clients.map((c) => c.id),
     range,
   );
+  const currencies = [...new Set(accounts.map((a) => a.currency))];
+  for (const { day, total } of leadTotals.daily)
+    for (const currency of currencies) {
+      const key = currency + day;
+      const row: MediaDay = daily.get(key) ?? {
+        currency,
+        day,
+        spend: 0,
+        form_leads: null,
+        whatsapp_conversations: null,
+      };
+      row.cadastros = total;
+      daily.set(key, row);
+    }
   return {
     canManage,
     attributionAvailable,
