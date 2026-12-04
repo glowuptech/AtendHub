@@ -11,128 +11,25 @@ async function seedPersistedForm(
   }, form);
 }
 
-async function openPaths(page: import("@playwright/test").Page) {
-  const toggle = page.getByRole("button", { name: /05 Caminhos/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
-}
-
-test("reidrata vínculos persistidos após carga assíncrona e mantém edição manual", async ({
-  page,
-}) => {
-  const persisted = makePersistedPathForm();
-  await seedPersistedForm(page, persisted);
+test("reidrata caminhos antigos no mapa após o carregamento assíncrono", async ({ page }) => {
+  const form = makePersistedPathForm();
+  form.fields[2].options[0].pathId = "path_from_other_version";
+  await seedPersistedForm(page, form);
   await page.goto("/tests/editor-harness/index.html?async-source");
-  await expect(
-    page.getByRole("heading", { name: "Editor de formulário" }),
-  ).toBeVisible();
-  await openPaths(page);
-
-  const branchA = page.getByRole("region", { name: "Resposta Manhã" });
-  const branchB = page.getByRole("region", { name: "Resposta Tarde" });
-  await branchA.locator("summary").click();
-  await branchB.locator("summary").click();
-  await expect(
-    branchA
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .first(),
-  ).toBeChecked();
-  await expect(
-    branchB
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .first(),
-  ).not.toBeChecked();
-  await expect(
-    branchB
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .last(),
-  ).toBeChecked();
-  await expect(
-    branchA.getByRole("checkbox", { name: "Pergunta comum" }),
-  ).toBeChecked();
-  await expect(
-    branchB.getByRole("checkbox", { name: "Pergunta comum" }),
-  ).toBeChecked();
-
-  await expect(page.getByText("Diagnóstico dos caminhos", { exact: true })).toHaveCount(0);
-
-  await page.getByRole("button", { name: /06 Perguntas/ }).click();
-  await openPaths(page);
-  const reopenedBranchA = page.getByRole("region", { name: "Resposta Manhã" });
-  await reopenedBranchA.locator("summary").click();
-  await expect(
-    reopenedBranchA
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .first(),
-  ).toBeChecked();
-  await page
-    .getByRole("button", { name: "Salvar rascunho", exact: true })
-    .click();
-  await expect(page.locator(".notice")).toContainText("salvo");
+  const map = page.getByLabel("Mapa de perguntas");
+  await expect(map.getByLabel("Conectar Manhã", { exact: true })).toHaveAttribute("data-missing", "false");
+  await expect(map.getByLabel("Conectar Tarde", { exact: true })).toHaveAttribute("data-missing", "false");
+  await expect(page.getByRole("button", { name: /^05 Caminhos$/ })).toHaveCount(0);
 });
 
-test("prepara snapshot publicado sem trocar IDs de caminhos e reabre o rascunho retornado", async ({
-  page,
-}) => {
-  const persisted = makePersistedPathForm("snapshot");
-  await seedPersistedForm(page, persisted);
+test("mostra referências órfãs como pendências no editor visual", async ({ page }) => {
+  const form = makePersistedPathForm();
+  form.fields[2].options[0].pathId = "path_legacy_generated";
+  Object.assign(form.versions[0], { fields: structuredClone(form.fields) });
+  await seedPersistedForm(page, form);
   await page.goto("/tests/editor-harness/index.html");
-  await openPaths(page);
-  const branchA = page.getByRole("region", { name: "Resposta Manhã" });
-  await branchA.locator("summary").click();
-  await expect(
-    branchA
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .first(),
-  ).toBeChecked();
-
-  await page
-    .getByRole("button", { name: "Salvar rascunho", exact: true })
-    .click();
-  await expect(page.locator(".notice")).toContainText("salvo");
-  await page.reload();
-  await openPaths(page);
-  const reloadedBranch = page.getByRole("region", { name: "Resposta Manhã" });
-  await reloadedBranch.locator("summary").click();
-  await expect(
-    reloadedBranch
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .first(),
-  ).toBeChecked();
-});
-
-test("usa fields da versão recebida, não associa fields de outra versão às etapas", async ({
-  page,
-}) => {
-  const persisted = makePersistedPathForm();
-  persisted.fields[2].options[0].pathId = "path_from_other_version";
-  await seedPersistedForm(page, persisted);
-  await page.goto("/tests/editor-harness/index.html");
-  await openPaths(page);
-  const branchA = page.getByRole("region", { name: "Resposta Manhã" });
-  await branchA.locator("summary").click();
-  await expect(
-    branchA
-      .getByRole("checkbox", { name: "Pergunta com título duplicado" })
-      .first(),
-  ).toBeChecked();
-
-});
-
-test("avisa referências órfãs sem renomear caminho nem associação", async ({
-  page,
-}) => {
-  const persisted = makePersistedPathForm();
-  persisted.fields[2].options[0].pathId = "path_legacy_generated";
-  // The editor resolves choices from the selected version when it contains its own fields.
-  Object.assign(persisted.versions[0], {
-    fields: structuredClone(persisted.fields),
-  });
-  await seedPersistedForm(page, persisted);
-  await page.goto("/tests/editor-harness/index.html");
-  await openPaths(page);
-
-  await expect(page.getByRole("alert")).toContainText("path_legacy_generated");
+  await page.getByRole("button", { name: /^[1-9][0-9]* pendência/ }).click();
+  await expect(page.getByText(/“Manhã” precisa de um destino/)).toBeVisible();
 });
 
 test("salvar e publicar exibe um link que permanece ao reabrir o editor", async ({
@@ -148,8 +45,11 @@ test("salvar e publicar exibe um link que permanece ao reabrir o editor", async 
   await expect(page.getByLabel("Link público")).toHaveCount(0);
   await page.getByRole("button", { name: "Salvar e publicar" }).click();
   const url = "https://atendehub.app/f/" + form.slug;
+  await page.getByText("Compartilhar", { exact: true }).click();
+  await expect(page.getByLabel("Link público")).toBeVisible();
   await expect(page.getByLabel("Link público")).toHaveValue(url);
   await page.reload();
+  await page.getByText("Compartilhar", { exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Abrir formulário" }),
   ).toHaveAttribute("href", url);

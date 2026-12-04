@@ -18,7 +18,6 @@ import { useClients } from "@/features/clients/hooks";
 import { mutate } from "swr";
 import { useForms } from "../hooks";
 import {
-  Heading,
   Card,
   Denied,
   Badge,
@@ -40,7 +39,6 @@ import { SettingsEditor } from "./settings-editor";
 import { EditorAccordion } from "./editor-accordion";
 import { FormInsights } from "./form-insights";
 import { VisualEditor } from "./visual-editor";
-import { FlowEditor } from "./flow-editor";
 import { commonQuestion, validateRouting } from "../services/routing";
 import {
   fieldsForVersion,
@@ -304,9 +302,6 @@ export function EditorWorkspace({
   const saveLock = useRef(false);
   const fields = draft.fields;
   const [section, setSection] = useState("studio");
-  const [historyOpen,setHistoryOpen]=useState(false);
-  const [insightsOpen,setInsightsOpen]=useState(false);
-  const studioArea=useRef<HTMLDivElement>(null);
   const [activeStep, setActiveStep] = useState("");
   const [saving, setSaving] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState(source?.publishedSlug ?? (source?.status === "demo" ? source.slug : null));
@@ -335,15 +330,6 @@ export function EditorWorkspace({
       ]);
     },
     [],
-  );
-  const recordFlowDiagnostic = useCallback(
-    (point: "D" | "E", details: unknown) =>
-      recordDiagnostic(
-        point,
-        point === "D" ? "Props recebidas pelo FlowEditor" : "Checkbox alterado",
-        details,
-      ),
-    [recordDiagnostic],
   );
   function markDirty() {
     hasLocalChanges.current = true;
@@ -463,7 +449,7 @@ export function EditorWorkspace({
         try {
           validateRouting(submittedVersion, submittedDraft.fields);
         } catch (cause) {
-          setSection(submittedVersion.visualFlow ? "studio" : "flow");
+          setSection("studio");
           throw cause;
         }
       }
@@ -593,31 +579,32 @@ export function EditorWorkspace({
       setSaving(false);
     }
   }
-  return (
-    <div className="form-editor-page">
-      <Heading
-        eyebrow={client.name}
-        title={source ? "Editor de formulário" : "Novo formulário"}
-        description="Perguntas e respostas conectadas ao cadastro do cliente."
-        action={
-          <NavButton href={`/app/clientes/${clientId}/formularios`}>
-            Voltar aos formulários
-          </NavButton>
-        }
-      />
-      <div className="actions studio-header">
-        <Badge>{publishedSlug ? "Publicado" : "Rascunho"}</Badge>
-        <Button variant="ghost" onClick={()=>setSection("identity")}>{client.doctors.find(d=>d.id===draft.doctorId)?.name ?? "Sem profissional específico"}</Button>
-        <Button variant="outline" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}>Histórico de versões</Button>
-        <Button variant="outline" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void studioArea.current?.requestFullscreen().catch(()=>setNotice("O navegador não permitiu ampliar o editor."))}}>Ampliar editor</Button>
-        {persistedId&&<Button variant="outline" aria-expanded={insightsOpen} onClick={()=>setInsightsOpen(!insightsOpen)}>Insights</Button>}
-        {publishedSlug && <PublicFormLink key={publishedSlug} origin={origin} slug={publishedSlug}/>}
+  const commands = <>
+    <span className={publishedSlug ? "editor-published" : "editor-draft"}>{publishedSlug ? "Publicado" : "Rascunho"}</span>
+    <button type="button" onClick={() => setSection("identity")}>
+      {client.doctors.find(doctor => doctor.id === draft.doctorId)?.name ?? "Sem profissional específico"}
+    </button>
+    <details name="form-editor-actions" className="editor-command-menu">
+      <summary>Histórico de versões</summary>
+      <section className="editor-command-popover" aria-label="Histórico de versões">
+        {draft.updatedAt && <p>Última alteração · {new Date(draft.updatedAt).toLocaleString("pt-BR")}</p>}
+        {[...draft.versions].reverse().map(item => {
+          const date = item.editedAt ?? item.createdAt;
+          return <p key={item.id}>Versão {item.number} · {item.state === "snapshot" ? "Publicada" : "Rascunho"}{date && " · " + new Date(date).toLocaleString("pt-BR")}</p>;
+        })}
+      </section>
+    </details>
+    {persistedId && <details name="form-editor-actions" className="editor-command-menu">
+      <summary>Insights</summary>
+      <div className="editor-command-popover"><FormInsights id={persistedId} versions={draft.versions} /></div>
+    </details>}
+    <details name="form-editor-actions" className="editor-command-menu">
+      <summary>Compartilhar</summary>
+      <div className="editor-command-popover editor-share">
+        {publishedSlug ? <PublicFormLink key={publishedSlug} origin={origin} slug={publishedSlug} /> : <p>Publique o formulário para gerar o link.</p>}
       </div>
-      {insightsOpen&&persistedId&&<FormInsights id={persistedId} versions={draft.versions}/>}
-      {historyOpen&&<section className="card"><h3>Histórico de versões</h3>
-        {draft.updatedAt&&<p>Última alteração · {new Date(draft.updatedAt).toLocaleString("pt-BR")}</p>}
-        {[...draft.versions].reverse().map(v=><p key={v.id}>Versão {v.number} · {v.state==="snapshot"?"Publicada":"Rascunho"}{v.editedAt?" · Salva em "+new Date(v.editedAt).toLocaleString("pt-BR"):v.createdAt&&" · Criada em "+new Date(v.createdAt).toLocaleString("pt-BR")}</p>)}</section>}
-      <div className="actions editor-save-bar">
+    </details>
+    <div className="editor-command-save">
         {frozen&&<Button onClick={()=>{const prepared=prepareEditorForm(draft,client);setDraft(prepared.form);setInitialEditorState(prepared);markDirty();setSection("studio")}}>Editar em novo rascunho</Button>}
         <Button disabled={frozen || saving} onClick={() => save(true)}>
           {saving ? "Salvando…" : "Salvar e publicar"}
@@ -625,7 +612,16 @@ export function EditorWorkspace({
         <Button variant="outline" disabled={frozen || saving} onClick={() => save()}>
           Salvar rascunho
         </Button>
-        {failure && <div role="alert" tabIndex={-1} ref={errorBox} className="form-save-error">
+    </div>
+  </>;
+  return (
+    <div className="form-editor-page">
+      <nav className="studio-sections" aria-label="Seções do formulário">{[
+        ["studio","Editor visual"],["identity","01 Identidade"],["presentation","02 Apresentação"],["contacts","03 Contatos"],["appearance","04 Aparência"],
+        ...(!version.visualFlow?[["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
+      ].map(([id,label])=><button key={id} type="button" aria-expanded={section===id} aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}</nav>
+      {section !== "studio" && <div className="editor-command-bar">{commands}</div>}
+              {failure && <div role="alert" tabIndex={-1} ref={errorBox} className="form-save-error">
           <strong>{copyUrl ? "Rascunho de recuperação" : "O formulário não foi salvo"}</strong>
           <p>{failure}</p>
           {!copyUrl && <Button variant="outline" onClick={() => {
@@ -637,23 +633,11 @@ export function EditorWorkspace({
           {canCopy && <Button variant="outline" disabled={saving} onClick={saveRecoveryCopy}>Salvar minhas alterações em uma cópia</Button>}
           {copyUrl && <NavButton href={copyUrl}>Abrir cópia salva</NavButton>}
         </div>}
-        <span className="muted">
-          {failure ? "" : saved
-            ? "Alterações salvas"
-            : "Rascunho — salve para manter as alterações"}
-        </span>
-      </div>
-      <p role="status" className="notice">
-        {notice}
-      </p>
 
-      <nav className="studio-sections" aria-label="Seções do formulário">{[
-        ["studio","Editor visual"],["identity","01 Identidade"],["presentation","02 Apresentação"],["contacts","03 Contatos"],["appearance","04 Aparência"],
-        ...(!version.visualFlow?[["flow","05 Caminhos"],["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
-      ].map(([id,label])=><button key={id} type="button" aria-expanded={section===id} aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}</nav>
-      <div ref={studioArea} className={`editor-grid studio-grid preview-${previewMode}`}>
+      <p role="status" className="notice">{notice}</p>
+      <div className={`editor-grid studio-grid preview-${previewMode}`}>
         <div className="editor-fields studio-fields">
-          {section==="studio"&&<VisualEditor key={version.id} version={version} fields={fields} disabled={frozen||saving} contacts={()=>setSection("contacts")} change={(next,nextFields)=>{
+          {section==="studio"&&<VisualEditor commands={commands} key={version.id} version={version} fields={fields} disabled={frozen||saving} contacts={()=>setSection("contacts")} change={(next,nextFields)=>{
             markDirty();setDraft(current=>({...current,fields:nextFields,versions:current.versions.map(v=>v.id===current.activeVersionId?next:v)}));
           }}/>}
           <EditorAccordion
@@ -783,36 +767,6 @@ export function EditorWorkspace({
             />
           </EditorAccordion>
           <EditorAccordion
-            id="flow"
-            number="05"
-            title="Caminhos"
-            description="Direcionamento conforme a resposta"
-            color="#be185d"
-            open={section === "flow"}
-            onToggle={() => setSection(section === "flow" ? "" : "flow")}
-          >
-            {" "}
-            <fieldset disabled={frozen || saving} className="flow-editor-shell">
-              <FlowEditor
-                version={version}
-                fields={fields}
-                receivedActiveVersionId={source?.activeVersionId}
-                onDiagnostic={recordFlowDiagnostic}
-                onChange={(next, nextFields) => {
-                  markDirty();
-                  setPreviewKey((key) => key + 1);
-                  setDraft((current) => ({
-                    ...current,
-                    fields: nextFields,
-                    versions: current.versions.map((v) =>
-                      v.id === current.activeVersionId ? next : v,
-                    ),
-                  }));
-                }}
-              />
-            </fieldset>
-          </EditorAccordion>
-          <EditorAccordion
             id="questions"
             number="06"
             title="Perguntas"
@@ -830,8 +784,7 @@ export function EditorWorkspace({
                   <p>Adicione a primeira pergunta abaixo.</p>
                 )}
                 <p className="muted">
-                  Edite uma pergunta por vez. Configure os desvios somente em
-                  Caminhos.
+                  Edite uma pergunta por vez. Configure os desvios no Editor visual.
                 </p>
                 {version.steps.map((s, i) => (
                   <details
@@ -1151,7 +1104,7 @@ export function EditorWorkspace({
                         setLabel("");
                         setOptions("");
                         setNotice(
-                          "Pergunta adicionada. Edite as opções acima; os caminhos ficam em Caminhos.",
+                          "Pergunta adicionada. Edite as opções acima; configure as conexões no Editor visual.",
                         );
                         setConfirmed(false);
                       } catch (e) {

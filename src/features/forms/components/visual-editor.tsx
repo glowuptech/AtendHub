@@ -143,6 +143,7 @@ const normalize = (v: string) =>
     .replace(/[\u0300-\u036f-]/g, "")
     .toLowerCase();
 interface Props {
+  commands?: import("react").ReactNode;
   version: FormVersion;
   fields: CustomFieldDefinition[];
   disabled: boolean;
@@ -184,6 +185,7 @@ export function VisualEditor({
   version,
   fields,
   disabled,
+  commands,
   change,
   contacts,
 }: Props) {
@@ -612,8 +614,7 @@ export function VisualEditor({
         )}
       </aside>
       <div className={css.workspace}>
-        <div className={css.toolbar}>
-          <b>Fluxo</b>
+        <div className={css.toolbar + " editor-command-bar"}>
           <button
             onClick={() => toggleIssues(!showIssues)}
             aria-expanded={showIssues}
@@ -631,6 +632,7 @@ export function VisualEditor({
               Desfazer exclusão
             </button>
           )}
+          {commands}
         </div>
         {showIssues && (
           <div className={css.issues}>

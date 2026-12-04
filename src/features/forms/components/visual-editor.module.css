@@ -4,7 +4,7 @@
   height: clamp(540px, 72dvh, 850px);
   border: 1px solid #dedee8;
   border-radius: 14px;
-  overflow: hidden;
+  overflow: visible;
   background: white;
 }
 .library {

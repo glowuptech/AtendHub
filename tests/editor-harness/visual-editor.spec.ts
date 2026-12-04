@@ -12,6 +12,7 @@ test("edita um percurso publicado, salva no formulário, clona a versão e prese
   await page.goto("/tests/editor-harness/index.html");
   const studio = page.locator('[aria-label="Mapa de perguntas"]');
   await expect(studio).toBeVisible();
+  await expect(page.getByRole("button", { name: /^05 Caminhos$/ })).toHaveCount(0);
   const first = studio.locator("[data-flow-node]").first();
   await first.getByTitle("Configurar Manhã").click();
   await page.getByRole("dialog").getByLabel("Destino").selectOption("@end");
@@ -56,7 +57,7 @@ test("edita um percurso publicado, salva no formulário, clona a versão e prese
   await expect(
     page.getByRole("button", { name: "0 pendências" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Histórico de versões" }).click();
+  await page.locator("summary").getByText("Histórico de versões", { exact: true }).click();
   await expect(page.getByText(/Versão 3 · Rascunho/)).toBeVisible();
   let submitted: Record<string, unknown> | null = null;
   await page.route("**/api/public/forms/*", (route) => {
@@ -113,6 +114,7 @@ test("move o cadastro acima da origem, mantém a posição salva e permite desco
   await expect(
     surface.getByLabel("Conectar Manhã", { exact: true }),
   ).toHaveAttribute("data-missing", "true");
+  await surface.getByRole("button", { name: "Enquadrar fluxo" }).click();
   const port = await surface
       .getByLabel("Conectar Manhã", { exact: true })
       .boundingBox(),
