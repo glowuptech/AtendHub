@@ -114,6 +114,7 @@ test("move o cadastro acima da origem, mantém a posição salva e permite desco
   await expect(
     surface.getByLabel("Conectar Manhã", { exact: true }),
   ).toHaveAttribute("data-missing", "true");
+  await surface.getByRole("button", { name: "Enquadrar fluxo" }).click();
   const port = await surface
       .getByLabel("Conectar Manhã", { exact: true })
       .boundingBox(),
