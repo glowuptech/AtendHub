@@ -143,6 +143,16 @@ export function mountReport(root, options) {
       "mínimo",
     ],
   ];
+  const vidaChartSeries = [
+    {
+      bars: "profileVisits",
+      barLabel: "Visitas ao perfil",
+      countLine: "profileVisits",
+    },
+    { bars: "video50", barLabel: "Visualizações de 50%", countLine: null },
+    { bars: "leads", barLabel: "Cadastros", countLine: null },
+    { bars: "leads", barLabel: "Cadastros", countLine: null },
+  ];
   const metrics = [
     ["spend", "Investimento", cash],
     ["leads", "Cadastros", fmt],
@@ -209,6 +219,7 @@ export function mountReport(root, options) {
     selector = "#chart",
     reference = null,
     financial = false,
+    stage = null,
   ) {
     const cn = $(selector);
     if (!cn) return;
@@ -223,7 +234,10 @@ export function mountReport(root, options) {
     cn.height = h * d;
     const g = cn.getContext("2d");
     g.scale(d, d);
-    const barValue = (r) => (financial ? r.revenue : r.leads),
+    const barKey = stage?.bars ?? null,
+      countKey = stage?.countLine ?? null;
+    const barValue = (r) =>
+        financial ? r.revenue : barKey ? r[barKey] : r.leads,
       barFormat = financial ? cash : fmt;
     const val = (r) => r[1][metric],
       max = Math.max(
@@ -231,23 +245,28 @@ export function mountReport(root, options) {
         reference ?? 0,
         ...[...data, ...previous].map((r) => val(r) ?? 0),
       ),
-      leadMax = Math.max(1, ...data.map((r) => barValue(r[1]))),
+      leadMax = Math.max(
+        1,
+        ...data.map((r) => barValue(r[1]) ?? 0),
+        ...(countKey ? data.map((r) => r[1][countKey] ?? 0) : []),
+      ),
       step = (right - left) / Math.max(data.length, 1);
     const x = (i) => left + step * (i + 0.5),
-      y = (v) => bottom - ((bottom - top) * v) / max;
-    function line(rs, color, dash) {
+      y = (v) => bottom - ((bottom - top) * v) / max,
+      countY = (v) => bottom - ((bottom - top) * v) / leadMax;
+    function line(rs, color, dash, key = metric, scale = y) {
       g.strokeStyle = color;
       g.lineWidth = 2.5;
       g.setLineDash(dash);
       let last;
       g.beginPath();
       rs.forEach((r, i) => {
-        const v = val(r);
+        const v = r[1][key];
         if (v == null) {
           last = null;
           return;
         }
-        const p = [x(i), y(v)];
+        const p = [x(i), scale(v)];
         if (last) {
           const middle = (last[0] + p[0]) / 2;
           g.bezierCurveTo(middle, last[1], middle, p[1], ...p);
@@ -307,6 +326,7 @@ export function mountReport(root, options) {
       }
       line(previous, "#a69bbd", [4, 4]);
       line(data, "#6542c1", []);
+      if (countKey) line(data, "#1a8d82", [], countKey, countY);
       if (active >= 0) {
         g.strokeStyle = "#403269";
         g.beginPath();
@@ -1019,7 +1039,7 @@ export function mountReport(root, options) {
             measured(n, k, f) +
             "</b></span>" +
             (i >= 2
-              ? "<span><small>CPL Meta</small><b>" +
+              ? "<span><small>CPL</small><b>" +
                 cost(v.spend, v.leads) +
                 "</b></span>"
               : "") +
@@ -1053,7 +1073,7 @@ export function mountReport(root, options) {
           ["Variação", delta],
           ["Participação na verba", pct(value.spend, total.spend)],
           ...(activeVida >= 2
-            ? [["CPL Meta", cost(value.spend, value.leads)]]
+            ? [["CPL", cost(value.spend, value.leads)]]
             : []),
         ]
           .map(
@@ -1065,8 +1085,9 @@ export function mountReport(root, options) {
               "</b></div>",
           )
           .join("") +
-        '</div><div class="chart-wrap"><small>Evolução diária · ▮ Cadastros · ● ' +
-        label +
+        '</div><div class="chart-wrap"><small>Evolução diária · ● Investimento · ▮ ' +
+        vidaChartSeries[activeVida].barLabel +
+        (vidaChartSeries[activeVida].countLine ? " · ● " + label : "") +
         (comparison ? " · tracejado: período anterior" : "") +
         '</small><canvas id="vidaChart" tabindex="0" aria-label="Evolução diária da etapa"></canvas><small id="hover" hidden></small></div></section><section class="box"><h2>Indicadores da etapa</h2><div class="vida-metrics">' +
         [
@@ -1075,7 +1096,7 @@ export function mountReport(root, options) {
           ["Cliques no link", fmt(value.clicks)],
           ["CTR do link", pct(value.clicks, value.impressions)],
           ["Cadastros", fmt(value.leads)],
-          ["CPL Meta", cost(value.spend, value.leads)],
+          ["CPL", cost(value.spend, value.leads)],
           ["Visitas ao perfil", fmt(value.profileVisits)],
           ["Visualizações de 50% do vídeo ou mais", fmt(value.video50)],
           ["Conversas WhatsApp Meta", fmt(value.whatsapp)],
@@ -1119,8 +1140,7 @@ export function mountReport(root, options) {
     root.innerHTML = html;
 
     if (tab === "Funil VIDA") {
-      const current = stages[activeVida],
-        [, key, , format] = vidaInfo[activeVida];
+      const current = stages[activeVida];
       const daily = (source) =>
         group(
           source.filter((r) => r.stage === current),
@@ -1129,9 +1149,12 @@ export function mountReport(root, options) {
       chart(
         daily(rs),
         comparison ? daily(prior) : [],
-        key,
-        format,
+        "spend",
+        cash,
         "#vidaChart",
+        null,
+        false,
+        vidaChartSeries[activeVida],
       );
       root.querySelectorAll("[data-vida]").forEach(
         (button) =>
