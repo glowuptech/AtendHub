@@ -121,8 +121,53 @@ export function PublicForm({
       return result.leadId;
     },
   };
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = page.current;
+    const viewport = window.visualViewport;
+    const mobile = window.matchMedia("(max-width: 600px)");
+    if (!root || !viewport) return;
+
+    let frame = 0;
+    function syncViewport() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!root || !viewport || !mobile.matches || viewport.scale !== 1) return;
+        const field = document.activeElement;
+        const editing = field instanceof HTMLElement && root.contains(field)
+          && field.matches("input:not([type=radio]):not([type=checkbox]), textarea, select");
+        const keyboardInset = editing
+          ? Math.max(0, document.documentElement.clientHeight - viewport.height)
+          : 0;
+        root.style.setProperty("--form-keyboard-inset", keyboardInset + "px");
+        if (!editing) return;
+
+        const label = field.closest("label")
+          ?? (field.id ? root.querySelector('label[for="' + CSS.escape(field.id) + '"]') : null);
+        const top = (label ?? field).getBoundingClientRect().top;
+        const bottom = field.getBoundingClientRect().bottom;
+        const upper = viewport.offsetTop + 16;
+        const lower = viewport.offsetTop + viewport.height - 16;
+        if (bottom > lower) {
+          const delta = bottom - lower;
+          window.scrollBy(0, delta);
+        } else if (top < upper) {
+          window.scrollBy(0, Math.min(0, Math.max(top - upper, bottom - lower)));
+        }
+      });
+    }
+    viewport.addEventListener("resize", syncViewport);
+    root.addEventListener("focusin", syncViewport);
+    root.addEventListener("focusout", syncViewport);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", syncViewport);
+      root.removeEventListener("focusin", syncViewport);
+      root.removeEventListener("focusout", syncViewport);
+    };
+  }, []);
   return (
-    <main className="public-page">
+    <main ref={page} className="public-page public-form-page">
       <FormWizard
         form={form}
         version={version}

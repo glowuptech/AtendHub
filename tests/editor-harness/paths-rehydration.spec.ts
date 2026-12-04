@@ -58,6 +58,7 @@ test("salvar e publicar exibe um link que permanece ao reabrir o editor", async 
 test("formulário público segue a resposta atual e aguarda a gravação antes de concluir", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 744 });
   const form = makePersistedPathForm("snapshot");
   const [router, a, b, common] = form.versions[0].steps;
   a.question.label = "Pergunta da manhã";
@@ -132,6 +133,9 @@ test("formulário público segue a resposta atual e aguarda a gravação antes d
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByLabel("Nome", { exact: false }).fill("Paciente Teste");
   const phone = page.getByLabel("WhatsApp", { exact: false });
+  await expect(phone).toHaveCSS("font-size", "16px");
+  await expect.poll(() => page.locator(".form-experience").evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(744);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await phone.pressSequentially("163456");
   await expect(phone).toHaveValue("(16) 3456");
   await page.getByRole("button", { name: "Enviar cadastro" }).click();
