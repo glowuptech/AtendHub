@@ -408,6 +408,7 @@ function CreateClinic({
     [category, setCategory] = useState<Client["category"]>("clinic"),
     [cnpj, setCnpj] = useState(""),
     [logo, setLogo] = useState<string | null>(null),
+    [instagram, setInstagram] = useState(""),
     [specialties, setSpecialties] = useState(""),
     [description, setDescription] = useState(""),
     [status, setStatus] = useState<Client["status"]>("active"),
@@ -436,6 +437,7 @@ function CreateClinic({
     setCategory("clinic");
     setCnpj("");
     setLogo(null);
+    setInstagram("");
     setSpecialties("");
     setDescription("");
     setStatus("active");
@@ -462,6 +464,7 @@ function CreateClinic({
             category,
             cnpj: cnpj ? cnpj.replace(/\D/g, "") : null,
             logo,
+            instagram,
             specialties: parseList(specialties),
             description,
             status,
@@ -521,6 +524,15 @@ function CreateClinic({
           <option value="healthcare">{clientOperations.healthcare.name}</option>
           <option value="legal">{clientOperations.legal.name}</option>
         </select>
+      </label>
+      <label>
+        Arroba no Instagram
+        <input
+          value={instagram}
+          maxLength={31}
+          placeholder="@clinica"
+          onChange={(e) => setInstagram(e.target.value)}
+        />
       </label>
       <div className="clinic-upload">
         <ClinicLogo client={{ name: name || "Novo cadastro", logo }} />

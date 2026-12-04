@@ -133,6 +133,13 @@ export const ClientSchema = z.object({
     )
     .nullable()
     .default(null),
+  instagram: z
+    .string()
+    .trim()
+    .max(31)
+    .regex(/^@?[A-Za-z0-9._]*$/, "Use apenas letras, números, ponto e underline na arroba")
+    .transform((v) => v.replace(/^@/, ""))
+    .default(""),
   specialties: z.array(z.string().trim().min(2).max(80)).max(20).default([]),
   doctors: z.array(DoctorSchema).max(20).default([]),
   address: AddressSchema.prefault({}),

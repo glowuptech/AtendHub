@@ -151,6 +151,13 @@ export function ClientInformation({ client }: { client: Client }) {
             onChange={(name) => patch({ name })}
             maxLength={120}
           />
+          <Field
+            label="Arroba no Instagram"
+            value={c.instagram}
+            editing={editing}
+            onChange={(instagram) => patch({ instagram })}
+            maxLength={31}
+          />
           <div className="form-columns">
             {editing ? (
               <>

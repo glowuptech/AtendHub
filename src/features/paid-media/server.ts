@@ -81,10 +81,10 @@ export async function clientScope(auth: Auth, clientId?: string) {
   if (access && clientId && !access.some((c) => c.client_id === clientId))
     throw new MediaError("Você não tem acesso a este cliente.", 403);
   if (access && !access.length) return [];
-  const rows = await allRows<Omit<Client, "code">>((from, to) => {
+  const rows = await allRows<{ id: string; name: string; metadata: { logo?: string | null; instagram?: string } | null }>((from, to) => {
     let query = auth.supabase
       .from("atendhub_clients")
-      .select("id,name")
+      .select("id,name,metadata")
       .eq("organization_id", org)
       .order("id")
       .range(from, to);
@@ -95,7 +95,14 @@ export async function clientScope(auth: Auth, clientId?: string) {
   const visible = rows.filter((row) => !allowed || allowed.has(row.id));
   if (clientId && !visible.length)
     throw new MediaError("Você não tem acesso a este cliente.", 403);
-  return visible.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return visible
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      logo: row.metadata?.logo ?? null,
+      instagram: row.metadata?.instagram ?? "",
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 export function reportFailure(error: unknown) {
   if (error instanceof MediaError)

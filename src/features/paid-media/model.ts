@@ -81,7 +81,13 @@ export type MetaAutoSyncStatus = {
     error: string | null;
   }[];
 };
-export type Client = { id: string; name: string; code: string | null };
+export type Client = {
+  id: string;
+  name: string;
+  code: string | null;
+  logo?: string | null;
+  instagram?: string;
+};
 export type Campaign = {
   campaign_id: string;
   account_id: string;
