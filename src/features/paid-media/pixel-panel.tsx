@@ -74,7 +74,7 @@ export function PixelPanel({
   const [hover, setHover] = useState(0);
   const index = Math.min(hover, days.length - 1);
   return (
-    <Card title="Eventos do Pixel">
+    <Card title="Pixel e API de Conversões">
       {catalog.error || report.error ? (
         <p role="alert">{(catalog.error || report.error).message}</p>
       ) : null}

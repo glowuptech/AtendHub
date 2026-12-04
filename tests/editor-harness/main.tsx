@@ -26,6 +26,7 @@ import { PublicForm } from "@/features/forms/components/public-form";
 import { FormsList } from "@/features/forms/components/forms-list";
 import { clients } from "@/lib/mocks/fixtures";
 import "@/app/globals.css";
+import "@/features/paid-media/v14.css";
 let queueOwner: string | null = null;
 const queueCreatedAt =
   localStorage.getItem("test-queue-created-at") ?? new Date().toISOString();

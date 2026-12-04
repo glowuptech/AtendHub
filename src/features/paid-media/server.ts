@@ -169,7 +169,7 @@ export async function readGoals(auth: Auth, month: string, clientId?: string) {
       totals.bookings += goal.bookings;
       totals.configured++;
     }
-    if (!goals.length) continue;
+
     for (const metric of ["leads", "bookings"] as const) {
       const rows = await allRows<{ created_at: string }>((a, b) => {
         let query = auth.supabase
@@ -178,7 +178,7 @@ export async function readGoals(auth: Auth, month: string, clientId?: string) {
           .eq("organization_id", auth.organizationId)
           .in(
             "client_id",
-            goals.map((g) => g.client_id),
+            ids,
           )
           .gte("created_at", fromDate(month))
           .lt("created_at", fromDate(cutoff.toISOString().slice(0, 10)))
@@ -320,6 +320,13 @@ export async function readReport(
   const byAd = new Map(
     ads.map((ad) => [ad.ad_id, byCampaign.get(ad.campaign_id)!]),
   );
+  const campaignDays = new Map<string,{day:string;campaign_id:string;metrics:Metrics}>();
+  function campaignDay(day:string,campaign_id:string) {
+    const key = day + ":" + campaign_id;
+    const entry = campaignDays.get(key) ?? {day,campaign_id,metrics:emptyMetrics()};
+    campaignDays.set(key,entry);
+    return entry.metrics;
+  }
   const daily = new Map<string, MediaDay>();
   for (const row of coverage) {
     const currency = accountById.get(row.account_id)?.currency;
@@ -354,6 +361,7 @@ export async function readReport(
     for (const row of insights) {
       const m = adMetrics.get(row.ad_id) ?? emptyMetrics();
       adMetrics.set(row.ad_id, addMetrics(m, row));
+      addMetrics(campaignDay(row.day,byAd.get(row.ad_id)!.campaign_id),row);
       const currency = accountById.get(
         byAd.get(row.ad_id)!.account_id,
       )!.currency;
@@ -536,7 +544,7 @@ export async function readReport(
           .filter(
             (b) =>
               leadStatuses.has(b.lead_id) &&
-              b.attendance === "present" &&
+
               Date.parse(b.starts_at) >= Date.parse(fromDate(range.from)) &&
               Date.parse(b.starts_at) < Date.parse(beforeNextDate(range.to)),
           )
@@ -571,10 +579,10 @@ export async function readReport(
             service: row.description,
             stage,
             count: 0,
-            cents: 0,
+            cents: 0, scheduledCents:0,
           };
-          result.cents += Number(row.amount_cents);
-          result.count++;
+          result.scheduledCents = (result.scheduledCents ?? 0) + Number(row.amount_cents);
+          if(booking.attendance==="present"){result.cents+=Number(row.amount_cents);result.count++;}
           services.set(key, result);
         }
       }
@@ -603,6 +611,14 @@ export async function readReport(
       const day = new Date(Date.parse(row.occurred_at) - 10800000)
         .toISOString()
         .slice(0, 10);
+      const observation = campaignDay(day,row.campaign_id);
+      observation.crmLeads++;
+      observation.qualified += Number(!!leadStatuses.get(row.lead_id));
+      observation.appointments += Number(appointmentLeads.has(row.lead_id));
+      observation.confirmed = (observation.confirmed ?? 0) + Number(confirmed.has(row.lead_id));
+      observation.attended = (observation.attended ?? 0) + Number(attended.has(row.lead_id));
+      observation.followUp = (observation.followUp ?? 0) + Number(followUp.has(row.lead_id));
+      observation.lost = (observation.lost ?? 0) + Number(lost.has(row.lead_id));
       const dailyRow = daily.get(currency + day);
       if (dailyRow) {
         dailyRow.attributed = (dailyRow.attributed ?? 0) + 1;
@@ -620,6 +636,8 @@ export async function readReport(
       if (appointmentLeads.has(row.lead_id)) detail.bookings++;
       sources.set(sourceKey, detail);
       campaign.crmLeads++;
+      campaign.followUp=(campaign.followUp??0)+Number(followUp.has(row.lead_id));
+      campaign.lost=(campaign.lost??0)+Number(lost.has(row.lead_id));
       campaign.confirmed =
         (campaign.confirmed ?? 0) + Number(confirmed.has(row.lead_id));
       campaign.attended =
@@ -686,6 +704,7 @@ export async function readReport(
   return {
     canManage,
     attributionAvailable,
+    campaignDays:[...campaignDays.values()].sort((a,b)=>a.day.localeCompare(b.day)),
     services: attributionAvailable ? [...services.values()] : [],
     sources: attributionAvailable ? [...sources.values()] : [],
     clients: clients.map((c) => ({

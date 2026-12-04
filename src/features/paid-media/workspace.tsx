@@ -1,13 +1,20 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useCallback,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { endpoint, reportPath, requestMedia } from "./transport";
-import { FinancialPanel, SourcePanel } from "./financial-panel";
+import { mountReport } from "./prototype-view";
 import { GoalPanel, useGoals } from "./goals";
 import { MediaAssistant } from "./assistant";
 import { PixelPanel } from "./pixel-panel";
 import { AnalyticsModules } from "./analytics-summary";
-import { DailyChart } from "./analytics-charts";
+
 import { displayNumber, money, percent } from "./format";
 import useSWR, { useSWRConfig } from "swr";
 import Link from "next/link";
@@ -49,28 +56,28 @@ const readDate = (value: string) =>
 const views = [
   "Resumo",
   "Diário",
-  "Metas",
   "Funil VIDA",
-  "Público",
-  "Carteira",
   "Campanhas",
   "Criativos",
-  "Eventos do Pixel",
-  "Contas vinculadas",
-  "Atribuição do WhatsApp",
-  "Assistente IA",
+  "Público",
+  "Carteira",
+  "Diagnóstico",
+  "Configurações",
+  "Metas",
 ] as const;
 type View = (typeof views)[number];
 type Run = (value: unknown, success: string) => Promise<void>;
 
 export function PaidMediaWorkspace({
   clientId,
+  initialGoals = false,
   portal = false,
   embedded = false,
   period,
   onPeriodChange,
 }: {
   clientId?: string;
+  initialGoals?: boolean;
   portal?: boolean;
   embedded?: boolean;
   period?: { from: string; to: string };
@@ -78,14 +85,24 @@ export function PaidMediaWorkspace({
 }) {
   const [today] = useState(() => localDay(new Date().toISOString()));
   const [localRange, setLocalRange] = useState(() => ({
-    from: clientId ? shiftDay(today, -29) : today,
+    from: shiftDay(today, -6),
     to: today,
   }));
   const range = period ?? localRange;
   const setRange = onPeriodChange ?? setLocalRange;
   const [draft, setDraft] = useState(range);
   const filter = clientId ?? "";
-  const [view, setView] = useState<View>("Resumo");
+  const [view, setView] = useState<View>(initialGoals ? "Metas" : "Resumo");
+  const [comparison, setComparison] = useState(true);
+  const [preset, setPreset] = useState(period ? "custom" : "7");
+  const [stage, setStage] = useState<Stage | "">("");
+  const [goalMonth, setGoalMonth] = useState("");
+  const [assistant, setAssistant] = useState(false);
+  const [budget, setBudget] = useState("");
+  const openCampaigns = useCallback((value: Stage) => {
+    setStage(value);
+    setView("Campanhas");
+  }, []);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
@@ -158,99 +175,133 @@ export function PaidMediaWorkspace({
     setProblem("");
     setRange(draft);
   }
-  const activeView =
-    !canManage &&
-    (view === "Eventos do Pixel" || view === "Contas vinculadas" ||
-      view === "Atribuição do WhatsApp" ||
-      view === "Assistente IA")
-      ? "Resumo"
-      : view;
+  const activeView = view;
+  const selectedMonth = (goalMonth || range.to.slice(0, 7)) + "-01";
+  const shortDate = (date: string) => date.split("-").reverse().join("/");
   return (
-    <div className="paid-workspace">
-      {!embedded && (
-        <Heading
-          eyebrow={portal ? "PORTAL" : "SISTEMA"}
-          title="Tráfego pago"
-          description="Investimento, campanhas, criativos e resultados por etapa do Método VIDA."
-          action={
-            !portal && (
-              <NavButton
-                href={`/app/planejamento-campanhas${filter ? "?clientId=" + filter : ""}`}
-              >
-                Planejamento de campanhas
-              </NavButton>
-            )
-          }
-        />
-      )}
-      <Card>
-        <div className="actions" aria-label="Períodos rápidos">
-          {[
-            ["Hoje", 0],
-            ["Ontem", 1],
-            ["Últimos 7 dias", 6],
-            ["Últimos 30 dias", 29],
-          ].map(([label, days]) => (
-            <Button
-              key={label}
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const period = {
-                  from: shiftDay(today, -Number(days)),
-                  to: label === "Ontem" ? shiftDay(today, -1) : today,
-                };
-                setDraft(period);
-                setRange(period);
-                setProblem("");
-              }}
-            >
-              {label}
-            </Button>
-          ))}
+    <div className="paid-v14">
+      <header>
+        <div>
+          <small>Gestão de mídia</small>
+          <h1>
+            {clientId
+              ? (data?.clients.find((c) => c.id === clientId)?.name ??
+                  "Cliente") + " · "
+              : ""}
+            Tráfego pago
+          </h1>
+          {clientId && !portal && (
+            <Link id="back" href="/app/trafego-pago">
+              Voltar à visão geral
+            </Link>
+          )}
         </div>
-        <form onSubmit={apply} className="paid-filter">
-          <label>
-            De
-            <input
-              type="date"
-              required
-              value={draft.from}
-              onChange={(e) => setDraft({ ...draft, from: e.target.value })}
-            />
-          </label>
-          <label>
-            Até
-            <input
-              type="date"
-              required
-              value={draft.to}
-              onChange={(e) => setDraft({ ...draft, to: e.target.value })}
-            />
-          </label>
-          <Button type="submit">Aplicar período</Button>
-          {canManage && (
-            <Button
+        {canManage && (
+          <div className="sync-actions">
+            <button
               type="button"
-              variant="outline"
               disabled={
                 pending ||
                 !data?.accounts.some((a) => a.clientIds.length) ||
                 daysBetween(range.from, range.to) >= 31
               }
+              aria-busy={pending}
               onClick={refresh}
             >
-              {pending ? "Atualizando…" : "Atualizar da Meta"}
-            </Button>
-          )}
-        </form>
-      </Card>
+              <span>↻</span> {pending ? "Atualizando…" : "Atualizar dados"}
+            </button>
+            <small>
+              {notice ||
+                (data?.accounts.some((a) => a.latestSync)
+                  ? "Última sincronização · " +
+                    readDate(
+                      data.accounts
+                        .map((a) => a.latestSync ?? "")
+                        .sort()
+                        .at(-1)!,
+                    )
+                  : "Sem sincronização no período")}
+            </small>
+          </div>
+        )}
+      </header>
+      {canManage && (
+        <section id="fixedWallet" aria-label="Carteira de mídia">
+          {data?.accounts
+            .filter((a) => a.clientIds.length)
+            .map((a) => (
+              <article key={a.account_id} title={a.name}>
+                <strong>
+                  {data.clients
+                    .filter((c) => a.clientIds.includes(c.id))
+                    .map((c) => c.name)
+                    .join(" · ") || a.name}
+                </strong>
+                <AccountFunds accountId={a.account_id} configured compact />
+              </article>
+            ))}
+        </section>
+      )}
+      <div className="filters">
+        <select
+          aria-label="Período"
+          value={preset}
+          onChange={(e) => {
+            const value = e.target.value;
+            setPreset(value);
+            if (value !== "custom") {
+              const r = {
+                from: shiftDay(today, value === "1" ? -1 : 1 - Number(value)),
+                to: value === "1" ? shiftDay(today, -1) : today,
+              };
+              setDraft(r);
+              setRange(r);
+            }
+          }}
+        >
+          <option value="7">Últimos 7 dias</option>
+          <option value="30">Últimos 30 dias</option>
+          <option value="1">Ontem</option>
+          <option value="custom">Personalizado</option>
+        </select>
+        {preset === "custom" && (
+          <form className="row" onSubmit={apply}>
+            <input
+              aria-label="De"
+              type="date"
+              value={draft.from}
+              required
+              onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+            />
+            <input
+              aria-label="Até"
+              type="date"
+              value={draft.to}
+              required
+              onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+            />
+            <button>Aplicar</button>
+          </form>
+        )}
+        <label>
+          <input
+            type="checkbox"
+            checked={comparison}
+            onChange={(e) => setComparison(e.target.checked)}
+          />{" "}
+          Comparar período anterior
+        </label>
+        <small className="right">
+          {shortDate(range.from)} a {shortDate(range.to)} · corte em{" "}
+          {shortDate(range.to).slice(0, 5)}
+        </small>
+      </div>
       {problem && (
         <p role="alert" className="field-error">
           {problem}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+
       {isLoading && <p role="status">Carregando tráfego pago…</p>}
       {error && (
         <Card>
@@ -262,73 +313,172 @@ export function PaidMediaWorkspace({
       )}
       {data && !error && (
         <>
-          {canManage && data.accounts.some((a) => a.clientIds.length) && (
-            <div className="paid-wallet-strip" aria-label="Carteira">
-              {data.accounts
-                .filter((a) => a.clientIds.length)
-                .map((a) => (
-                  <div key={a.account_id}>
-                    <strong>{a.name}</strong>
-                    <small>{data.clients.filter(c=>a.clientIds.includes(c.id)).map(c=>c.name).join(" · ")}{a.shared && " · Conta compartilhada"}</small>
-                    <AccountFunds accountId={a.account_id} configured compact />
-                  </div>
-                ))}
-            </div>
-          )}
-          <nav className="tabs" aria-label="Tráfego pago">
+          <nav className="tabs" id="tabs" aria-label="Tráfego pago">
             {views
               .filter(
-                (tab) =>
+                (t) =>
                   canManage ||
-                  (tab !== "Carteira" &&
-                    tab !== "Eventos do Pixel" &&
-                    tab !== "Contas vinculadas" &&
-                    tab !== "Atribuição do WhatsApp" &&
-                    tab !== "Assistente IA"),
+                  !["Diagnóstico", "Carteira", "Configurações"].includes(t),
               )
-              .map((tab) => (
-                <Button
-                  key={tab}
-                  variant={tab === activeView ? "default" : "ghost"}
-                  aria-pressed={tab === activeView}
-                  onClick={() => setView(tab)}
+              .map((t) => (
+                <button
+                  key={t}
+                  aria-pressed={view === t}
+                  className={view === t ? "active" : ""}
+                  onClick={() => setView(t)}
                 >
-                  {tab}
-                </Button>
+                  {t}
+                </button>
               ))}
           </nav>
-          {activeView === "Eventos do Pixel" && (
-            <PixelPanel range={range} client={filter} />
-          )}
-          {activeView === "Resumo" && (
-            <Summary
+          {["Resumo", "Diário", "Funil VIDA"].includes(view) && (
+            <PrototypeReport
               data={data}
+              filter={filter}
               range={range}
-              clientId={filter}
+              tab={view}
+              comparison={comparison}
               portal={portal}
+              onCampaigns={openCampaigns}
             />
           )}
-          {activeView === "Metas" && (
-            <GoalPanel
-              key={filter + range.to.slice(0, 7)}
-              month={range.to.slice(0, 7) + "-01"}
-              clientId={filter}
-              editable={!!filter && canManage}
-            />
+          {view === "Diagnóstico" && (
+            <>
+              <Card title="Cobertura e origem das métricas">
+                <Table
+                  headers={[
+                    "Conta",
+                    "Fonte",
+                    "Dias sincronizados",
+                    "Última sincronização",
+                  ]}
+                >
+                  {data.accounts.map((a) => (
+                    <tr key={a.account_id}>
+                      <td>{a.name}</td>
+                      <td>Meta Ads</td>
+                      <td>
+                        {a.coveredDays} de{" "}
+                        {daysBetween(range.from, range.to) + 1}
+                      </td>
+                      <td>{a.latestSync ? readDate(a.latestSync) : "—"}</td>
+                    </tr>
+                  ))}
+                </Table>
+              </Card>
+              <PixelPanel range={range} client={filter} />
+            </>
           )}
-          {activeView === "Diário" && <Diary data={data} />}
-          {(activeView === "Público" || activeView === "Carteira") && (
+          {view === "Metas" && (
+            <section className="box">
+              <h2>
+                {filter
+                  ? "Metas de " +
+                    (data.clients.find((c) => c.id === filter)?.name ??
+                      "cliente")
+                  : "Metas por cliente"}
+              </h2>
+              <label>
+                Mês{" "}
+                <input
+                  aria-label="Mês das metas"
+                  type="month"
+                  value={selectedMonth.slice(0, 7)}
+                  onChange={(e) => setGoalMonth(e.target.value)}
+                />
+              </label>
+              {filter ? (
+                <GoalPanel
+                  key={filter + selectedMonth}
+                  month={selectedMonth}
+                  clientId={filter}
+                  editable={canManage}
+                />
+              ) : (
+                <Table
+                  headers={[
+                    "Cliente",
+                    "Investimento/dia",
+                    "Cadastros/mês",
+                    "Agendamentos/mês",
+                  ]}
+                >
+                  {data.clients.map((c) => (
+                    <ClientGoalRow
+                      key={c.id}
+                      client={c}
+                      month={selectedMonth}
+                    />
+                  ))}
+                </Table>
+              )}
+            </section>
+          )}
+
+          {view === "Público" && (
             <AnalyticsModules
-              section={activeView}
+              section="Público"
               report={data}
               range={range}
               clientId={filter}
               portal={portal}
             />
           )}
-          {activeView === "Funil VIDA" && <Funnel data={data} />}
+          {view === "Carteira" && (
+            <>
+              <div className="grid">
+                <section className="box wallet">
+                  <h2>Contas de anúncio</h2>
+                  {data.accounts
+                    .filter((a) => a.clientIds.length)
+                    .map((a) => (
+                      <article key={a.account_id}>
+                        <strong>{a.name}</strong>
+                        <AccountFunds
+                          accountId={a.account_id}
+                          configured
+                          compact
+                        />
+                      </article>
+                    ))}
+                </section>
+                <Card title="Planejamento do orçamento">
+                  <label>
+                    Orçamento do período{" "}
+                    <input
+                      type="number"
+                      min="0"
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                    />
+                  </label>
+                  {data.totals.map((t) => (
+                    <p key={t.currency}>
+                      Investimento no recorte ·{" "}
+                      <b>{money(t.spend, t.currency)}</b>
+                      {budget && (
+                        <>
+                          {" "}
+                          · Orçamento restante{" "}
+                          {money(Number(budget) - t.spend, t.currency)}
+                        </>
+                      )}
+                    </p>
+                  ))}
+                </Card>
+              </div>
+              <AnalyticsModules
+                section="Carteira"
+                report={data}
+                range={range}
+                clientId={filter}
+                portal={portal}
+              />
+            </>
+          )}
           {activeView === "Campanhas" && (
             <Campaigns
+              initialStage={stage}
               path={reportPath(range, filter)}
               key={filter}
               data={data}
@@ -344,540 +494,255 @@ export function PaidMediaWorkspace({
               data={data}
             />
           )}
-          {activeView === "Contas vinculadas" && (
-            <Accounts
-              key={filter}
-              data={data}
-              filter={filter}
-              range={range}
-              run={run}
-              pending={pending}
-            />
+          {activeView === "Configurações" && (
+            <section className="box">
+              <h2>Contas vinculadas</h2>
+              <Table
+                headers={["Cliente", "Conta de anúncios", "Sincronização"]}
+              >
+                {data.accounts.flatMap((a) =>
+                  a.clientIds.map((id) => (
+                    <tr key={a.account_id + id}>
+                      <td>{data.clients.find((c) => c.id === id)?.name}</td>
+                      <td>{a.name}</td>
+                      <td>
+                        {a.latestSync
+                          ? readDate(a.latestSync)
+                          : "Sem sincronização"}
+                      </td>
+                    </tr>
+                  )),
+                )}
+              </Table>
+              <details>
+                <summary>Gerenciar contas vinculadas</summary>
+                <Accounts
+                  key={filter}
+                  data={data}
+                  filter={filter}
+                  range={range}
+                  run={run}
+                  pending={pending}
+                />
+                <NavButton
+                  href={`/app/planejamento-campanhas${filter ? "?clientId=" + filter : ""}`}
+                >
+                  Planejamento de campanhas
+                </NavButton>
+              </details>
+            </section>
           )}
-          {activeView === "Assistente IA" &&
-            (filter ? (
-              <MediaAssistant key={filter} clientId={filter} period={range} />
-            ) : (
-              <Card>
-                <p>
-                  Selecione um cliente para analisar as campanhas com o
-                  assistente.
-                </p>
-              </Card>
-            ))}
-          {activeView === "Atribuição do WhatsApp" && (
-            <WhatsAppRules
-              key={filter}
-              data={data}
-              filter={filter}
-              run={run}
-              pending={pending}
-            />
+          {canManage && (
+            <>
+              <button
+                id="assistant"
+                aria-label="Assistente de IA"
+                onClick={() => setAssistant(true)}
+              >
+                ✦
+              </button>
+              {assistant && (
+                <ReportDialog
+                  title="Assistente de IA"
+                  close={() => setAssistant(false)}
+                >
+                  {filter ? (
+                    <MediaAssistant clientId={filter} period={range} />
+                  ) : (
+                    <p>
+                      Abra o perfil de um cliente para analisar suas campanhas.
+                    </p>
+                  )}
+                </ReportDialog>
+              )}
+            </>
           )}
+          {activeView === "Configurações" && (
+            <section className="box spacer">
+              <h2>Atribuição do WhatsApp</h2>
+              <p>Conversas reportadas pela Meta e leads atribuídos no CRM.</p>
+              <Table headers={["Origem", "Resultado no período"]}>
+                <tr>
+                  <td>Conversas WhatsApp Meta</td>
+                  <td>
+                    {displayNumber(
+                      data.totals.some((t) => t.whatsapp_conversations != null)
+                        ? data.totals.reduce(
+                            (n, t) => n + (t.whatsapp_conversations ?? 0),
+                            0,
+                          )
+                        : null,
+                    )}
+                  </td>
+                </tr>
+                <tr>
+                  <td>Atribuição WhatsApp no CRM</td>
+                  <td>
+                    {displayNumber(
+                      data.attributionAvailable
+                        ? data.totals.reduce((n, t) => n + t.crmWhatsApp, 0)
+                        : null,
+                    )}
+                  </td>
+                </tr>
+              </Table>
+              <details>
+                <summary>Gerenciar regras de atribuição</summary>
+                <WhatsAppRules
+                  key={filter}
+                  data={data}
+                  filter={filter}
+                  run={run}
+                  pending={pending}
+                />
+              </details>
+            </section>
+          )}
+          <footer>
+            <small>
+              {[...new Set(data.accounts.map((a) => a.currency))].join(" · ") ||
+                "BRL"}{" "}
+              · Horário de Brasília
+            </small>
+          </footer>
         </>
       )}
     </div>
   );
 }
 
-function Summary({
+function ReportDialog({
+  title,
+  children,
+  close,
+}: {
+  title: string;
+  children: ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close}>
+      <div className="row">
+        <h2>{title}</h2>
+        <button className="right" onClick={close}>
+          Fechar
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+function ClientGoalRow({
+  client,
+  month,
+}: {
+  client: MediaReport["clients"][number];
+  month: string;
+}) {
+  const { data } = useGoals(month, client.id);
+  return (
+    <tr>
+      <td>
+        <Link href={`/app/clientes/${client.id}?aba=trafego-pago&painel=metas`}>
+          {client.name}
+        </Link>
+      </td>
+      <td>{money(data?.configured ? data.daily_budget : null, "BRL")}</td>
+      <td>{displayNumber(data?.configured ? data.leads : null)}</td>
+      <td>{displayNumber(data?.configured ? data.bookings : null)}</td>
+    </tr>
+  );
+}
+function PrototypeReport({
   data,
+  filter,
   range,
-  clientId,
+  tab,
+  comparison,
   portal,
+  onCampaigns,
 }: {
   data: MediaReport;
+  filter: string;
   range: { from: string; to: string };
-  clientId: string;
+  tab: string;
+  comparison: boolean;
   portal: boolean;
+  onCampaigns: (s: Stage) => void;
 }) {
-  const month = range.to.slice(0, 7) + "-01";
-  const goals = useGoals(month, clientId);
-  const days = daysBetween(range.from, range.to) + 1;
-  const [compare, setCompare] = useState(false);
-  const previousRange = {
-    from: shiftDay(range.from, -days),
-    to: shiftDay(range.from, -1),
-  };
+  const ref = useRef<HTMLDivElement>(null);
+  const [choice, setChoice] = useState("");
+  const currencies = [...new Set(data.accounts.map((a) => a.currency))],
+    currency = currencies.includes(choice) ? choice : (currencies[0] ?? "BRL");
+  const {data:reach}=useSWR(tab==="Funil VIDA"?[reportPath(range,filter),currency,"vidaReach"]:null,async()=>{
+    return Object.fromEntries(await Promise.all(stages.map(async stage=>{
+      const accounts=[...new Set(data.campaigns.filter(c=>c.stage===stage && c.currency===currency && c.client_id).map(c=>c.account_id))];
+      if(accounts.length!==1)return [stage,null];
+      const result=await requestMedia<{reach:number|null}>(reportPath(range,filter)+"&kind=reach&level=stage&stage="+stage+"&account="+encodeURIComponent(accounts[0])).catch(()=>null);
+      return [stage,result?.reach??null];
+    })));
+  },{revalidateOnFocus:false});
   const prior = useSWR<MediaReport>(
-    compare ? reportPath(previousRange, clientId) : null,
+    comparison || tab === "Diário"
+      ? reportPath(
+          {
+            from: shiftDay(range.from, -1 - daysBetween(range.from, range.to)),
+            to: shiftDay(range.from, -1),
+          },
+          filter,
+        )
+      : null,
     requestMedia,
     { revalidateOnFocus: false },
   );
-  const needsCampaigns = !!clientId && data.accounts.length > 0 && !data.campaigns.length;
-  const covered = data.accounts.some((a) => a.coveredDays > 0);
-  const complete =
-    data.accounts.length > 0 &&
-    data.accounts.every((a) => a.coveredDays === days);
-  const currencies = [...new Set(data.accounts.map((a) => a.currency))];
-  const totals = currencies.map(
-    (currency) =>
-      data.totals.find((row) => row.currency === currency) ?? {
+  const { data: goals } = useGoals(range.to.slice(0, 7) + "-01", filter);
+  useEffect(() => {
+    if (ref.current)
+      return mountReport(ref.current, {
+        report: data,reach,
+        previous: prior.data,
+        range,
         currency,
-        ...emptyMetrics(),
-      },
-  );
-
+        goalData: goals,
+        clientId: filter,
+        tab,
+        comparison,
+        portal,
+        onCampaigns,
+      });
+  }, [
+    data,
+    prior.data,reach,
+    range,
+    currency,
+    goals,
+    filter,
+    tab,
+    comparison,
+    portal,
+    onCampaigns,
+  ]);
   return (
     <>
-      {!clientId && (
-        <Card title="Desempenho por cliente">
-          <Table
-            headers={[
-              "Cliente",
-              "Investimento",
-              "Formulários Meta",
-              "WhatsApp Meta",
-              "CRM atribuído",
-              "Agendados",
-              "CPMQL",
-            ]}
-          >
-            {data.clients.flatMap((c) => {
-              const byCurrency = byMoney(
-                data.campaigns.filter((row) => row.client_id === c.id),
-              );
-              if (!byCurrency.size)
-                return [
-                  <tr key={c.id}>
-                    <td>
-                      {portal ? (
-                        c.name
-                      ) : (
-                        <Link href={`/app/clientes/${c.id}?aba=trafego-pago`}>
-                          {c.name}
-                        </Link>
-                      )}
-                    </td>
-                    <td colSpan={6}>Sem campanhas no período</td>
-                  </tr>,
-                ];
-              return [...byCurrency].map(([currency, m]) => (
-                <tr key={c.id + currency}>
-                  <td>
-                    {portal ? (
-                      c.name
-                    ) : (
-                      <Link href={`/app/clientes/${c.id}?aba=trafego-pago`}>
-                        {c.name}
-                      </Link>
-                    )}
-                  </td>
-                  <td>{money(m.spend, currency)}</td>
-                  <td>{displayNumber(m.form_leads)}</td>
-                  <td>{displayNumber(m.whatsapp_conversations)}</td>
-                  <td>
-                    {data.attributionAvailable
-                      ? displayNumber(m.crmLeads)
-                      : "—"}
-                  </td>
-                  <td>
-                    {displayNumber(
-                      data.attributionAvailable ? m.appointments : null,
-                    )}
-                  </td>
-                  <td>
-                    {money(
-                      data.attributionAvailable
-                        ? cost(m.spend, m.appointments)
-                        : null,
-                      currency,
-                    )}
-                  </td>
-                </tr>
-              ));
-            })}
-          </Table>
-        </Card>
-      )}
-      <label>
-        <input
-          type="checkbox"
-          checked={compare}
-          onChange={(e) => setCompare(e.target.checked)}
-        />{" "}
-        Comparar com período anterior
-      </label>
-      {compare && prior.error && <p role="alert">{prior.error.message}</p>}
-      <GoalPanel key={clientId + month} month={month} clientId={clientId} />
-      {!data.accounts.length && (
-        <Card>
-          <p>Nenhuma conta vinculada neste recorte.</p>
-        </Card>
-      )}
-      {data.accounts.length > 0 && !covered && (
-        <Card>
-          <p>Este período ainda não foi sincronizado com a Meta.</p>
-        </Card>
-      )}
-      {covered && !complete && (
-        <p className="muted">
-          A cobertura é parcial. Os valores refletem os dias importados.
-        </p>
-      )}
-      {!data.attributionAvailable && (
-        <p className="muted">A atribuição do CRM aguarda ativação no banco.</p>
-      )}
-      {needsCampaigns && (
-        <Card>
-          <p>Nenhuma campanha vinculada a este cliente.</p>
-        </Card>
-      )}
-      {!needsCampaigns &&
-        totals.map((m) => {
-          const hasData = data.accounts.some(
-            (a) => a.currency === m.currency && a.coveredDays > 0,
-          );
-          const leads = hasData ? combinedMetaLeads(m) : null;
-          const conversion = data.attributionAvailable
-            ? percentage(m.appointments, m.crmLeads)
-            : null;
-          return (
-            <div className="paid-summary" key={m.currency}>
-              <Card title={`Resumo em ${m.currency}`}>
-                <dl className="paid-values paid-headline-values">
-                  <Value title="Investimento">
-                    {money(hasData ? m.spend : null, m.currency)}
-                  </Value>
-                  <Value title="Leads Meta">{displayNumber(leads)}</Value>
-                  <Value title="CPL combinado">
-                    {money(cost(m.spend, leads), m.currency)}
-                  </Value>
-                  <Value title="Conversão em agendamento">
-                    {percent(conversion)}
-                  </Value>
-                </dl>
-                {compare &&
-                  (() => {
-                    const previous = prior.data?.totals.find(
-                      (r) => r.currency === m.currency,
-                    );
-                    return (
-                      <p className="muted">
-                        Período anterior ·{" "}
-                        {prior.isLoading
-                          ? "Carregando…"
-                          : previous
-                            ? money(previous.spend, m.currency) +
-                              " investidos · " +
-                              displayNumber(combinedMetaLeads(previous)) +
-                              " leads Meta · " +
-                              displayNumber(
-                                prior.data?.attributionAvailable
-                                  ? previous.appointments
-                                  : null,
-                              ) +
-                              " agendados"
-                            : "Sem dados"}
-                      </p>
-                    );
-                  })()}
-                <p className="muted">
-                  O CPL divide o investimento pela soma dos formulários Meta e
-                  das conversas de WhatsApp reportadas. A conversão usa as
-                  oportunidades atribuídas ao CRM no período que têm pelo menos
-                  um agendamento não cancelado.
-                </p>
-              </Card>
-              <div className="paid-summary-grid">
-                <Card title="Conversão no CRM">
-                  {[
-                    ["Cadastros atribuídos", m.crmLeads],
-                    ["Agendados", m.appointments],
-                    ["Confirmados", m.confirmed ?? 0],
-                    ["Comparecidos", m.attended ?? 0],
-                  ].map(([label, value], i, rows) => (
-                    <div className="paid-funnel-row" key={label}>
-                      <span>{label}</span>
-                      <strong>
-                        {displayNumber(
-                          data.attributionAvailable ? Number(value) : null,
-                        )}
-                      </strong>
-                      <small>
-                        {i > 0 && data.attributionAvailable
-                          ? percent(
-                              percentage(Number(value), Number(rows[i - 1][1])),
-                            )
-                          : ""}
-                      </small>
-                      <progress
-                        max={m.crmLeads || 1}
-                        value={Number(value)}
-                        aria-label={String(label)}
-                      />
-                    </div>
-                  ))}
-                  <p>
-                    CPMQL ·{" "}
-                    <strong>
-                      {money(
-                        hasData && data.attributionAvailable
-                          ? cost(m.spend, m.appointments)
-                          : null,
-                        m.currency,
-                      )}
-                    </strong>
-                  </p>
-                </Card>
-                {hasData && (
-                  <DailyChart
-                    dailyTarget={
-                      m.currency === "BRL" && range.from >= month
-                        ? goals.data?.daily_budget
-                        : undefined
-                    }
-                    rows={data.daily.filter(
-                      (row) => row.currency === m.currency,
-                    )}
-                    range={range}
-                    currency={m.currency}
-                  />
-                )}
-              </div>
-              <div className="paid-summary-grid">
-                <Card title="Resultados e atribuição">
-                  <dl className="paid-values">
-                    <Value title="Impressões">
-                      {displayNumber(hasData ? m.impressions : null)}
-                    </Value>
-                    <Value title="CPM">
-                      {money(hasData ? cpm(m) : null, m.currency)}
-                    </Value>
-                    <Value title="Formulários instantâneos da Meta">
-                      {displayNumber(hasData ? m.form_leads : null)}
-                    </Value>
-                    <Value title="Conversas de WhatsApp na Meta">
-                      {displayNumber(hasData ? m.whatsapp_conversations : null)}
-                    </Value>
-                    <Value title="Leads atribuídos no CRM">
-                      {displayNumber(
-                        data.attributionAvailable ? m.crmLeads : null,
-                      )}
-                    </Value>
-                    <Value title="Formulários Atend&Hub atribuídos">
-                      {displayNumber(
-                        data.attributionAvailable ? m.crmForms : null,
-                      )}
-                    </Value>
-                    <Value title="WhatsApp atribuído no CRM">
-                      {displayNumber(
-                        data.attributionAvailable ? m.crmWhatsApp : null,
-                      )}
-                    </Value>
-                    <Value title="Confirmações registradas no CRM">
-                      {displayNumber(
-                        data.attributionAvailable ? m.qualified : null,
-                      )}
-                    </Value>
-                    <Value title="Oportunidades com agendamento">
-                      {displayNumber(
-                        data.attributionAvailable ? m.appointments : null,
-                      )}
-                    </Value>
-                  </dl>
-                </Card>
-              </div>
-            </div>
-          );
-        })}
-      {covered &&
-        data.campaigns.some(
-          ({ metrics: m }) => m.impressions || m.spend || m.crmLeads,
-        ) && (
-          <Card title="Desempenho por campanha">
-            <Table
-              headers={[
-                "Campanha",
-                "Investimento",
-                "Impressões",
-                "Leads Meta",
-                "CPL combinado",
-                "Conversão",
-                "Agendamentos",
-              ]}
-            >
-              {data.campaigns
-                .filter(
-                  ({ metrics: m }) => m.impressions || m.spend || m.crmLeads,
-                )
-                .map(({ campaign_id, name, metrics: m, currency }) => (
-                  <tr key={campaign_id}>
-                    <td>{name}</td>
-                    <td>{money(m.spend, currency)}</td>
-                    <td>{displayNumber(m.impressions)}</td>
-                    <td>{displayNumber(combinedMetaLeads(m))}</td>
-                    <td>
-                      {money(cost(m.spend, combinedMetaLeads(m)), currency)}
-                    </td>
-                    <td>
-                      {percent(
-                        data.attributionAvailable
-                          ? percentage(m.appointments, m.crmLeads)
-                          : null,
-                      )}
-                    </td>
-                    <td>
-                      {displayNumber(
-                        data.attributionAvailable ? m.appointments : null,
-                      )}
-                    </td>
-                  </tr>
-                ))}
-            </Table>
-          </Card>
-        )}
-      {data.accounts.length > 0 && (
-        <Card title="Cobertura da sincronização">
-          <Table
-            headers={[
-              "Conta",
-              "Moeda e fuso da Meta",
-              "Dias importados",
-              "Última atualização no período",
-            ]}
-          >
-            {data.accounts.map((a) => (
-              <tr key={a.account_id}>
-                <td>{a.name}</td>
-                <td>
-                  {a.currency} · {a.timezone}
-                </td>
-                <td>
-                  {a.coveredDays} de {days}
-                </td>
-                <td>{a.latestSync ? readDate(a.latestSync) : "—"}</td>
-              </tr>
-            ))}
-          </Table>
-          <p className="muted">
-            Dias e valores da Meta seguem o fuso e a moeda de cada conta. O CRM
-            usa America/Sao_Paulo. O traço indica que a métrica não veio na
-            importação.
-          </p>
-        </Card>
-      )}
-      {data.pending.length > 0 && (
-        <Card title="Pendências de classificação">
-          {data.pending.map((p) => (
-            <p key={p.currency}>
-              {p.campaigns} campanhas sem cliente · {money(p.spend, p.currency)}{" "}
-              no período
-            </p>
-          ))}
-        </Card>
-      )}
-      <div className="paid-summary-grid">
-        <SourcePanel rows={data.sources} />
-        <FinancialPanel rows={data.services} />
-      </div>
-    </>
-  );
-}
-function Diary({ data }: { data: MediaReport }) {
-  const rows = [...data.daily].sort(
-    (a, b) =>
-      b.day.localeCompare(a.day) || a.currency.localeCompare(b.currency),
-  );
-  const lookup = new Map(rows.map((r) => [r.currency + r.day, r]));
-  function trend(
-    value: number | null,
-    previous: number | null | undefined,
-    lower = false,
-  ) {
-    if (value == null || previous == null || value === previous) return null;
-    const up = value > previous;
-    return (
-      <span
-        className={up === lower ? "paid-decline" : "paid-improvement"}
-        title={"Dia anterior: " + displayNumber(previous)}
-      >
-        {" "}
-        {up ? "↑" : "↓"}
-      </span>
-    );
-  }
-  return (
-    <Card title="Resultados por dia">
-      {rows.length ? (
-        <Table
-          headers={[
-            "Dia",
-            "Investimento",
-            "Cliques no link",
-            "Cadastros Meta",
-            "Conversas WhatsApp",
-            "CRM atribuído",
-            "Agendados",
-            "CPMQL",
-          ]}
+      {currencies.length > 1 && (
+        <select
+          aria-label="Moeda"
+          value={currency}
+          onChange={(e) => setChoice(e.target.value)}
         >
-          {rows.map((r) => {
-            const previous = lookup.get(r.currency + shiftDay(r.day, -1));
-            return (
-              <tr key={r.currency + r.day}>
-                <td>{r.day.split("-").reverse().join("/")}</td>
-                <td>
-                  {money(r.spend, r.currency)}
-                  {trend(r.spend, previous?.spend, true)}
-                </td>
-                <td>
-                  {displayNumber(r.clicks ?? null)}
-                  {trend(r.clicks ?? null, previous?.clicks)}
-                </td>
-                <td>
-                  {displayNumber(r.form_leads)}
-                  {trend(r.form_leads, previous?.form_leads)}
-                </td>
-                <td>
-                  {displayNumber(r.whatsapp_conversations)}
-                  {trend(
-                    r.whatsapp_conversations,
-                    previous?.whatsapp_conversations,
-                  )}
-                </td>
-                <td>
-                  {displayNumber(
-                    data.attributionAvailable ? (r.attributed ?? 0) : null,
-                  )}
-                  {data.attributionAvailable &&
-                    trend(
-                      r.attributed ?? 0,
-                      previous && (previous.attributed ?? 0),
-                    )}
-                </td>
-                <td>
-                  {displayNumber(
-                    data.attributionAvailable ? (r.bookings ?? 0) : null,
-                  )}
-                  {data.attributionAvailable &&
-                    trend(
-                      r.bookings ?? 0,
-                      previous && (previous.bookings ?? 0),
-                    )}
-                </td>
-                <td>
-                  {money(
-                    data.attributionAvailable
-                      ? cost(r.spend, r.bookings ?? 0)
-                      : null,
-                    r.currency,
-                  )}
-                  {data.attributionAvailable &&
-                    trend(
-                      cost(r.spend, r.bookings ?? 0),
-                      previous && cost(previous.spend, previous.bookings ?? 0),
-                      true,
-                    )}
-                </td>
-              </tr>
-            );
-          })}
-        </Table>
-      ) : (
-        <p>Sem dias sincronizados neste período.</p>
+          {currencies.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
       )}
-    </Card>
+      <div ref={ref} />
+    </>
   );
 }
 function Value({ title, children }: { title: string; children: ReactNode }) {
@@ -912,113 +777,6 @@ function Table({
     </div>
   );
 }
-function byMoney(rows: MediaReport["campaigns"]) {
-  const result = new Map<string, Metrics>();
-  rows.forEach((r) =>
-    result.set(
-      r.currency,
-      addMetrics(result.get(r.currency) ?? emptyMetrics(), r.metrics),
-    ),
-  );
-  return result;
-}
-function Funnel({ data }: { data: MediaReport }) {
-  const [selected, setSelected] = useState<Stage>("ATR");
-  if (!data.accounts.some((a) => a.coveredDays > 0))
-    return (
-      <Card>
-        <p>Sincronize o período para analisar o funil.</p>
-      </Card>
-    );
-  return (
-    <>
-      <div className="paid-grid paid-vida-grid">
-        {stages.map((stage) => (
-          <Card key={stage} title={stageLabels[stage]}>
-            <p>{stageGuide[stage]}</p>
-            <Button
-              size="sm"
-              variant={selected === stage ? "default" : "outline"}
-              aria-pressed={selected === stage}
-              onClick={() => setSelected(stage)}
-            >
-              Analisar etapa
-            </Button>
-            {[
-              ...byMoney(
-                data.campaigns.filter((c) => c.stage === stage && c.client_id),
-              ),
-            ].map(([currency, m]) => (
-              <dl className="paid-values" key={currency}>
-                <Value title={stageMetric[stage]}>
-                  {displayNumber(primaryResult(stage, m))}
-                </Value>
-                <Value
-                  title={
-                    stage === "DES" || stage === "ACA"
-                      ? "CPL"
-                      : "Custo por resultado"
-                  }
-                >
-                  {money(cost(m.spend, primaryResult(stage, m)), currency)}
-                </Value>
-                <Value title="Investimento">{money(m.spend, currency)}</Value>
-                <Value title="Impressões">{displayNumber(m.impressions)}</Value>
-                <Value title="CTR do link">
-                  {percent(percentage(m.link_clicks ?? null, m.impressions))}
-                </Value>
-                <Value title="Agendados">
-                  {displayNumber(
-                    data.attributionAvailable ? m.appointments : null,
-                  )}
-                </Value>
-              </dl>
-            ))}
-            {!data.campaigns.some((c) => c.stage === stage && c.client_id) && (
-              <p className="muted">
-                Nenhuma campanha classificada nesta etapa.
-              </p>
-            )}
-          </Card>
-        ))}
-        {data.campaigns.some((c) => c.client_id && !c.stage) && (
-          <Card title="Sem etapa">
-            {[
-              ...byMoney(data.campaigns.filter((c) => c.client_id && !c.stage)),
-            ].map(([currency, m]) => (
-              <p key={currency}>{money(m.spend, currency)}</p>
-            ))}
-          </Card>
-        )}
-      </div>
-      <div className="paid-summary-grid">
-        <Card title={"Conversão no CRM · " + stageLabels[selected]}>
-          {[
-            ...byMoney(
-              data.campaigns.filter((c) => c.stage === selected && c.client_id),
-            ),
-          ].map(([currency, m]) => (
-            <p key={currency}>
-              {currency} ·{" "}
-              {displayNumber(data.attributionAvailable ? m.crmLeads : null)}{" "}
-              cadastros ·{" "}
-              {displayNumber(data.attributionAvailable ? m.appointments : null)}{" "}
-              agendados ·{" "}
-              {percent(
-                data.attributionAvailable
-                  ? percentage(m.appointments, m.crmLeads)
-                  : null,
-              )}
-            </p>
-          ))}
-        </Card>
-        <FinancialPanel
-          rows={data.services.filter((r) => r.stage === selected)}
-        />
-      </div>
-    </>
-  );
-}
 function usePeriodReach(
   data: MediaReport,
   path: string,
@@ -1048,12 +806,14 @@ function usePeriodReach(
   );
 }
 function Campaigns({
+  initialStage,
   path,
   data,
   canManage,
   run,
   pending,
 }: {
+  initialStage: string;
   path: string;
   data: MediaReport;
   canManage: boolean;
@@ -1061,125 +821,225 @@ function Campaigns({
   pending: boolean;
 }) {
   const reach = usePeriodReach(data, path, "campaign");
-  const [show, setShow] = useState("all");
+  const [show, setShow] = useState<string>(initialStage || "all");
   const [copy, setCopy] = useState("");
-  const filtered = data.campaigns.filter(
-    (c) =>
-      show === "all" ||
-      (show === "pending" ? !c.client_id || !c.stage : c.stage === show),
-  );
+  const [search, setSearch] = useState(""),
+    [order, setOrder] = useState("spend"),
+    [opened, setOpened] = useState("");
+  const selected = data.campaigns.find((c) => c.campaign_id === opened);
+  const filtered = data.campaigns
+    .filter(
+      (c) =>
+        (show === "all" || c.stage === show) &&
+        c.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    )
+    .sort((a, b) => rank(b.metrics, order) - rank(a.metrics, order));
   return (
-    <Card title="Campanhas importadas">
-      <label>
-        Classificação
-        <select value={show} onChange={(e) => setShow(e.target.value)}>
-          <option value="all">Todas</option>
-          {canManage && <option value="pending">Revisar classificação</option>}
-          {stages.map((s) => (
-            <option key={s} value={s}>
-              {stageLabels[s]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="muted">
-        Use a classificação para conciliar campanhas em contas compartilhadas. O
-        parâmetro de campanha só atribui formulários do mesmo cliente.
-      </p>
-      {!filtered.length ? (
-        <p>Nenhuma campanha neste recorte.</p>
-      ) : (
+    <>
+      <MediaFilters
+        search={search}
+        setSearch={setSearch}
+        stage={show}
+        setStage={setShow}
+        order={order}
+        setOrder={setOrder}
+      />
+      <Card title="Campanhas">
         <Table
           headers={[
             "Campanha",
             "Cliente",
-            "Etapa",
-            "Investimento",
+            "VIDA",
+            "Gasto",
             "Impressões",
             "Alcance",
             "Cliques no link",
-            "CTR do link",
-            "Resultados",
-            "Ações",
+            "CTR",
+            "Cadastros Meta",
+            "Qualificados",
+            "Custo/qualificado",
           ]}
         >
           {filtered.map((c) => {
             const m = c.metrics;
-            const account = data.accounts.find(
-              (a) => a.account_id === c.account_id,
-            );
             return (
               <tr key={c.campaign_id}>
                 <td>
-                  {c.name}
-                  <br />
-                  <small>
-                    {account?.name} · {c.campaign_id}
-                  </small>
+                  <button
+                    className="link"
+                    onClick={() => setOpened(c.campaign_id)}
+                  >
+                    {c.name}
+                  </button>
                 </td>
                 <td>
-                  {data.clients.find((client) => client.id === c.client_id)
-                    ?.name ?? "Pendente de vínculo"}
+                  {data.clients.find((cl) => cl.id === c.client_id)?.name ??
+                    "—"}
                 </td>
-                <td>
-                  {c.stage ? stageLabels[c.stage] : "Sem etapa"}
-                  {c.manual && <small> · Manual</small>}
-                </td>
-                <td>
-                  {account?.coveredDays ? money(m.spend, c.currency) : "—"}
-                </td>
-                <td>
-                  {displayNumber(account?.coveredDays ? m.impressions : null)}
-                </td>
+                <td>{c.stage ? stageLabels[c.stage] : "—"}</td>
+                <td>{money(m.spend, c.currency)}</td>
+                <td>{displayNumber(m.impressions)}</td>
                 <td>{displayNumber(reach.data?.[c.campaign_id] ?? null)}</td>
                 <td>{displayNumber(m.link_clicks ?? null)}</td>
                 <td>
                   {percent(percentage(m.link_clicks ?? null, m.impressions))}
                 </td>
+                <td>{displayNumber(m.form_leads)}</td>
                 <td>
-                  Meta · Form.: {displayNumber(m.form_leads)} · WhatsApp:{" "}
-                  {displayNumber(m.whatsapp_conversations)}
-                  <br />
-                  CRM ·{" "}
-                  {data.attributionAvailable
-                    ? `${displayNumber(m.crmLeads)} atribuídos · ${displayNumber(m.appointments)} agendados`
-                    : "—"}
+                  {displayNumber(
+                    data.attributionAvailable ? m.appointments : null,
+                  )}
                 </td>
                 <td>
-                  {canManage && (
-                    <Classification
-                      campaign={c}
-                      data={data}
-                      run={run}
-                      pending={pending}
-                    />
-                  )}
-                  {canManage && c.client_id && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(
-                            `meta_campaign_id=${c.campaign_id}`,
-                          );
-                          setCopy("Parâmetro copiado.");
-                        } catch {
-                          setCopy(`meta_campaign_id=${c.campaign_id}`);
-                        }
-                      }}
-                    >
-                      Copiar parâmetro
-                    </Button>
+                  {money(
+                    data.attributionAvailable
+                      ? cost(m.spend, m.appointments)
+                      : null,
+                    c.currency,
                   )}
                 </td>
               </tr>
             );
           })}
         </Table>
+        {!filtered.length && <p>Sem resultados neste recorte.</p>}
+      </Card>
+      {selected && (
+        <ReportDialog title={selected.name} close={() => setOpened("")}>
+          <MetricDetails
+            metrics={selected.metrics}
+            currency={selected.currency}
+            available={data.attributionAvailable}
+          />
+          {canManage && (
+            <>
+              <Classification
+                campaign={selected}
+                data={data}
+                run={run}
+                pending={pending}
+              />
+              <button
+                onClick={async () => {
+                  const v = "meta_campaign_id=" + selected.campaign_id;
+                  try {
+                    await navigator.clipboard.writeText(v);
+                    setCopy("Parâmetro copiado.");
+                  } catch {
+                    setCopy(v);
+                  }
+                }}
+              >
+                Copiar parâmetro
+              </button>
+              <p role="status">{copy}</p>
+            </>
+          )}
+        </ReportDialog>
       )}
-      {copy && <p role="status">{copy}</p>}
-    </Card>
+    </>
+  );
+}
+function rank(m: Metrics | undefined, order: string) {
+  if (!m) return -Infinity;
+  switch (order) {
+    case "qualified":
+      return m.appointments;
+    case "cpq":
+      return -(cost(m.spend, m.appointments) ?? Infinity);
+    case "disqualified":
+      return m.lost ?? 0;
+    case "followup":
+      return m.followUp ?? 0;
+    default:
+      return m.spend;
+  }
+}
+function MediaFilters({
+  search,
+  setSearch,
+  stage,
+  setStage,
+  order,
+  setOrder,
+}: {
+  search: string;
+  setSearch: (v: string) => void;
+  stage: string;
+  setStage: (v: string) => void;
+  order: string;
+  setOrder: (v: string) => void;
+}) {
+  return (
+    <div className="row filters">
+      <input
+        type="search"
+        placeholder="Buscar por nome"
+        aria-label="Buscar por nome"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <select
+        aria-label="Etapa"
+        value={stage || "all"}
+        onChange={(e) => setStage(e.target.value)}
+      >
+        <option value="all">Todas as etapas</option>
+        {stages.map((s) => (
+          <option value={s} key={s}>
+            {stageLabels[s]}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Ordenar"
+        value={order}
+        onChange={(e) => setOrder(e.target.value)}
+      >
+        {[
+          ["spend", "Maior investimento"],
+          ["qualified", "Mais qualificados"],
+          ["cpq", "Menor custo por qualificado"],
+          ["disqualified", "Mais desqualificados"],
+          ["followup", "Mais em follow-up"],
+        ].map(([k, v]) => (
+          <option value={k} key={k}>
+            {v}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+function MetricDetails({
+  metrics: m,
+  currency,
+  available,
+}: {
+  metrics: Metrics;
+  currency: string;
+  available: boolean;
+}) {
+  return (
+    <Table headers={["Indicador", "Valor"]}>
+      {[
+        ["Investimento", money(m.spend, currency)],
+        ["Cadastros Meta", displayNumber(m.form_leads)],
+        ["Leads atribuídos CRM", displayNumber(available ? m.crmLeads : null)],
+        ["Agendamentos CRM", displayNumber(available ? m.appointments : null)],
+        [
+          "Custo por qualificado",
+          money(available ? cost(m.spend, m.appointments) : null, currency),
+        ],
+        ["Desqualificados", displayNumber(available ? (m.lost ?? 0) : null)],
+        ["Em follow-up", displayNumber(available ? (m.followUp ?? 0) : null)],
+      ].map(([k, v]) => (
+        <tr key={k}>
+          <td>{k}</td>
+          <td>{v}</td>
+        </tr>
+      ))}
+    </Table>
   );
 }
 function Classification({
@@ -1247,27 +1107,63 @@ function Classification({
     </details>
   );
 }
-function CreativePlayer({media, name}: {media: CreativePreview; name: string}) {
+function CreativePlayer({
+  media,
+  name,
+}: {
+  media: CreativePreview;
+  name: string;
+}) {
   const [failedSource, setFailedSource] = useState("");
-  if (media.source && failedSource !== media.source) return <video
-    className="paid-creative" controls playsInline preload="none" poster={media.preview ?? undefined}
-    src={media.source} aria-label={name} onError={() => setFailedSource(media.source!)}
-    style={{aspectRatio: media.ratio}} />;
+  if (media.source && failedSource !== media.source)
+    return (
+      <video
+        className="paid-creative"
+        controls
+        playsInline
+        preload="none"
+        poster={media.preview ?? undefined}
+        src={media.source}
+        aria-label={name}
+        onError={() => setFailedSource(media.source!)}
+        style={{ aspectRatio: media.ratio }}
+      />
+    );
   if (media.videoId) {
     const url = new URL("https://www.facebook.com/plugins/video.php");
-    url.searchParams.set("href", "https://www.facebook.com/watch/?v=" + media.videoId);
-    url.searchParams.set("show_text","false");
-    return <iframe className="paid-creative paid-video-embed" title={name} src={url.href}
-      loading="lazy" allow="fullscreen; encrypted-media; picture-in-picture" allowFullScreen
-      style={{aspectRatio: media.ratio ?? 16/9}} />;
+    url.searchParams.set(
+      "href",
+      "https://www.facebook.com/watch/?v=" + media.videoId,
+    );
+    url.searchParams.set("show_text", "false");
+    return (
+      <iframe
+        className="paid-creative paid-video-embed"
+        title={name}
+        src={url.href}
+        loading="lazy"
+        allow="fullscreen; encrypted-media; picture-in-picture"
+        allowFullScreen
+        style={{ aspectRatio: media.ratio ?? 16 / 9 }}
+      />
+    );
   }
-  return media.preview ? <img className="paid-creative" src={media.preview} alt={name} loading="lazy" referrerPolicy="no-referrer" /> : null;
+  return media.preview ? (
+    <img
+      className="paid-creative"
+      src={media.preview}
+      alt={name}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+    />
+  ) : null;
 }
 
 function Creatives({ data, path }: { data: MediaReport; path: string }) {
   const reach = usePeriodReach(data, path, "ad");
   const [stage, setStage] = useState("");
   const [search, setSearch] = useState("");
+  const [opened, setOpened] = useState("");
   const [order, setOrder] = useState("spend");
   const [count, setCount] = useState(24);
   const accounts = [...new Set(data.campaigns.map((c) => c.account_id))];
@@ -1296,7 +1192,10 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
         }),
       );
       return {
-        adPreviews: Object.assign({} as Record<string, CreativePreview>, ...results.map(r => r.adPreviews)),
+        adPreviews: Object.assign(
+          {} as Record<string, CreativePreview>,
+          ...results.map((r) => r.adPreviews),
+        ),
         assets: results.flatMap((r) => r.assets),
         warnings: [...new Set(results.flatMap((r) => r.warnings))],
       };
@@ -1336,192 +1235,130 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
     .filter((card) => {
       const campaign = campaigns.get(card.campaignId);
       return (
-        (!stage || campaign?.stage === stage) &&
+        (!stage || stage === "all" || campaign?.stage === stage) &&
         [card.name, campaign?.name, card.key]
           .join(" ")
           .toLocaleLowerCase()
           .includes(search.trim().toLocaleLowerCase())
       );
     })
-    .sort(
-      (a, b) =>
-        (order === "name"
-          ? a.name.localeCompare(b.name)
-          : (b.metrics?.[order as "spend" | "impressions"] ?? -1) -
-            (a.metrics?.[order as "spend" | "impressions"] ?? -1)) ||
-        a.key.localeCompare(b.key),
+    .sort((a, b) =>
+      order === "spend"
+        ? (b.metrics?.spend ?? -1) - (a.metrics?.spend ?? -1)
+        : rank(adsById.get(b.adId)?.metrics, order) -
+          rank(adsById.get(a.adId)?.metrics, order),
     );
+  const selected = cards.find((c) => c.key === opened);
   return (
     <>
-      <Card>
-        <label>
-          Buscar criativo
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCount(24);
-            }}
-          />
-        </label>
-        <label>
-          Ordenar por
-          <select
-            value={order}
-            onChange={(e) => {
-              setOrder(e.target.value);
-              setCount(24);
-            }}
-          >
-            <option value="spend">Maior investimento</option>
-            <option value="impressions">Mais impressões</option>
-            <option value="name">Nome do anúncio</option>
-          </select>
-        </label>
-        <label>
-          Etapa
-          <select
-            value={stage}
-            onChange={(e) => {
-              setStage(e.target.value);
-              setCount(24);
-            }}
-          >
-            <option value="">Todas</option>
-            {stages.map((s) => (
-              <option key={s} value={s}>
-                {stageLabels[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </Card>
+      <MediaFilters
+        search={search}
+        setSearch={setSearch}
+        stage={stage}
+        setStage={setStage}
+        order={order}
+        setOrder={setOrder}
+      />
       {detail.isLoading && <p role="status">Buscando peças na Meta…</p>}
       {detail.data?.warnings.map((w) => (
-        <p role="status" key={w}>
-          {w}
-        </p>
+        <small key={w}>{w}</small>
       ))}
-      {!cards.length && !detail.isLoading && <p>Nenhum criativo encontrado.</p>}
-      <div className="paid-grid paid-creative-grid">
-        {cards.slice(0, count).map((card) => {
-          const campaign = campaigns.get(card.campaignId);
+      <div className="media">
+        {cards.slice(0, count).map((c) => {
+          const campaign = campaigns.get(c.campaignId),
+            ad = adsById.get(c.adId),
+            m = ad?.metrics,
+            crm = data.attributionAvailable && m ? m : null,
+            currency = campaign?.currency ?? "BRL";
           return (
-            <Card key={card.key} title={card.name}>
-              <CreativePlayer media={card} name={card.name} />
+            <section className="box" key={c.key}>
+              <h2>{c.name}</h2>
+              <div
+                className={
+                  "creative-art " +
+                  (c.source || c.videoId ? "video-art" : "still-art")
+                }
+              >
+                <CreativePlayer media={c} name={c.name} />
+              </div>
               <p className="muted">
-                {card.type === "image"
-                  ? "Imagem"
-                  : card.type === "video"
-                    ? "Vídeo"
-                    : "Anúncio"}{" "}
-                · {campaign?.name} ·{" "}
-                {campaign?.stage ? stageLabels[campaign.stage] : "Sem etapa"}
+                {data.clients.find((cl) => cl.id === campaign?.client_id)?.name}{" "}
+                · {campaign?.stage ? stageLabels[campaign.stage] : "Sem etapa"}
               </p>
-              {card.copy && (
-                <details>
-                  <summary>Texto do anúncio</summary>
-                  <p className="preserve-lines">{card.copy}</p>
-                </details>
-              )}
-              {card.metrics ? (
-                <dl className="paid-values">
-                  <Value title="Investimento">
-                    {money(card.metrics.spend, campaign?.currency ?? "BRL")}
-                  </Value>
-                  <Value title="Impressões">
-                    {displayNumber(card.metrics.impressions)}
-                  </Value>
-                  <Value title="Alcance">
-                    {displayNumber(card.metrics.reach ?? null)}
-                  </Value>
-                  <Value title="Cliques no link">
-                    {displayNumber(card.metrics.clicks)}
-                  </Value>
-                  <Value title="Cadastros">
-                    {displayNumber(card.metrics.leads)}
-                  </Value>
-                  <Value title="Conversas">
-                    {displayNumber(card.metrics.conversations)}
-                  </Value>
-                  {(() => {
-                    const ad = adsById.get(card.adId);
-                    if (!ad) return null;
-                    return (
-                      <>
-                        <Value title="CPM">
-                          {money(cpm(ad.metrics), ad.currency)}
-                        </Value>
-                        <Value title="Conversão em agendamento">
-                          {percent(
-                            data.attributionAvailable
-                              ? percentage(
-                                  ad.metrics.appointments,
-                                  ad.metrics.crmLeads,
-                                )
-                              : null,
-                          )}
-                        </Value>
-                        <Value title="Follow-up · anúncio">
-                          <span className="paid-decline">
-                            {displayNumber(
-                              data.attributionAvailable
-                                ? (ad.metrics.followUp ?? 0)
-                                : null,
-                            )}{" "}
-                            ·{" "}
-                            {percent(
-                              data.attributionAvailable
-                                ? percentage(
-                                    ad.metrics.followUp ?? 0,
-                                    ad.metrics.crmLeads,
-                                  )
-                                : null,
-                            )}
-                          </span>
-                        </Value>
-                        <Value title="Perdidos no CRM · anúncio">
-                          <span className="paid-decline">
-                            {displayNumber(
-                              data.attributionAvailable
-                                ? (ad.metrics.lost ?? 0)
-                                : null,
-                            )}{" "}
-                            ·{" "}
-                            {percent(
-                              data.attributionAvailable
-                                ? percentage(
-                                    ad.metrics.lost ?? 0,
-                                    ad.metrics.crmLeads,
-                                  )
-                                : null,
-                            )}
-                          </span>
-                        </Value>
-                        <Value title="Agendados · anúncio">
-                          {displayNumber(
-                            data.attributionAvailable
-                              ? ad.metrics.appointments
-                              : null,
-                          )}
-                        </Value>
-                        {ad.stage && (
-                          <Value title={stageMetric[ad.stage]}>
-                            {displayNumber(primaryResult(ad.stage, ad.metrics))}
-                          </Value>
-                        )}
-                      </>
-                    );
-                  })()}
-                </dl>
-              ) : (
-                <p>Sem métricas no período</p>
-              )}
-            </Card>
+              <div className="pair">
+                <span>{money(c.metrics?.spend ?? null, currency)}</span>
+                <b>{displayNumber(crm?.appointments ?? null)} qualificados</b>
+              </div>
+              <div className="creative-quality">
+                {[
+                  ["Desqualificados", crm?.lost],
+                  ["Em follow-up", crm?.followUp],
+                ].map(([label, v]) => (
+                  <div key={String(label)}>
+                    <small>{label}</small>
+                    <b>{displayNumber(crm ? Number(v ?? 0) : null)}</b>
+                    <small>
+                      {percent(
+                        crm ? percentage(Number(v ?? 0), crm.crmLeads) : null,
+                      )}{" "}
+                      dos atribuídos
+                    </small>
+                  </div>
+                ))}
+              </div>
+              <Table headers={["Indicador", "Valor"]}>
+                {[
+                  ["Impressões", displayNumber(c.metrics?.impressions ?? null)],
+                  ["Alcance", displayNumber(c.metrics?.reach ?? null)],
+                  ["Cliques no link", displayNumber(c.metrics?.clicks ?? null)],
+                  [
+                    "CTR",
+                    percent(
+                      percentage(
+                        c.metrics?.clicks ?? null,
+                        c.metrics?.impressions ?? null,
+                      ),
+                    ),
+                  ],
+                  ["Cadastros Meta", displayNumber(c.metrics?.leads ?? null)],
+                  ["Agendamentos", displayNumber(crm?.appointments ?? null)],
+                  [
+                    "Custo por qualificado",
+                    money(
+                      crm ? cost(crm.spend, crm.appointments) : null,
+                      currency,
+                    ),
+                  ],
+                ].map(([k, v]) => (
+                  <tr key={k}>
+                    <td>{k}</td>
+                    <td>{v}</td>
+                  </tr>
+                ))}
+              </Table>
+              <button className="link" onClick={() => setOpened(c.key)}>
+                Detalhes do anúncio
+              </button>
+            </section>
           );
         })}
       </div>
+      {!detail.isLoading && !cards.length && (
+        <p>Sem resultados neste recorte.</p>
+      )}
+      {selected && (
+        <ReportDialog title={selected.name} close={() => setOpened("")}>
+          {selected.copy && <p>{selected.copy}</p>}
+          {adsById.has(selected.adId) && (
+            <MetricDetails
+              metrics={adsById.get(selected.adId)!.metrics}
+              currency={campaigns.get(selected.campaignId)?.currency ?? "BRL"}
+              available={data.attributionAvailable}
+            />
+          )}
+          <small>Parâmetro do anúncio · meta_ad_id={selected.adId}</small>
+        </ReportDialog>
+      )}
       {cards.length > count && (
         <Button variant="outline" onClick={() => setCount(count + 24)}>
           Carregar mais criativos
@@ -1574,24 +1411,27 @@ function AccountFunds({
   if (compact)
     return (
       <>
-        <small>
+        <b>
           {data?.prepaid === false
             ? "Cobrança em aberto · " + money(data.amountDue, data.currency)
             : (data?.available ??
               (isValidating ? "Consultando saldo…" : "Saldo indisponível"))}
+        </b>
+        <small>
+          Limite restante{" "}
+          {data ? money(data.remaining ?? null, data.currency) : "—"} ·{" "}
+          {data ? money(data.average ?? null, data.currency) : "—"}/dia
         </small>
-        {data && (
-          <small>
-            Limite restante {money(data.remaining ?? null, data.currency)} ·
-            Média de 7 dias {money(data.average ?? null, data.currency)}/dia
-            {data.daysLeft != null &&
-              " · " +
-                data.daysLeft.toLocaleString("pt-BR", {
-                  maximumFractionDigits: 1,
-                }) +
-                " dias de saldo"}
-          </small>
-        )}
+        <small
+          className={data?.daysLeft != null && data.daysLeft < 4 ? "low" : ""}
+        >
+          Estimativa:{" "}
+          {data?.daysLeft != null
+            ? data.daysLeft.toLocaleString("pt-BR", {
+                maximumFractionDigits: 1,
+              }) + " dias de saldo"
+            : "indisponível"}
+        </small>
       </>
     );
   const billingUrl =
@@ -1930,7 +1770,12 @@ function Accounts({
                       {attempt.error && ` · ${attempt.error}`}
                     </p>
                   )}
-                {a.clientIds.length > 0 && <AccountFunds accountId={a.account_id} configured={metaConfigured} />}
+                {a.clientIds.length > 0 && (
+                  <AccountFunds
+                    accountId={a.account_id}
+                    configured={metaConfigured}
+                  />
+                )}
                 {a.clientIds.map((id) => (
                   <span key={id} className="paid-link">
                     {data.clients.find((c) => c.id === id)?.name}
