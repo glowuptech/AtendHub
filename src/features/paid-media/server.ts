@@ -444,6 +444,7 @@ export async function readReport(
       const day = daily.get(currency + row.day);
       if (!day) continue;
       day.spend += Number(row.spend);
+      day.impressions = (day.impressions ?? 0) + Number(row.impressions);
       if (row.link_clicks != null)
         day.clicks = (day.clicks ?? 0) + Number(row.link_clicks);
       if (row.form_leads != null)

@@ -129,6 +129,7 @@ export type Metrics = Omit<Insight, "day" | "ad_id"> & {
 };
 export type MediaDay = {
   cadastros?: number;
+  impressions?: number | null;
   clicks?: number | null;
   attributed?: number;
   bookings?: number;

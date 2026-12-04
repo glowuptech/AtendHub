@@ -617,6 +617,7 @@ export async function fetchMetaSnapshot(
             ])
           : null,
       profile_visits: count(row.actions, [
+        "visit_instagram_profile",
         "onsite_conversion.instagram_profile_visit",
         "instagram_profile_visit",
       ]),
