@@ -40,7 +40,6 @@ import { SettingsEditor } from "./settings-editor";
 import { EditorAccordion } from "./editor-accordion";
 import { FormInsights } from "./form-insights";
 import { VisualEditor } from "./visual-editor";
-import { FlowEditor } from "./flow-editor";
 import { commonQuestion, validateRouting } from "../services/routing";
 import {
   fieldsForVersion,
@@ -336,15 +335,6 @@ export function EditorWorkspace({
     },
     [],
   );
-  const recordFlowDiagnostic = useCallback(
-    (point: "D" | "E", details: unknown) =>
-      recordDiagnostic(
-        point,
-        point === "D" ? "Props recebidas pelo FlowEditor" : "Checkbox alterado",
-        details,
-      ),
-    [recordDiagnostic],
-  );
   function markDirty() {
     hasLocalChanges.current = true;
     setSaved(false);
@@ -463,7 +453,7 @@ export function EditorWorkspace({
         try {
           validateRouting(submittedVersion, submittedDraft.fields);
         } catch (cause) {
-          setSection(submittedVersion.visualFlow ? "studio" : "flow");
+          setSection("studio");
           throw cause;
         }
       }
@@ -649,7 +639,7 @@ export function EditorWorkspace({
 
       <nav className="studio-sections" aria-label="Seções do formulário">{[
         ["studio","Editor visual"],["identity","01 Identidade"],["presentation","02 Apresentação"],["contacts","03 Contatos"],["appearance","04 Aparência"],
-        ...(!version.visualFlow?[["flow","05 Caminhos"],["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
+        ...(!version.visualFlow?[["questions","06 Perguntas"]]:[]),["tracking","07 Eventos e integrações"]
       ].map(([id,label])=><button key={id} type="button" aria-expanded={section===id} aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}</nav>
       <div ref={studioArea} className={`editor-grid studio-grid preview-${previewMode}`}>
         <div className="editor-fields studio-fields">
@@ -783,36 +773,6 @@ export function EditorWorkspace({
             />
           </EditorAccordion>
           <EditorAccordion
-            id="flow"
-            number="05"
-            title="Caminhos"
-            description="Direcionamento conforme a resposta"
-            color="#be185d"
-            open={section === "flow"}
-            onToggle={() => setSection(section === "flow" ? "" : "flow")}
-          >
-            {" "}
-            <fieldset disabled={frozen || saving} className="flow-editor-shell">
-              <FlowEditor
-                version={version}
-                fields={fields}
-                receivedActiveVersionId={source?.activeVersionId}
-                onDiagnostic={recordFlowDiagnostic}
-                onChange={(next, nextFields) => {
-                  markDirty();
-                  setPreviewKey((key) => key + 1);
-                  setDraft((current) => ({
-                    ...current,
-                    fields: nextFields,
-                    versions: current.versions.map((v) =>
-                      v.id === current.activeVersionId ? next : v,
-                    ),
-                  }));
-                }}
-              />
-            </fieldset>
-          </EditorAccordion>
-          <EditorAccordion
             id="questions"
             number="06"
             title="Perguntas"
@@ -830,8 +790,7 @@ export function EditorWorkspace({
                   <p>Adicione a primeira pergunta abaixo.</p>
                 )}
                 <p className="muted">
-                  Edite uma pergunta por vez. Configure os desvios somente em
-                  Caminhos.
+                  Edite uma pergunta por vez. Configure os desvios no Editor visual.
                 </p>
                 {version.steps.map((s, i) => (
                   <details
@@ -1151,7 +1110,7 @@ export function EditorWorkspace({
                         setLabel("");
                         setOptions("");
                         setNotice(
-                          "Pergunta adicionada. Edite as opções acima; os caminhos ficam em Caminhos.",
+                          "Pergunta adicionada. Edite as opções acima; configure as conexões no Editor visual.",
                         );
                         setConfirmed(false);
                       } catch (e) {

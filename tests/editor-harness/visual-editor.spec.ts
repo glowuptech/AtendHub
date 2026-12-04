@@ -12,6 +12,7 @@ test("edita um percurso publicado, salva no formulário, clona a versão e prese
   await page.goto("/tests/editor-harness/index.html");
   const studio = page.locator('[aria-label="Mapa de perguntas"]');
   await expect(studio).toBeVisible();
+  await expect(page.getByRole("button", { name: /^05 Caminhos$/ })).toHaveCount(0);
   const first = studio.locator("[data-flow-node]").first();
   await first.getByTitle("Configurar Manhã").click();
   await page.getByRole("dialog").getByLabel("Destino").selectOption("@end");
