@@ -128,6 +128,7 @@ export type Metrics = Omit<Insight, "day" | "ad_id"> & {
   followUp?: number;
 };
 export type MediaDay = {
+  cadastros?: number;
   clicks?: number | null;
   attributed?: number;
   bookings?: number;
@@ -178,6 +179,7 @@ export type SourceTotal = {
   bookings: number;
 };
 export type LeadTotals = {
+  daily: { day: string; total: number }[];
   total: number;
   withCampaign: number;
   withoutCampaign: number;
