@@ -77,7 +77,7 @@ export function mountReport(root, options) {
         ...toRow(
           {
             spend: d.spend,
-            form_leads: d.cadastros ?? null,
+            impressions: d.impressions ?? null,
             link_clicks: d.clicks,
             whatsapp_conversations: d.whatsapp_conversations,
             crmLeads: d.attributed ?? 0,
@@ -85,6 +85,7 @@ export function mountReport(root, options) {
           },
           d.day,
         ),
+        leads: d.cadastros ?? null,
         qualified: report.attributionAvailable
           ? campaignRowsByDay(r, d.day)
           : null,
@@ -672,10 +673,25 @@ export function mountReport(root, options) {
     const allDays = new Map(group(base, "date"));
     const priorDate = (date) =>
       new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+    const withRates = (v) =>
+      v && {
+        ...v,
+        cpm: v.impressions ? (v.spend / v.impressions) * 1000 : null,
+        ctr:
+          v.impressions && v.clicks != null
+            ? (100 * v.clicks) / v.impressions
+            : null,
+        cpl: v.leads ? v.spend / v.leads : null,
+      };
+    const percentValue = (n) => n.toFixed(2).replace(".", ",") + "%";
     const columns = [
       ["spend", cash, true],
+      ["impressions", fmt],
+      ["cpm", cash, true],
       ["clicks", fmt],
+      ["ctr", percentValue],
       ["leads", fmt],
+      ["cpl", cash, true],
       ["whatsapp", fmt],
       ["crm", fmt],
       ["qualified", fmt],
@@ -686,8 +702,12 @@ export function mountReport(root, options) {
       [
         "Dia",
         "Gasto",
-        "Cliques",
+        "Impressões",
+        "CPM",
+        "Cliques no link",
+        "CTR do link",
         "Cadastros",
+        "CPL",
         "WhatsApp Meta",
         "CRM atribuído",
         "Qualificados",
@@ -700,8 +720,8 @@ export function mountReport(root, options) {
           date.split("-").reverse().join("/"),
           ...columns.map(([key, format, lower]) =>
             dailyComparison(
-              v,
-              allDays.get(priorDate(date)),
+              withRates(v),
+              withRates(allDays.get(priorDate(date))),
               key,
               format,
               lower,
