@@ -97,8 +97,10 @@ export function mountReport(root, options) {
     }
     return qualifiedByDay.get(r).get(day) ?? 0;
   };
-  const totalFor = (r) =>
-    toRow((r?.totals ?? []).find((m) => m.currency === currency) ?? {});
+  const totalFor = (r) => ({
+    ...toRow((r?.totals ?? []).find((m) => m.currency === currency) ?? {}),
+    cadastros: r?.leadTotals?.total ?? null,
+  });
   let activeVida = 0,
     series = "spend",
     goalMetric = "appointments";
@@ -139,6 +141,7 @@ export function mountReport(root, options) {
   const metrics = [
     ["spend", "Investimento", cash],
     ["leads", "Cadastros Meta", fmt],
+    ["cadastros", "Total de cadastros", fmt],
     ["crm", "Leads atribuídos CRM", fmt],
     ["qualified", "Qualificados CRM", fmt],
     ["appointments", "Agendamentos CRM", fmt],
@@ -161,6 +164,7 @@ export function mountReport(root, options) {
       "confirmed",
       "attended",
       "whatsapp",
+      "cadastros",
     ];
     const a = Object.fromEntries(
       keys.map((k) => {

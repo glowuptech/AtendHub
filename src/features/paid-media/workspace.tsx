@@ -1150,7 +1150,7 @@ function CreativePlayer({
         loading="lazy"
         allow="fullscreen; encrypted-media; picture-in-picture"
         allowFullScreen
-        style={{ aspectRatio: media.ratio ?? 16 / 9 }}
+        style={{ aspectRatio: media.ratio ?? 9 / 16 }}
       />
     );
   }

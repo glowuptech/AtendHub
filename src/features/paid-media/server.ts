@@ -1,13 +1,19 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { sessionOrganizationContext } from "@/lib/supabase/organization-session";
-import { addMetrics, emptyMetrics } from "./metrics";
+import {
+  addMetrics,
+  emptyMetrics,
+  groupPeople,
+  type LeadRecord,
+} from "./metrics";
 import type {
   Account,
   Ad,
   Campaign,
   Client,
   Insight,
+  LeadTotals,
   MediaReport,
   MediaDay,
   Metrics,
@@ -273,6 +279,58 @@ export async function readReportScope(auth: Auth, clientId?: string) {
     accounts,
     campaigns,
     visibleLinks,
+  };
+}
+
+async function readLeadTotals(
+  auth: Auth,
+  clientIds: string[],
+  range: { from: string; to: string },
+): Promise<LeadTotals> {
+  const leads: LeadRecord[] = [];
+  for (const ids of chunks(clientIds)) {
+    leads.push(
+      ...(await allRows<LeadRecord>((a, b) =>
+        auth.supabase
+          .from("atendhub_leads")
+          .select("id,client_id,phone,email,created_at")
+          .eq("organization_id", auth.organizationId)
+          .in("client_id", ids)
+          .gte("created_at", fromDate(range.from))
+          .lt("created_at", beforeNextDate(range.to))
+          .order("id")
+          .range(a, b),
+      )),
+    );
+  }
+  const admin = paidMediaAdmin();
+  const withCampaign = new Set<string>();
+  try {
+    for (const ids of chunks(leads.map((lead) => lead.id))) {
+      const rows = await allRows<{ lead_id: string }>((a, b) =>
+        admin
+          .from("atendhub_paid_attributions")
+          .select("lead_id")
+          .eq("organization_id", auth.organizationId)
+          .in("lead_id", ids)
+          .order("lead_id")
+          .range(a, b),
+      );
+      for (const row of rows) withCampaign.add(row.lead_id);
+    }
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== "42P01" && code !== "PGRST205" && code !== "42703") throw error;
+  }
+  const people = groupPeople(leads);
+  const campaignPeople = people.filter((group) =>
+    group.some((lead) => withCampaign.has(lead.id)),
+  ).length;
+  return {
+    total: people.length,
+    withCampaign: campaignPeople,
+    withoutCampaign: people.length - campaignPeople,
+    duplicatesRemoved: leads.length - people.length,
   };
 }
 
@@ -708,9 +766,15 @@ export async function readReport(
           : previous.latestSync,
     });
   }
+  const leadTotals = await readLeadTotals(
+    auth,
+    clients.map((c) => c.id),
+    range,
+  );
   return {
     canManage,
     attributionAvailable,
+    leadTotals,
     campaignDays:[...campaignDays.values()].sort((a,b)=>a.day.localeCompare(b.day)),
     services: attributionAvailable ? [...services.values()] : [],
     sources: attributionAvailable ? [...sources.values()] : [],
