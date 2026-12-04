@@ -880,18 +880,23 @@ export async function readCreativeAssets(
           const video = await graph(
             access,
             id,
-            { fields: "source,picture" },
+            { fields: "source,picture,width,height" },
             z.object({
               source: z.string().nullish(),
               picture: z.string().nullish(),
+              width: z.number().positive().nullish(),
+              height: z.number().positive().nullish(),
             }),
             signal,
           );
           const source = publicVideoUrl(video.source);
           const poster = publicVideoUrl(video.picture);
+          const ratio =
+            video.width && video.height ? video.width / video.height : null;
           for (const media of group) {
             if (source) media.source = source;
             if (poster) media.preview = poster;
+            if (ratio) media.ratio = ratio;
           }
         } catch {
           /* The embedded Meta player can still serve public videos. */
