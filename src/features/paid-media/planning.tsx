@@ -18,6 +18,7 @@ import {
 import { money } from "./workspace";
 import { endpoint, requestMedia } from "./transport";
 import { VidaStarter } from "./VidaStarter";
+import { VisualPlanning } from "./visual-planning";
 import { MediaAssistant } from "./assistant";
 
 type Changes = Partial<Plan["stages"][Stage]>;
@@ -72,12 +73,16 @@ export function CampaignPlanning({
                 </select>
               </label>
             </Card>
-            <ClientPlanning
-              key={client.id}
-              client={client}
-              canEdit={data.canManage}
-              today={today}
-            />
+            <VisualPlanning key={client.id} client={client} report={data} />
+            <details>
+              <summary>Planos existentes e vínculos com campanhas veiculadas</summary>
+              <ClientPlanning
+                key={client.id}
+                client={client}
+                canEdit={data.canManage}
+                today={today}
+              />
+            </details>
           </>
         ) : (
           <Card>

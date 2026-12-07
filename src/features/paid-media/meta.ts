@@ -907,3 +907,32 @@ export async function readCreativeAssets(
   }
   return { assets: [...assets.values()], adPreviews, warnings: [...warnings] };
 }
+
+export function readPlanningAudiences(access: MetaAccess, account: string) {
+  return pages(access, `${account}/customaudiences`, { fields: "id,name" },
+    z.object({ id: identifiers.entity, name: z.string() }), AbortSignal.timeout(12000));
+}
+
+export async function estimatePlanningAudience(
+  access: MetaAccess, account: string,
+  input: { location: string; min: number; max: number; gender?: number },
+) {
+  const signal = AbortSignal.timeout(12000);
+  const geo = /^brasil$/i.test(input.location)
+    ? { countries: ["BR"] }
+    : await graph(access, "search", {
+      type: "adgeolocation", location_types: '["city"]', q: input.location, country_code: "BR",
+    }, z.object({ data: z.array(z.object({ key: z.string(), name: z.string(), region: z.string().optional() })) }), signal)
+        .then(({ data }) => {
+          if (data.length !== 1) throw new MetaError("A localização precisa identificar uma única cidade. Informe a cidade e o estado.", 422);
+          return { cities: [{ key: data[0].key }] };
+        });
+  return graph(access, `${account}/reachestimate`, {
+    targeting_spec: JSON.stringify({
+      geo_locations: geo, age_min: input.min, age_max: input.max,
+      ...(input.gender ? { genders: [input.gender] } : {}),
+    }),
+  }, z.object({ data: z.object({
+    users_lower_bound: z.number(), users_upper_bound: z.number(),
+  }) }), signal).then(({ data }) => ({ lower: data.users_lower_bound, upper: data.users_upper_bound }));
+}

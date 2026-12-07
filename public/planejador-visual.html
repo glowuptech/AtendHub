@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AtendHub · Planejamento de campanha</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px Inter,system-ui;color:#242638;background:#f8f7fc}button,input,select,textarea{font:inherit}button{cursor:pointer;background:white;border:1px solid #dfdbea;color:inherit;border-radius:8px;padding:8px 12px}button:hover{filter:brightness(.96)}header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:white;border-bottom:1px solid #e4dfef;flex-wrap:wrap}header strong{font-size:20px;color:#6246bb}header .title{flex:1;font-weight:650}.primary{background:#694dcc;color:white;border-color:#694dcc}main{display:grid;grid-template-columns:236px minmax(0,1fr);height:calc(100dvh - 112px)}aside{background:white;overflow:auto;padding:16px}.library{border-right:1px solid #e4dfef}.inspector{border-left:1px solid #e4dfef}h2{margin:0 0 12px;font-size:16px}h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6b6480;margin:18px 0 8px}.lib{display:flex;width:100%;align-items:center;gap:8px;text-align:left;margin:5px 0;background:#faf9fd}.icon{display:inline-grid;place-items:center;width:24px;height:24px;flex:none;border-radius:6px;background:#ece5fb}.middle{display:flex;flex-direction:column;min-width:0;min-height:0;background:#171a24}.tools{display:flex;align-items:center;gap:7px;padding:9px;color:#eeeaf8;background:#262937;flex-wrap:wrap}.tools button,.tools select{background:#393d50;color:#fff;border:1px solid #50546a;border-radius:7px;padding:6px 8px}.tools [aria-pressed=true]{background:#7859d3}.status{flex:1;min-width:100px;font-size:12px}.viewport{flex:1;overflow:auto;cursor:grab;touch-action:none}.board{position:relative;background:radial-gradient(#404454 1px,transparent 1px) 0 0/17px 17px;transform-origin:0 0}.lane{position:absolute;top:17px;height:990px;border:1px solid #444858;border-radius:12px;background:#c6b7ff08;pointer-events:none;padding:13px;color:#ded2fb;font-weight:700}.lane small{color:#a49bb7;display:block;margin-top:4px;font-weight:400}.edges{position:absolute;inset:0;overflow:visible;pointer-events:none}.edges path.edge{pointer-events:stroke;cursor:pointer}.node{position:absolute;width:158px;background:#292c3a;border:1px solid #505369;border-radius:9px;color:#fbfaff;box-shadow:0 4px 12px #0004;cursor:grab;user-select:none;min-height:76px}.edge-trash{position:absolute;z-index:4;padding:6px;color:#ffb4c0;background:#42303c;border-color:#ad6574}.edge-trash svg{display:block}.inspector h2{display:flex;align-items:center;gap:8px}.node.selected{outline:2px solid #b094ff}.node strong{display:flex;align-items:center;gap:6px;padding:7px;border-bottom:1px solid #ffffff18;font-size:12px}.node .icon{background:#ffffff22}.node small{display:block;padding:6px 9px;color:#e2d9f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.port{position:absolute;border:2px solid #252737;border-radius:50%;padding:0;width:14px;height:14px;background:#bf9eff;top:32px}.port.in{left:-8px}.port.out{right:-8px}.port.exclude{top:51px;background:#ffad9f}.kind1{border-color:#7663b5}.kind2{border-color:#bd8251}.kind3{border-color:#53979e}.kind4{border-color:#588f78}.inspector label{display:grid;gap:5px;font-weight:600;margin:12px 0}.inspector input,.inspector select,.inspector textarea{width:100%;padding:8px;border:1px solid #ddd7e8;border-radius:7px;color:#242638;background:white}.inspector textarea{min-height:75px;resize:vertical}.muted{color:#6d657e;font-size:12px;line-height:1.5}.remove{color:#9a3049}.tasks{margin-top:12px;padding:10px;border:1px solid #ddd6ec;border-radius:8px}dialog{max-width:min(520px,92vw);border:1px solid #e0daed;border-radius:12px;padding:20px}dialog::backdrop{background:#151422aa}@media(max-width:920px){main{grid-template-columns:170px minmax(0,1fr)}aside{padding:9px}}@media(max-width:640px){main{grid-template-columns:1fr;height:auto}.library{max-height:190px}.middle{height:62dvh}.inspector{min-height:180px}}
+.middle{background:#f2f1f3}.board{background:linear-gradient(#dfdde3 1px,transparent 1px),linear-gradient(90deg,#dfdde3 1px,transparent 1px);background-size:62px 62px}.lane{color:#574767;background:#ffffff24;border-color:#dedbe4}.node{width:215px;background:white;color:#272333;border:1px solid #e5e0eb;border-radius:18px;box-shadow:0 2px 7px #30204410}.node strong{border:0;font-size:13px;padding:10px 11px 4px}.node small{color:#51495b;white-space:normal;padding:3px 12px 13px;font-size:11px;line-height:1.43;overflow-wrap:anywhere}.node small section{margin-top:9px}.node small a{display:inline-block;margin-top:6px;color:#6346b8}.node .icon{background:#eee8fa;color:#6244a9}.port{top:50%;transform:translateY(-50%);border-color:white}.edges path.edge{stroke-width:3}.node.selected{outline-color:#9475d6}
+.name-row{display:flex;gap:6px}.name-row input{min-width:0}.name-row button{flex:none}.campaign-panel label[for]{margin-bottom:5px}.objective-picker{border:1px solid #e4dfef;border-radius:10px;padding:6px 9px;margin:18px 0 12px}.objective-picker legend{font-weight:650;padding:0 5px}.objective-picker label{display:flex;align-items:center;gap:8px;margin:4px 0;padding:5px;border-radius:7px;cursor:pointer}.objective-picker label:has(:checked){background:#eee7fa}.objective-picker input{width:auto;accent-color:#694dcc}.campaign-panel [hidden]{display:none}#plan-form label{display:block;margin-bottom:12px}
+.set-section{border:1px solid #e5dfef;border-radius:10px;padding:10px;margin:14px 0;background:#fff}.set-section h3{margin:0 0 10px;text-transform:none;letter-spacing:0;font-size:13px;color:#32294a}.set-section .check-row{display:flex;align-items:flex-start;gap:6px;font-size:12px}.check-row input{width:auto;margin-top:3px;accent-color:#694dcc}.check-row small{display:block;font-weight:400;color:#6d657e}.set-section details{border-top:1px solid #eee9f3;margin-top:10px;padding-top:9px}.set-section summary{cursor:pointer;font-weight:650}.set-section [hidden]{display:none}.schedule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:6px}.schedule input{min-width:0;padding:5px}
+#node-dialog{width:min(660px,calc(100vw - 30px));max-width:none;max-height:88dvh;padding:0;overflow:auto;box-shadow:0 20px 80px #18122944}#node-dialog::backdrop{backdrop-filter:blur(6px);background:#21193650}.node-dialog-toolbar{position:sticky;top:0;display:flex;justify-content:flex-end;padding:9px 16px;background:white;z-index:1;border-bottom:1px solid #eee9f3}#node-dialog .inspector{padding:18px 24px;border:0;overflow:visible}
+.edges .edge{stroke-width:16;pointer-events:stroke}.edge-visible{stroke-width:2.5;pointer-events:none}.node .remarketing-port{top:auto;left:50%;bottom:-8px;transform:translateX(-50%);background:#f28b34}.edge-trash[hidden]{display:none}.create-form{display:inline-block;margin:4px 0 12px;color:#5e42af;font-weight:650}.lib[draggable=true]{cursor:grab}
+.node.kind3{width:130px;height:130px;background:#fff0de;border-color:#ec9b54;color:#783d13;text-align:center}.node.kind3 strong{display:grid;justify-items:center;line-height:1.2;padding:9px 5px 3px}.node.kind3 .icon{width:44px;height:44px;background:#ffd7af;color:#9a4812}.node.kind3 .icon svg{width:32px;height:32px}.node.kind3 small{padding:1px 5px;font-size:10px;line-height:1.15;max-height:40px;overflow:hidden;color:#783d13}.lib[data-type$="Audience"] .icon{background:#ffe2c6;color:#9a4812}
+.node .remarketing-port.side-top{top:-8px;bottom:auto}.node .remarketing-port.side-left,.node .remarketing-port.side-right{top:50%;bottom:auto;transform:translateY(-50%)}.node .remarketing-port.side-left{left:-8px}.node .remarketing-port.side-right{left:auto;right:-8px}
+.view-tabs{display:flex;gap:6px;padding:6px 20px;background:white;border-bottom:1px solid #e4dfef}.view-tabs button[aria-pressed=true]{background:#eee8fb;border-color:#d9c9f7;color:#593ba7;font-weight:650}#map-panel[hidden],#strategy-panel[hidden]{display:none}#strategy-panel{padding:32px 16px 60px}.strategy-doc{max-width:880px;margin:auto;background:white;border:1px solid #e5e0ec;border-radius:14px;padding:clamp(20px,5vw,56px);line-height:1.6}.doc-header h1{font-size:clamp(25px,4vw,36px);margin:0}.doc-header .muted{margin:0 0 4px}.doc-intro{color:#625972}.doc-chart{margin:26px 0;padding:16px 20px;background:#f7f4fc;border-radius:10px}.doc-chart figcaption{font-weight:650;margin-bottom:8px}.doc-chart>div{display:grid;grid-template-columns:110px 1fr 28px;gap:10px;align-items:center}.doc-chart meter{width:100%;height:18px}.doc-chart meter::-webkit-meter-optimum-value{background:#8a65d3}.doc-stage{border-top:1px solid #e5e0ec;padding:24px 0 14px}.doc-stage h2{font-size:22px;margin:0}.doc-stage h3{font-size:15px;text-transform:none;letter-spacing:0;color:inherit}.doc-campaign,.doc-set{margin:14px 0}.doc-set{border-left:2px solid #e8dff6;padding-left:13px}.doc-set h4,.doc-set p,.doc-campaign p{margin:5px 0}.doc-ads{padding-left:19px}.doc-ads li{margin:8px 0;overflow-wrap:anywhere}
+.middle{position:relative}.map-budget{position:absolute;right:14px;bottom:14px;z-index:5;width:min(330px,calc(100% - 28px));max-height:52%;overflow:auto;padding:10px 13px;border:1px solid #e2d9ee;border-radius:10px;background:#fff;box-shadow:0 5px 20px #23173825}.map-budget summary{cursor:pointer;font-weight:650}.map-budget ul{padding:0;list-style:none;margin:6px 0}.map-budget li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee8f3;padding:5px 0;font-size:12px}.map-budget li strong{text-align:right}.budget-highlight{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f0e9fb;color:#4c3583;padding:8px;border-radius:7px;margin-top:8px}.doc-finance{margin:24px 0;overflow:auto}.doc-finance table{width:100%;border-collapse:collapse;min-width:420px}.doc-finance th,.doc-finance td{text-align:left;padding:8px;border-bottom:1px solid #ebe5f2}.map-budget p{margin:5px 0 0}
+</style>
+<header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button></header>
+<nav class="view-tabs" aria-label="Visão do planejamento"><button id="map-view" aria-pressed="true">Mapa da campanha</button><button id="strategy-view" aria-pressed="false">Estratégia do cliente</button></nav>
+<main id="map-panel"><aside class="library"><h2>Adicionar ao plano</h2><div id="library"></div></aside><section class="middle"><div class="tools"><select id="stage" aria-label="Etapa para adicionar nós"></select><button id="connect" aria-pressed="false">Conectar</button><button id="less" aria-label="Reduzir zoom">−</button><button id="more" aria-label="Aumentar zoom">+</button><button id="home">Início</button><span id="status" class="status" role="status">Arraste o fundo para navegar.</span></div><div id="viewport" class="viewport"><div id="surface"><div id="board" class="board"></div></div></div><details class="map-budget" open><summary>Orçamento do planejamento</summary><div id="map-budget-content"></div></details></section></main>
+<section id="strategy-panel" hidden aria-label="Estratégia do cliente"></section>
+<dialog id="node-dialog" aria-labelledby="node-title"><div class="node-dialog-toolbar"><button id="close-node" type="button" aria-label="Fechar configurações">Fechar ×</button></div><div id="inspector" class="inspector"></div></dialog>
+<script>
+window.addEventListener('message',event=>{
+ if(event.source!==parent||event.origin!==location.origin||!event.data?.client?.id)return;
+ boot(event.data);
+},{once:true});
+async function boot(context){
+ const {client,canEdit,accounts,forms,formsUnavailable}=context;
+ const stateUrl='/api/campaign-map?clientId='+encodeURIComponent(client.id);
+ const title=document.getElementById('planner-client');
+ let loaded;
+ try{
+  const response=await fetch(stateUrl);
+  loaded=await response.json();
+  if(!response.ok)throw new Error(loaded.error);
+ }catch(error){
+  title.textContent=error.message||'Não foi possível carregar o planejamento.';
+  return;
+ }
+ title.textContent=client.name;
+ let revision=loaded.revision;
+
+const stages=['Visibilidade','Interesse','Desejo','Agendamento'];
+const groups=["Estrutura da campanha","Destinos"];
+const types={"campaign": ["M3 11h4l10-5v12L7 14H3z M7 14l2 5h3l-2-4 M20 9v6", "Campanha", 0, ["Cliente", "Conta de anúncios", "Estratégia|Visitas ao perfil|Visualizações de vídeo|Visitas ao site|Cadastros|Agendamentos", "Objetivo Meta|Reconhecimento|Tráfego|Engajamento|Cadastros|Vendas", "Tipo de orçamento|Campanha|Conjunto"]], "set": ["M3 7h18v13H3z M6 7V4h12v3 M3 11h18", "Conjunto de anúncios", 0, ["Tipo de conversão", "Tipo de anúncio", "Início:date", "Fim:date", "Orçamento diário (R$):number", "Localização", "Idade", "Gênero|Todos|Mulheres|Homens", "Direcionamento detalhado:textarea", "Público de remarketing", "Exclusões", "Posicionamentos|Advantage+|Manuais"]], "ad": ["M4 5h16v14H4z M7 8h4v4H7z M14 8h3 M14 12h3 M7 16h10", "Anúncio", 0, ["Formato|Vídeo|Imagem|Carrossel", "Nome do criativo", "Briefing:textarea", "Roteiro ou referência:textarea", "Prazo:date", "Identidade do anunciante", "Texto principal:textarea", "Título", "Botão|Saiba mais|Cadastre-se|Agendar agora", "Parâmetros da URL"]], "instagram": ["M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M17 7h.01", "Perfil do Instagram", 1, ["Conta vinculada", "Perfil profissional", "URL:url"]], "landing": ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3q8 9 0 18-8-9 0-18", "Landing page", 1, ["URL:url", "Parâmetros UTM", "Pixel ou fonte de medição", "Ação esperada"]], "meta": ["M8 5H5v16h14V5h-3 M8 3h8v5H8z M8 12h8 M8 16h8", "Formulário nativo Meta", 1, ["Página do Facebook", "Formulário instantâneo", "Cliente que recebe os leads", "Vínculo com CRM"]], "atend": ["M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2z M8 9h8 M8 14h8", "Formulário AtendHub", 1, ["Formulário publicado", "Link público:url", "Parâmetro de campanha", "Parâmetro de anúncio"]]};
+groups.push('Remarketing');
+Object.assign(types,{
+ profileAudience:['M3 5h18v14H3z M7 12h.01 M11 10h6 M11 14h6','Visitas ao perfil',2,['Perfil do Instagram','Janela em dias:number']],
+ videoAudience:['M3 5h18v14H3z M10 8l6 4-6 4z','50% de visualização do vídeo',2,['Vídeo ou anúncio de origem','Janela em dias:number']],
+ pixelAudience:['M4 4h16v16H4z M8 8h8v8H8z M2 9h2 M20 9h2 M2 15h2 M20 15h2','Eventos do Pixel',2,['Pixel','Evento|PageView|ViewContent|Lead|Schedule|Purchase|Evento personalizado','Nome do evento personalizado','Janela em dias:number']],
+ listAudience:['M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h8','Lista de contatos',2,['Lista ou público personalizado','Identificador da lista']]
+});
+types.savedAudience=[types.listAudience[0],'Público existente na Meta',2,[]];
+const svg=path=>'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+const find=id=>document.getElementById(id);
+const board=find('board'), viewport=find('viewport'), inspector=find('inspector'), stage=find('stage');
+const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const nodeDialog=find('node-dialog');
+find('close-node').onclick=()=>nodeDialog.close();
+function openNodeSettings(){
+ if(!nodeDialog.open)nodeDialog.showModal();
+}
+
+let nodes=[], links=[], selected, from, linking=false, zoom=1, wire, activeEdge;
+const laneWidth=1320;
+let adSequence=0, conversionReady=false;
+const stageCodes=['VIS','INT','DES','AGE'];
+const objectives=['Reconhecimento','Tráfego','Engajamento','Leads','Promoção do app','Vendas'];
+const planClient=client.name;
+function clientDetails(){return {name:client.name,code:client.code,accounts};}
+function campaignName(node){
+ const v=node.values;
+ const prefix=v.Prefixo||clientDetails().code;
+ return [prefix,stageCodes[node.lane],planClient,v.Estratégia,v['Objetivo Meta']]
+  .map(value=>'['+(value||'')+']').join('');
+}
+function add(type, lane, x, y, values={}){
+ const node={id:crypto.randomUUID(),type,lane,x,y,values};
+ if(type==='ad')node.adOrder=++adSequence;
+ nodes.push(node);return node;
+}
+function attach(a,b,orange=false,sourceSide,targetSide){
+ links.push({a:a.id,b:b.id,orange,sourceSide,targetSide});
+ if(!orange&&a.type==='campaign'&&b.type==='set'&&conversionReady)normalizeConversion(b,parentCampaign(b)?.values['Objetivo Meta']);
+}
+if(loaded.document){
+ ({nodes,links,adSequence}=loaded.document);
+ selected=nodes[0]?.id;
+}
+let saving=false;
+async function persist(publish){
+ if(!canEdit||saving)return;
+ saving=true;
+ find('save').disabled=true;find('publish').disabled=true;
+ try{
+  const response=await fetch(stateUrl,{
+   method:'PUT',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({document:{nodes,links,adSequence},revision,publish})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error);
+  revision=result.revision;
+  notice(publish?'Versão publicada do planejamento salva.':'Rascunho salvo no AtendHub.');
+ }catch(error){notice(error.message||'Não foi possível salvar o planejamento.');}
+ finally{saving=false;find('save').disabled=false;find('publish').disabled=false;}
+}
+function notice(message){find('status').textContent=message;}
+function addFromLibrary(type){
+ if(!canEdit)return;
+ const lane=Number(stage.value), position=nodes.filter(n=>n.lane===lane).length;
+ const node=add(type,lane,lane*laneWidth+28+(position%5)*250,110+Math.floor(position/5)*325);
+ if(type==="campaign")node.values["Tipo de orçamento"]="Campanha";
+ selected=node.id;render();viewport.scrollLeft=lane*laneWidth*zoom;openNodeSettings();
+}
+stage.innerHTML=stages.map((name,index)=>'<option value="'+index+'">'+name+'</option>').join('');
+stage.onchange=()=>{viewport.scrollLeft=Number(stage.value)*laneWidth*zoom;};
+find('library').innerHTML=groups.map((group,index)=>'<h3>'+group+'</h3>'+Object.entries(types).filter(([,type])=>type[2]===index).map(([id,type])=>'<button class="lib" draggable="true" data-type="'+id+'"><span class="icon" aria-hidden="true">'+svg(type[0])+'</span>'+type[1]+'</button>').join('')).join('');
+find('library').onclick=event=>{const button=event.target.closest('[data-type]');if(button)addFromLibrary(button.dataset.type);};
+find('library').ondragstart=event=>{
+ if(!canEdit){event.preventDefault();return;}
+ const button=event.target.closest('[data-type]');
+ if(!button)return;
+ event.dataTransfer.setData('application/x-atendhub-node',button.dataset.type);
+ event.dataTransfer.effectAllowed='copy';
+};
+viewport.ondragover=event=>{
+ if(!event.dataTransfer.types.includes('application/x-atendhub-node'))return;
+ event.preventDefault();event.dataTransfer.dropEffect='copy';
+};
+viewport.ondrop=event=>{
+ if(!canEdit)return;
+ const type=event.dataTransfer.getData('application/x-atendhub-node');
+ if(!Object.hasOwn(types,type))return;
+ event.preventDefault();
+ const rect=board.getBoundingClientRect();
+ const x=Math.max(12,(event.clientX-rect.left)/zoom-nodeWidth/2),y=Math.max(60,(event.clientY-rect.top)/zoom-35);
+ const lane=Math.min(stages.length-1,Math.floor(x/laneWidth));
+ selected=add(type,lane,x,y).id;
+ stage.value=String(lane);render();
+};
+function allowed(a,b){
+ if(a.type==='savedAudience')return b.type==='set';
+ if(types[a.type][2]===2)return a!==b&&types[b.type][2]!==2;
+ return (a.type==='campaign'&&b.type==='set')||
+  (a.type==='set'&&b.type==='ad')||
+  (a.type==='ad'&&types[b.type][2]===1);
+}
+function choose(id){
+ const node=nodes.find(n=>n.id===id);if(!node)return;
+ if(linking&&from&&from!==id){
+  const origin=nodes.find(n=>n.id===from);
+  if(!origin||!allowed(origin,node)){notice('Essa origem não aceita esse destino. Escolha outro nó.');return;}
+  if(!links.some(edge=>edge.a===from&&edge.b===id))attach(origin,node);
+  linking=false;from=undefined;notice('Conexão adicionada.');render();return;
+ }
+ selected=id;
+ if(linking){from=id;notice('Agora selecione o nó de destino.');}
+ render();
+ if(!linking)openNodeSettings();
+}
+function edges(){
+ const paths=links.map(({a,b,orange,sourceSide,targetSide},index)=>{
+  const source=nodes.find(n=>n.id===a), target=nodes.find(n=>n.id===b);if(!source||!target)return '';
+  const remarketing=orange||types[source.type][2]===2;
+  const start=portPoint(source,remarketing?(sourceSide||'bottom'):'right');
+  const end=portPoint(target,remarketing?(targetSide||'bottom'):'left');
+  const distance=Math.max(45,Math.min(145,Math.hypot(end.x-start.x,end.y-start.y)*.48));
+  const path=curve(start,end,distance);
+  return '<path class="edge-visible" d="'+path+'" stroke="'+(remarketing?'#c66a23':'#51495e')+'" '+(remarketing?'stroke-dasharray="7 5"':'')+' fill="none" marker-end="url(#arrow)"/><path class="edge" data-edge="'+index+'" d="'+path+'" fill="none" stroke="transparent" stroke-width="16"/>';
+ }).join('');
+ const preview=wire?'<path d="'+curve(wire.start,{x:wire.tx,y:wire.ty,dx:0,dy:0},65)+'" stroke="'+(wire.orange?'#e78335':'#cbb3ff')+'" stroke-width="3" stroke-dasharray="6 4" fill="none"/>':'';
+ board.querySelector('.edges').innerHTML='<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#51495e"/></marker></defs>'+paths+preview;
+ if(activeEdge!==undefined)positionTrash(activeEdge);
+}
+function positionTrash(index,point){
+ const trash=board.querySelector('.edge-trash');
+ const edge=board.querySelector('[data-edge="'+index+'"]');
+ if(!edge){trash.hidden=true;return;}
+ const center=point||edge.getPointAtLength(edge.getTotalLength()/2);
+ activeEdge=index;
+ trash.style.left=center.x-16+'px';trash.style.top=center.y-16+'px';
+ trash.hidden=false;
+}
+const portSides={left:'esquerda',right:'direita',top:'superior',bottom:'inferior'};
+function portPoint(node,side){
+ const width=cardWidth(node),middle=portY(node);
+ if(side==='left')return {x:node.x,y:middle,dx:-1,dy:0};
+ if(side==='right')return {x:node.x+width,y:middle,dx:1,dy:0};
+ return {x:node.x+width/2,y:side==='top'?node.y:bottomPortY(node),dx:0,dy:side==='top'?-1:1};
+}
+function curve(start,end,distance){
+ return 'M '+start.x+' '+start.y+' C '+(start.x+start.dx*distance)+' '+(start.y+start.dy*distance)+', '+(end.x+end.dx*distance)+' '+(end.y+end.dy*distance)+', '+end.x+' '+end.y;
+}
+function orangePorts(group){
+ return (group===2?Object.keys(portSides):['bottom']).map(side=>{
+  const label='Entrada e saída de remarketing · '+portSides[side];
+  return '<button class="port remarketing-port side-'+side+'" data-port="remarketing" data-side="'+side+'" aria-label="'+label+'" title="'+label+'"></button>';
+ }).join('');
+}
+const nodeWidth=215;
+function cardWidth(node){return types[node.type][2]===2?130:nodeWidth;}
+function summary(n){
+ const v=n.values;
+ const line=(label,value)=>'<div>'+label+' <span>'+escape(value||'—')+'</span></div>';
+ const section=(title,content)=>'<section><b>'+title+'</b>'+content+'</section>';
+ if(n.type==='campaign')return line('Nome:',campaignName(n))+line('Objetivo:',v['Objetivo Meta'])+line('Tipo de orçamento:',v['Tipo de orçamento']);
+ if(n.type==='set')return line('Nome:',setName(n))+section('Conversão',line('Local:',v['Local da conversão']||v['Tipo de conversão']))+section('Programação',line('Tipo de anúncio:',v['Tipo de anúncio'])+line('Início:',v['Início']))+section('Público',line('Localização:',v.Localização)+line('Idade:',v.Idade)+line('Gênero:',v.Gênero)+line('Direcionamento:',v['Direcionamento detalhado']))+section('Posicionamento',line('Modo:',v.Posicionamentos));
+ if(n.type==='ad')return line('Nome:',adName(n))+line('Formato:',v.Formato);
+ if(types[n.type][2]===2)return line('Público:',v.Nome||v.Evento||v['Lista ou público personalizado']||types[n.type][1])+line('Janela:',v['Janela em dias']?v['Janela em dias']+' dias':null);
+ if(n.type==='atend')return line('Formulário:',v['Formulário publicado']||'A vincular');
+ const url=v.URL;
+ let safeUrl='';
+ try {const parsed=new URL(url);if(['https:','http:'].includes(parsed.protocol))safeUrl=parsed.href;} catch {}
+ return line('Destino:',v.Nome||v['Perfil profissional']||v['Formulário publicado']||v['Formulário instantâneo'])+(safeUrl?'<a target="_blank" rel="noopener" href="'+escape(safeUrl)+'">'+(['atend','meta'].includes(n.type)?'Abrir formulário':'Abrir destino')+'</a>':'');
+}
+function portY(n){
+ const card=board.querySelector('[data-node="'+n.id+'"]');
+ return n.y+(card?.offsetHeight||100)/2;
+}
+function bottomPortY(n){return n.y+(board.querySelector('[data-node="'+n.id+'"]')?.offsetHeight||76);}
+function fitBoard(){
+ const width=Math.max(laneWidth*4,...nodes.map(n=>n.x+240)), height=Math.max(1040,...nodes.map(n=>n.y+310)), surface=find('surface');
+ board.style.width=width+'px';board.style.height=height+'px';board.style.transform='scale('+zoom+')';
+ surface.style.width=width*zoom+'px';surface.style.height=height*zoom+'px';surface.style.overflow='hidden';
+}
+function paintBoard(){
+ renderMapBudget();
+ if(!strategyPanel.hidden)strategyDocument();
+ board.innerHTML=stages.map((name,index)=>'<div class="lane" style="left:'+(index*laneWidth+12)+'px;width:'+(laneWidth-24)+'px">'+name+'</div>').join('')+'<svg class="edges" width="100%" height="100%" aria-hidden="true"></svg><button class="edge-trash" hidden aria-label="Remover conexão" title="Remover conexão">'+svg('M4 7h16 M9 7V4h6v3 M7 7l1 13h8l1-13 M10 11v5 M14 11v5')+'</button>'+nodes.map(n=>{
+  const [icon,label,group]=types[n.type];
+  return '<div tabindex="0" role="button" aria-label="'+escape(label+' '+(n.values.Nome||''))+'" data-node="'+n.id+'" class="node kind'+(group+1)+(selected===n.id?' selected':'')+'" style="left:'+n.x+'px;top:'+n.y+'px"><strong><span class="icon" aria-hidden="true">'+svg(icon)+'</span>'+label+'</strong><small>'+summary(n)+'</small>'+(group!==2?'<button class="port in" data-port="in" aria-label="Entrada"></button><button class="port out" data-port="out" aria-label="Saída"></button>':'')+orangePorts(group)+'</div>';
+ }).join('');
+ fitBoard();edges();
+}
+function campaignSettings(node){
+ const v=node.values;
+ const client=clientDetails();
+ const options=(items,current,empty='Selecionar')=>'<option value="">'+empty+'</option>'+items.map(item=>'<option'+(item===current?' selected':'')+'>'+escape(item)+'</option>').join('');
+ const selectedPrefix=v.Prefixo||client.code;
+ inspector.insertAdjacentHTML('beforeend',
+  '<div class="campaign-panel"><p class="muted">Cliente do planejamento · <strong>'+escape(planClient)+'</strong></p>'+
+  '<label>Prefixo da campanha<select id="campaign-prefix">'+options(client.code?[client.code]:[],selectedPrefix)+'</select></label>'+
+  '<label for="campaign-name">Nome da campanha</label><div class="name-row"><input id="campaign-name" readonly><button id="copy-campaign" title="Copiar nome da campanha">Copiar</button></div>'+
+  '<label>Conta de anúncios<select id="campaign-account"><option value="">Selecionar</option>'+client.accounts.map(account=>'<option value="'+escape(account.id)+'"'+(account.id===v['Conta de anúncios']?' selected':'')+'>'+escape(account.name)+'</option>').join('')+'</select></label>'+
+  '<label>Estratégia<select id="campaign-strategy">'+options(['Visitas ao perfil','Visualizações de vídeo','Visitas ao site','Cadastros','Agendamentos'],v.Estratégia)+'</select></label>'+
+  '<label>Tipo de orçamento<select id="campaign-budget-type">'+options(['Campanha','Conjunto'],v['Tipo de orçamento'])+'</select></label>'+
+  '<div id="campaign-budget"'+(v['Tipo de orçamento']==='Campanha'?'':' hidden')+'><label>Período do orçamento<select id="budget-period">'+options(['Diário','Total'],v['Período do orçamento']||'Diário')+'</select></label>'+
+  '<label>Valor do orçamento (R$)<input id="budget-value" type="number" min="0" step="0.01" value="'+escape(v['Valor do orçamento']||'')+'"></label></div>'+
+  '<fieldset class="objective-picker"><legend>Escolha um objetivo da campanha</legend>'+objectives.map((objective,index)=>
+   '<label><input name="campaign-objective" type="radio" value="'+objective+'"'+(v['Objetivo Meta']===objective?' checked':'')+'><span class="icon">'+svg(types[['campaign','landing','ad','atend','instagram','set'][index]][0])+'</span>'+objective+'</label>').join('')+'</fieldset></div>');
+ const name=find('campaign-name');
+ const refresh=()=>{name.value=campaignName(node);paintBoard();};
+ name.value=campaignName(node);
+ for(const [id,field] of [['campaign-prefix','Prefixo'],['campaign-account','Conta de anúncios'],['campaign-strategy','Estratégia'],['campaign-budget-type','Tipo de orçamento'],['budget-period','Período do orçamento'],['budget-value','Valor do orçamento']]){
+  find(id).oninput=event=>{
+   v[field]=event.target.value;
+   find('campaign-budget').hidden=v['Tipo de orçamento']!=='Campanha';
+   refresh();
+  };
+ }
+ inspector.querySelectorAll('[name=campaign-objective]').forEach(input=>input.onchange=()=>{v['Objetivo Meta']=input.value;for(const set of nodes.filter(item=>item.type==='set'&&parentCampaign(item)===node))normalizeConversion(set,input.value);refresh();});
+ find('copy-campaign').onclick=async()=>{
+  try{await navigator.clipboard.writeText(name.value);notice('Nome da campanha copiado.');}
+  catch{name.focus();name.select();notice('Nome selecionado. Use Ctrl+C ou ⌘C para copiar.');}
+ };
+}
+const live='Vídeo ao vivo do Instagram', messages='Destinos das mensagens', profiles='Instagram ou Facebook';
+const videoGoals=['Maximizar as visualizações ThruPlay','Maximizar as reproduções contínuas de 2 segundos do vídeo'];
+const pageViews='Maximizar o número de visualizações da página de destino', clicks='Maximizar o número de cliques no link';
+const reach='Maximizar o alcance diário único', impressions='Maximizar o número de impressões';
+const conversations='Maximizar o número de conversas por mensagem';
+const conversions='Maximizar o número de conversões', valueGoal='Maximizar o valor das conversões';
+const qualified='Maximizar o número de leads qualificados', leadsGoal='Maximizar o número de leads';
+const engagementGoals={
+ 'Reproduções do vídeo':videoGoals,
+ 'Engajamento com o post':['Maximizar o engajamento com a publicação'],
+ 'Participações no evento':['Maximizar as respostas ao evento'],
+ 'Lembretes definidos':['Maximizar os lembretes definidos']
+};
+const conversionByObjective={
+ Reconhecimento:{goals:['Maximizar o alcance dos anúncios',impressions,'Maximizar a incrementalidade na lembrança do anúncio',...videoGoals]},
+ Tráfego:{locations:[live,'Site','App',messages,profiles,'Ligações'],goals:[clicks,reach,impressions],byLocation:{
+  Site:[pageViews,clicks,reach,conversations,impressions],App:[pageViews,clicks,reach,impressions],
+  [messages]:[conversations,clicks,reach,impressions],[profiles]:['Maximizar as visitas ao perfil'],[live]:videoGoals,Ligações:['Maximizar o número de ligações']
+ }},
+ Engajamento:{locations:[live,messages,'No seu anúncio','Ligações','Site','App',profiles],byLocation:{
+  [live]:videoGoals,[messages]:[conversations],Site:[conversions],App:['Maximizar os eventos no app'],[profiles]:['Maximizar o engajamento com o perfil ou a Página'],Ligações:['Maximizar o número de ligações']
+ }},
+ Leads:{multiple:['Formulários no site e instantâneos','Site e ligações','Formulários instantâneos e Messenger'],
+  locations:[live,'Site','Formulários instantâneos','Messenger','Instagram','WhatsApp','Ligações','App'],goals:[leadsGoal],byLocation:{
+   Site:[valueGoal,leadsGoal,qualified,pageViews,clicks,reach,impressions],
+   'Formulários instantâneos':[leadsGoal,qualified],[live]:videoGoals,Ligações:['Maximizar o número de ligações']
+ }},
+ 'Promoção do app':{stores:['Google Play Store','App Store da Apple (iOS 13.7 ou anterior)','App Store da Apple para iPad','Canvas do Facebook','Amazon Appstore','Jogos','Meta Quest App Store','Jogos do Horizon']},
+ Vendas:{multiple:['Site e app','Site e loja física','Site, app e loja física','Site e ligações'],locations:[live,'Site','App',messages,'Ligações'],
+  goals:[conversions,valueGoal],byLocation:{Site:[conversions,valueGoal,pageViews,clicks,reach,impressions],[messages]:[conversions,conversations],[live]:videoGoals,Ligações:['Maximizar o número de ligações']}
+ }
+};
+conversionReady=true;
+function conversionGoals(config,v){
+ if(!config||config.stores)return [];
+ if(!config.locations)return config.goals;
+ const location=v['Local da conversão'];
+ if(!location)return [];
+ if(location==='No seu anúncio')return engagementGoals[v['Tipo de engajamento']]||[];
+ return config.byLocation?.[location]||config.goals||[];
+}
+function normalizeConversion(node,objective){
+ const v=node.values, config=conversionByObjective[objective];
+ if(v['Local da conversão']==='Formulário instantâneo'&&objective==='Leads')v['Local da conversão']='Formulários instantâneos';
+ if(![...(config?.locations||[]),...(config?.multiple||[])].includes(v['Local da conversão']))delete v['Local da conversão'];
+ if(v['Local da conversão']!=='No seu anúncio')delete v['Tipo de engajamento'];
+ if(!conversionGoals(config,v).includes(v['Meta de desempenho']))delete v['Meta de desempenho'];
+}
+const placementOptions=['Facebook Feed','Instagram Feed','Facebook Stories','Instagram Stories','Facebook Reels','Instagram Reels','Messenger','Audience Network','Status do WhatsApp'];
+function parentCampaign(node){
+ return nodes.find(candidate=>candidate.type==='campaign'&&links.some(edge=>edge.a===candidate.id&&edge.b===node.id&&!edge.orange));
+}
+function setName(node){
+ const campaign=parentCampaign(node);
+ if(!campaign)return node.values.Nome||'';
+ return campaignName(campaign)+(node.values.Nome?'['+node.values.Nome+']':'');
+}
+async function metaRequest(kind,account,parameters={}){
+ const response=await fetch(stateUrl+'&'+new URLSearchParams({kind,account,...parameters}));
+ const result=await response.json();
+ if(!response.ok)throw new Error(result.error);
+ return result;
+}
+function savedAudienceSettings(node){
+ const v=node.values;
+ const connectedSets=links.filter(link=>link.a===node.id).map(link=>nodes.find(item=>item.id===link.b&&item.type==='set')).filter(Boolean);
+ const accounts=[...new Set(connectedSets.map(set=>parentCampaign(set)?.values['Conta de anúncios']))];
+ const account=accounts.length===1?accounts[0]:null;
+ inspector.insertAdjacentHTML('beforeend','<section class="set-section"><h3>Público da conta</h3><p class="muted" id="audience-status" role="status"></p><label>Público personalizado<select id="saved-audience"></select></label><label>Usar como<select id="audience-mode"><option>Inclusão</option><option>Exclusão</option><option>Sugestão</option></select></label></section>');
+ const select=find('saved-audience'), status=find('audience-status');
+ select.add(new Option('Selecionar',''));select.disabled=true;
+ if(!account)status.textContent='Conecte a um conjunto de uma campanha com conta definida.';
+ else{
+  status.textContent='Carregando públicos da Meta…';
+  metaRequest('audiences',account).then(choices=>{
+   if(!select.isConnected)return;
+   choices.forEach(item=>select.add(new Option(item.name,item.id)));
+   select.disabled=!canEdit||!choices.length;
+   select.value=v.account===account?v.audienceId||'':'';
+   status.textContent=choices.length?'':'Nenhum público disponível nesta conta.';
+   select.onchange=()=>{
+    v.account=account;v.audienceId=select.value;
+    v.Nome=choices.find(item=>item.id===select.value)?.name||'';
+    paintBoard();
+   };
+  }).catch(error=>{status.textContent=error.message;});
+ }
+ find('audience-mode').value=v.mode||'Inclusão';
+ find('audience-mode').onchange=event=>{v.mode=event.target.value;paintBoard();};
+}
+function setSettings(node){
+ const v=node.values, campaign=parentCampaign(node);
+ const objective=campaign?.values['Objetivo Meta'];
+ const config=conversionByObjective[objective];
+ normalizeConversion(node,objective);
+ const hasCampaignBudget=campaign?.values['Tipo de orçamento']==='Campanha';
+ const group=(title,body)=>'<section class="set-section"><h3>'+title+'</h3>'+body+'</section>';
+ const select=(label,values)=>'<label>'+label+'<select data-field="'+label+'"><option value="">Selecionar</option>'+values.map(value=>'<option>'+value+'</option>').join('')+'</select></label>';
+ const field=(label,type='text',extra='')=>'<label>'+label+'<input type="'+type+'" data-field="'+label+'" '+extra+'></label>';
+ const toggle=label=>'<label class="check-row"><input type="checkbox" data-field="'+label+'">'+label+'</label>';
+ const radios=(name,options)=>options.map(([label,description])=>'<label class="check-row"><input type="radio" name="'+name+'" data-field="'+name+'" value="'+label+'"><span>'+label+(description?'<small>'+description+'</small>':'')+'</span></label>').join('');
+ inspector.insertAdjacentHTML('beforeend',
+  field('Nome')+'<label for="set-name">Nome do conjunto de anúncios</label><div class="name-row"><input id="set-name" readonly><button id="copy-set" type="button">Copiar</button></div>'+
+  (!campaign?'<p class="muted">Conecte uma campanha para herdar o prefixo, a etapa, a estratégia e o objetivo.</p>':'')+
+  (objective==='Vendas'?group('Estratégia de ciclo de vida do cliente',select('Estratégia de ciclo de vida',['Obter conversões de todos os públicos','Conquiste novos clientes'])):'')+
+  group(objective==='Reconhecimento'||config?.stores?objective:'Conversão',
+   !config?'<p class="muted">Defina o objetivo na campanha vinculada.</p>':config.stores?select('Loja de apps para celular',config.stores):
+    (config.locations?'<label>Local da conversão<select data-field="Local da conversão"><option value="">Selecionar</option>'+
+     (config.multiple?'<optgroup label="Vários">'+config.multiple.map(item=>'<option>'+item+'</option>').join('')+'</optgroup><optgroup label="Único">':'')+
+     config.locations.map(item=>'<option>'+item+'</option>').join('')+(config.multiple?'</optgroup>':'')+'</select></label>':'')+
+    (objective==='Engajamento'?'<div id="engagement-settings">'+select('Tipo de engajamento',Object.keys(engagementGoals))+'</div>':'')+
+    select('Meta de desempenho',[])+'<div id="message-settings">'+select('App de mensagens',['WhatsApp','Instagram Direct','Messenger'])+'</div>'+
+    (['Leads','Vendas'].includes(objective)?'<div id="dataset-settings">'+field('Conjunto de dados')+(objective==='Vendas'?select('Evento de conversão',['Adicionar ao carrinho','Adicionar à lista de desejos','Iniciar finalização da compra','Lead','Purchase']):'')+'</div>':''))+
+  group('Custo e período de exibição do anúncio',
+   (hasCampaignBudget?'<p class="muted">Orçamento definido na campanha vinculada.</p>':select('Estratégia de orçamento',['Orçamento diário','Orçamento total'])+field('Valor do orçamento (R$)','number','min="0" step="0.01"'))+
+   '<b>Programação</b><div class="schedule">'+field('Início','date')+field('Hora de início','time')+'</div><small class="muted">Horário de Brasília</small>'+
+   toggle('Definir data de término')+'<div id="end-settings" class="schedule">'+field('Fim','date')+field('Hora de término','time')+'</div>')+
+  group('Público',toggle('Público Advantage+')+select('Usar um público salvo',['Público regional · exemplo','Engajados do Instagram · exemplo'])+
+   '<details open><summary>Controles</summary>'+field('Localização')+field('Idade mínima','number','min="18" max="65"')+field('Exclusões')+field('Idiomas')+'</details>'+
+   '<details><summary>Sugira um público</summary>'+field('Público de remarketing')+field('Idade máxima','number','min="18" max="65"')+select('Gênero',['Todos','Mulheres','Homens'])+field('Direcionamento detalhado')+'</details><button type="button" id="estimate-audience">Consultar estimativa da Meta</button><p class="muted" id="estimate-result" role="status"></p>')+
+  group('Posicionamentos',radios('Posicionamentos',[['Advantage+','Distribuição automática entre posicionamentos elegíveis.'],['Manuais','Escolha onde os anúncios podem aparecer.']])+
+   '<div id="manual-placements">'+placementOptions.map(toggle).join('')+'</div><details><summary>Regras de valor de posicionamento</summary>'+field('Nome do conjunto de regras')+select('Posicionamento prioritário',placementOptions)+field('Ajuste de lance (%)','number')+'</details>'));
+
+ const estimate=find('estimate-audience'), estimateResult=find('estimate-result');
+ estimate.onclick=async()=>{
+  const account=campaign?.values['Conta de anúncios'];
+  if(!account){estimateResult.textContent='Selecione a conta de anúncios na campanha vinculada.';return;}
+  estimate.disabled=true;estimateResult.textContent='Consultando a Meta…';
+  try{
+   const result=await metaRequest('estimate',account,{
+    location:v.Localização||'',min:v['Idade mínima']||18,max:v['Idade máxima']||65,
+    gender:({Homens:1,Mulheres:2})[v.Gênero]||0
+   });
+   const number=new Intl.NumberFormat('pt-BR');
+   estimateResult.textContent=number.format(result.lower)+' a '+number.format(result.upper)+' pessoas';
+  }catch(error){estimateResult.textContent=error.message;}
+  finally{estimate.disabled=false;}
+ };
+ const name=find('set-name');
+ const performance=inspector.querySelector('[data-field="Meta de desempenho"]');
+ const refresh=()=>{
+  name.value=setName(node);
+  if(find('message-settings'))find('message-settings').hidden=v['Local da conversão']!==messages;
+  if(find('engagement-settings'))find('engagement-settings').hidden=v['Local da conversão']!=='No seu anúncio';
+  if(find('dataset-settings'))find('dataset-settings').hidden=!v['Local da conversão']?.includes('Site')&&v['Local da conversão']!=='Formulários no site e instantâneos';
+  find('end-settings').hidden=!v['Definir data de término'];
+  find('manual-placements').hidden=v.Posicionamentos!=='Manuais';
+  if(performance){
+   const goals=conversionGoals(config,v);
+   performance.replaceChildren(new Option('Selecionar',''),...goals.map(goal=>{
+    const option=new Option(goal,goal);
+    if(goal===qualified){option.disabled=true;option.textContent+=' · requer integração de CRM';}
+    return option;
+   }));
+   performance.value=v['Meta de desempenho']||'';
+   performance.disabled=!goals.length;
+  }
+  paintBoard();
+ };
+ const defaults={'Público Advantage+':true,Posicionamentos:'Advantage+','Estratégia de orçamento':'Orçamento diário','Valor do orçamento (R$)':v['Orçamento diário (R$)']};
+ inspector.querySelectorAll('[data-field]').forEach(input=>{
+  const field=input.dataset.field;
+  const value=v[field]??defaults[field];
+  if(input.type==='checkbox')input.checked=Boolean(value);
+  else if(input.type==='radio')input.checked=input.value===value;
+  else if(value!==undefined)input.value=value;
+  input.addEventListener('input',()=>{
+   v[field]=input.type==='checkbox'?input.checked:input.value;
+   if(field==='Local da conversão'||field==='Tipo de engajamento')normalizeConversion(node,objective);
+   refresh();
+  });
+ });
+ find('copy-set').onclick=async()=>{
+  try{await navigator.clipboard.writeText(name.value);notice('Nome do conjunto copiado.');}
+  catch{name.focus();name.select();notice('Nome selecionado. Use Ctrl+C ou ⌘C para copiar.');}
+ };
+ refresh();
+}
+const adFormats=['Vídeo','Imagem','Carrossel'];
+const adTracking='meta_campaign_id={{campaign.id}}&meta_ad_id={{ad.id}}';
+function adName(node){
+ const format={'Vídeo':'VÍDEO','Imagem':'IMAGEM','Carrossel':'CARROSSEL'}[node.values.Formato]||'FORMATO';
+ return '['+['V','I','D','A'][node.lane]+'] [AD'+String(node.adOrder).padStart(2,'0')+'] ['+format+']';
+}
+function adSettings(node){
+ const v=node.values;
+ const select=(field,items)=>'<label>'+field+'<select data-ad-field="'+field+'"><option value="">Selecionar</option>'+items.map(item=>'<option>'+escape(item)+'</option>').join('')+'</select></label>';
+ const area=field=>'<label>'+field+'<textarea data-ad-field="'+field+'"></textarea></label>';
+ inspector.insertAdjacentHTML('beforeend',
+  '<label for="ad-name">Nome do anúncio</label><div class="name-row"><input id="ad-name" readonly><button id="copy-ad" type="button">Copiar</button></div>'+
+  '<section class="set-section"><h3>Criativo</h3>'+select('Formato',adFormats)+
+  '<label>Nome do criativo<input data-ad-field="Nome do criativo"></label>'+
+  '<div id="video-production"><label class="check-row"><input type="checkbox" data-ad-field="Criar vídeo">O vídeo ainda precisa ser criado</label>'+
+  '<div id="video-brief"><p class="muted" id="video-production-status">Roteiro e orientações salvos no planejamento.</p>'+area('Roteiro')+area('Orientações para o vídeo')+'</div></div></section>'+
+  '<section class="set-section"><h3>Texto do anúncio</h3>'+area('Legenda')+
+  '<label>Título<input data-ad-field="Título"></label>'+select('Botão de chamada para ação',['Saiba mais','Cadastre-se','Agendar agora','Enviar mensagem','Comprar agora','Fale conosco'])+'</section>'+
+  '<section class="set-section"><h3>Rastreamento</h3>'+'<label>Pixel<input data-ad-field="Pixel" placeholder="ID do Pixel"></label>'+
+  '<label for="ad-tracking">Parâmetros da URL</label><div class="name-row"><input id="ad-tracking" readonly><button id="copy-tracking" type="button">Copiar</button></div></section>');
+ find('ad-tracking').value=adTracking;
+ const refresh=()=>{
+  const video=v.Formato==='Vídeo';
+  find('ad-name').value=adName(node);
+  find('video-production').hidden=!video;
+  find('video-brief').hidden=!v['Criar vídeo'];
+  paintBoard();
+ };
+ inspector.querySelectorAll('[data-ad-field]').forEach(input=>{
+  const field=input.dataset.adField;
+  if(input.type==='checkbox')input.checked=Boolean(v[field]);
+  else input.value=v[field]||({'Legenda':v['Texto principal'],'Botão de chamada para ação':v.Botão,Roteiro:v['Roteiro ou referência']}[field]??'');
+  input.oninput=()=>{v[field]=input.type==='checkbox'?input.checked:input.value;refresh();};
+ });
+ for(const [button,field,message] of [['copy-ad','ad-name','Nome do anúncio copiado.'],['copy-tracking','ad-tracking','Parâmetros copiados.']]){
+  find(button).onclick=async()=>{
+   const input=find(field);
+   try{await navigator.clipboard.writeText(input.value);notice(message);}
+   catch{input.focus();input.select();notice('Texto selecionado. Use Ctrl+C ou ⌘C para copiar.');}
+  };
+ }
+ refresh();
+}
+function settings(){
+ const n=nodes.find(item=>item.id===selected);
+ if(!n){inspector.innerHTML='<h2>Configurações do nó</h2><p class="muted">Selecione um card para editar.</p>';return;}
+ const [icon,label,,fields]=types[n.type];
+ inspector.innerHTML='<h2 id="node-title">'+svg(icon)+' '+label+'</h2><p class="muted">'+stages[n.lane]+'</p>';
+ if(n.type==='campaign')campaignSettings(n);
+ if(n.type==='set')setSettings(n);
+ if(n.type==='ad')adSettings(n);
+ if(n.type==='savedAudience')savedAudienceSettings(n);
+ if(n.type==='atend'){
+  const label=document.createElement('label');
+  label.textContent='Formulário do cliente · '+planClient;
+  const select=document.createElement('select');
+  select.add(new Option('Vincular depois',''));
+  for(const form of forms)select.add(new Option(form.name,form.id));
+  select.value=n.values.formId||'';
+  select.onchange=()=>{
+   n.values.formId=select.value;
+   n.values['Formulário publicado']=forms.find(form=>form.id===select.value)?.name||'';
+   paintBoard();
+  };
+  label.append(select);inspector.append(label);
+  if(formsUnavailable)inspector.insertAdjacentHTML('beforeend','<p class="muted">A lista de formulários está indisponível.</p>');
+  const create=document.createElement('a');
+  create.href='/app/clientes/'+encodeURIComponent(client.id)+'/formularios/novo';
+  create.target='_blank';create.rel='noopener';create.className='create-form';create.textContent='Criar formulário';
+  inspector.append(create);
+ }
+ for(const field of ['campaign','set','ad','savedAudience'].includes(n.type)?[]:n.type==='atend'?fields.filter(field=>field.startsWith('Parâmetro')):['Nome',...fields]){
+  const [spec,...options]=field.split('|'), [name,inputType='text']=spec.split(':');
+  const wrapper=document.createElement('label');wrapper.textContent=name;
+  let input;
+  if(options.length){
+   input=document.createElement('select');
+   input.add(new Option('Selecionar',''));
+   options.forEach(option=>input.add(new Option(option,option)));
+  }else if(inputType==='textarea')input=document.createElement('textarea');
+  else {input=document.createElement('input');input.type=inputType;if(inputType==='number')input.min='0';}
+  input.value=n.values[name]||'';
+  input.oninput=()=>{n.values[name]=input.value;paintBoard();};
+  wrapper.append(input);inspector.append(wrapper);
+ }
+ const remove=document.createElement('button');remove.textContent='Remover nó';remove.className='remove';
+ remove.onclick=()=>{nodes=nodes.filter(item=>item!==n);links=links.filter(edge=>edge.a!==n.id&&edge.b!==n.id);for(const item of nodes)if(item.values['Roteiro vinculado']===n.id)delete item.values['Roteiro vinculado'];selected=undefined;nodeDialog.close();render();};if(canEdit)inspector.append(remove);else inspector.querySelectorAll('input,select,textarea').forEach(input=>{input.disabled=true;});
+}
+function render(){paintBoard();settings();find('connect').setAttribute('aria-pressed',String(linking));}
+find('connect').onclick=()=>{if(!canEdit)return;linking=!linking;from=undefined;notice(linking?'Selecione a origem e depois o destino.':'Modo de conexão encerrado.');render();};
+let drag, moved=false;
+viewport.onpointerdown=event=>{
+ moved=false;
+ if(event.button!==0||event.target.closest('a,.edge,.edge-trash'))return;
+ const output=canEdit&&event.target.closest('.port.out,.remarketing-port');
+ if(output){
+  const node=nodes.find(n=>n.id===output.closest('.node').dataset.node);
+  const orange=output.dataset.port==='remarketing';
+  const side=orange?output.dataset.side:'right';
+  const start=portPoint(node,side);
+  wire={node,orange,side,start,tx:start.x,ty:start.y,startX:event.clientX,startY:event.clientY};
+  moved=false;return;
+ }
+ if(event.target.closest('.port'))return;
+ const element=event.target.closest('.node');
+ if(element&&(!canEdit||linking))return;
+ const node=nodes.find(item=>item.id===element?.dataset.node);
+ moved=false;
+ drag={node,element,x:event.clientX,y:event.clientY,left:node?.x??viewport.scrollLeft,top:node?.y??viewport.scrollTop};
+};
+window.addEventListener('pointermove',event=>{
+ if(wire){
+  if(Math.hypot(event.clientX-wire.startX,event.clientY-wire.startY)<4&&!moved)return;
+  moved=true;
+  const frame=viewport.getBoundingClientRect();
+  if(event.clientX>frame.right-35)viewport.scrollLeft+=20;
+  if(event.clientX<frame.left+35)viewport.scrollLeft-=20;
+  const rect=board.getBoundingClientRect();
+  wire.tx=(event.clientX-rect.left)/zoom;wire.ty=(event.clientY-rect.top)/zoom;
+  edges();return;
+ }
+ if(!drag)return;
+ const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+ if(!moved&&Math.hypot(dx,dy)<4)return;
+ moved=true;
+ if(drag.node){drag.node.x=Math.max(10,drag.left+dx/zoom);drag.node.y=Math.max(60,drag.top+dy/zoom);drag.element.style.left=drag.node.x+'px';drag.element.style.top=drag.node.y+'px';fitBoard();edges();}
+ else {viewport.scrollLeft=drag.left-dx;viewport.scrollTop=drag.top-dy;}
+});
+window.addEventListener('pointercancel',()=>{wire=undefined;drag=undefined;moved=false;edges();});
+window.addEventListener('pointerup',event=>{
+ if(wire){
+  const {node:origin,orange,side}=wire;
+  const hit=document.elementFromPoint(event.clientX,event.clientY);
+  const card=hit?.closest('.node'), port=hit?.closest('.port');
+  const target=nodes.find(n=>n.id===card?.dataset.node);
+  wire=undefined;
+  const compatible=target&&target!==origin&&(orange?port?.dataset.port==='remarketing':allowed(origin,target)&&(!port||port.dataset.port==='in'));
+  if(moved&&compatible){
+   if(!links.some(edge=>edge.a===origin.id&&edge.b===target.id&&Boolean(edge.orange||types[origin.type][2]===2)===orange))attach(origin,target,orange,side,port?.dataset.side);
+   linking=false;from=undefined;notice('Conexão adicionada.');render();
+  }else if(moved){notice('Solte sobre uma entrada compatível.');edges();}
+  return;
+ }
+ if(drag?.node&&moved){drag.node.lane=Math.min(3,Math.floor(drag.node.x/laneWidth));selected=drag.node.id;render();}drag=undefined;});
+board.onpointerover=event=>{
+ const edge=event.target.closest('[data-edge]');
+ if(!edge||wire||drag)return;
+ const rect=board.getBoundingClientRect();
+ positionTrash(Number(edge.dataset.edge),{x:(event.clientX-rect.left)/zoom,y:(event.clientY-rect.top)/zoom});
+};
+board.onpointermove=event=>{
+ if(activeEdge===undefined||wire||drag||event.target.closest('[data-edge],.edge-trash'))return;
+ activeEdge=undefined;board.querySelector('.edge-trash').hidden=true;
+};
+board.onclick=event=>{
+ if(event.target.closest('a'))return;
+ if(moved){moved=false;return;}
+ if(event.target.closest('.edge-trash')){if(!canEdit)return;if(activeEdge!==undefined)links.splice(activeEdge,1);activeEdge=undefined;render();notice('Conexão removida.');return;}
+ const edge=event.target.closest('[data-edge]');if(edge){positionTrash(Number(edge.dataset.edge));return;}
+ activeEdge=undefined;edges();
+ const node=event.target.closest('.node');if(!node||moved){moved=false;return;}
+ const port=event.target.closest('[data-port]');
+ if(canEdit&&port?.dataset.port==='out'){linking=true;from=undefined;}
+ choose(node.dataset.node);
+};
+board.onkeydown=event=>{if(event.target.matches('.node')&&['Enter',' '].includes(event.key)){event.preventDefault();choose(event.target.dataset.node);}};
+for(const [id,step] of [['less',-.15],['more',.15]])find(id).onclick=()=>{const ratio=viewport.scrollLeft/zoom;zoom=Math.max(.4,Math.min(1.6,zoom+step));fitBoard();viewport.scrollLeft=ratio*zoom;};
+find('home').onclick=()=>{zoom=1;stage.value='0';fitBoard();viewport.scrollTo(0,0);};
+find('save').onclick=()=>persist(false);
+find('publish').onclick=()=>persist(true);
+for(const id of ['save','publish','connect'])find(id).disabled=!canEdit;
+const strategyPanel=find('strategy-panel');
+const stageDescriptions=[
+ 'Apresente a marca a novas pessoas e gere os primeiros contatos com o perfil ou a página.',
+ 'Aprofunde o interesse com conteúdo que ajude o público a entender a oferta.',
+ 'Mostre por que a oferta faz sentido e convide o público a dar o próximo passo.',
+ 'Retome o contato com quem demonstrou interesse e facilite o agendamento.'
+];
+const budgetCurrency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+function plannedBudgets(){
+ return nodes.filter(node=>node.type==='campaign').map(campaign=>{
+  const v=campaign.values;
+  const budget={campaign,daily:0,total:0,missing:0};
+  const include=(amount,period)=>{
+   const number=Number(amount);
+   if(amount===undefined||amount===null||amount===''||!Number.isFinite(number)||number<0){budget.missing++;return;}
+   if(['Total','Orçamento total'].includes(period))budget.total+=number;
+   else budget.daily+=number;
+  };
+  if(v['Tipo de orçamento']==='Campanha')include(v['Valor do orçamento'],v['Período do orçamento']);
+  else if(v['Tipo de orçamento']==='Conjunto'){
+   const sets=nodes.filter(node=>node.type==='set'&&parentCampaign(node)===campaign);
+   if(!sets.length)budget.missing++;
+   for(const set of sets){
+    const fields=set.values;
+    include(fields['Valor do orçamento (R$)']??fields['Orçamento diário (R$)'],fields['Estratégia de orçamento']);
+   }
+  }else budget.missing++;
+  return budget;
+ });
+}
+function summarizeBudget(rows){
+ return rows.reduce((sum,row)=>({daily:sum.daily+row.daily,total:sum.total+row.total,missing:sum.missing+row.missing}),{daily:0,total:0,missing:0});
+}
+function budgetValues(row){
+ if(row.missing&&!row.daily&&!row.total)return 'Orçamento a definir';
+ return [row.daily?budgetCurrency.format(row.daily)+'/dia':'',row.total?budgetCurrency.format(row.total)+' total':''].filter(Boolean).join(' · ')||budgetCurrency.format(0);
+}
+function budgetEstimate(row){
+ return budgetCurrency.format(row.daily*30+row.total);
+}
+const budgetNote='Projeção de 30 dias do orçamento diário, mais os orçamentos totais uma vez. A estimativa considera os valores preenchidos.';
+function renderMapBudget(){
+ const rows=plannedBudgets(), total=summarizeBudget(rows);
+ find('map-budget-content').innerHTML=(rows.length?'<ul>'+rows.map(row=>'<li><span>'+escape(row.campaign.values.Nome||stages[row.campaign.lane])+'</span><strong>'+budgetValues(row)+'</strong></li>').join('')+'</ul>':'<p class="muted">Adicione uma campanha para planejar o orçamento.</p>')+
+  '<div class="budget-highlight"><span>Estimativa mensal</span><strong>'+(rows.length&&rows.some(row=>!row.missing||row.daily||row.total)?budgetEstimate(total):'—')+'</strong></div>'+
+  '<p class="muted">'+budgetNote+'</p>'+(total.missing?'<p class="muted">Há orçamentos pendentes no planejamento.</p>':'');
+}
+function financeDocument(){
+ const rows=plannedBudgets(), total=summarizeBudget(rows);
+ const hasValues=rows.some(row=>!row.missing||row.daily||row.total);
+ return '<section class="doc-finance"><h2>Investimento planejado</h2><div class="budget-highlight"><span>Estimativa mensal</span><strong>'+(hasValues?budgetEstimate(total):'—')+'</strong></div>'+
+  '<table><thead><tr><th>Etapa</th><th>Diário</th><th>Orçamento total</th><th>Estimativa mensal</th></tr></thead><tbody>'+
+  stages.map((stage,index)=>{
+   const stageRows=rows.filter(row=>row.campaign.lane===index), sum=summarizeBudget(stageRows);
+   const available=stageRows.some(row=>!row.missing||row.daily||row.total);
+   return '<tr><th scope="row">'+stage+'</th><td>'+(available?budgetCurrency.format(sum.daily):'—')+'</td><td>'+(available?budgetCurrency.format(sum.total):'—')+'</td><td>'+(available?budgetEstimate(sum):'—')+'</td></tr>';
+  }).join('')+'</tbody></table><p class="muted">'+budgetNote+'</p>'+(total.missing?'<p class="muted">Há orçamentos pendentes no planejamento.</p>':'')+'</section>';
+}
+function strategyDocument(){
+ const next=(node,type)=>links.filter(edge=>edge.a===node.id&&!edge.orange)
+  .map(edge=>nodes.find(item=>item.id===edge.b)).filter(item=>item&&(!type||item.type===type));
+ const block=(label,...pieces)=>pieces.filter(Boolean).length?'<p><strong>'+label+'</strong> '+pieces.filter(Boolean).map(escape).join(' · ')+'</p>':'';
+ const amount=(value,period)=>value?Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+(period?' · '+period.toLowerCase():''):'';
+ const displayName=node=>node.type==='ad'?adName(node):node.values.Nome||types[node.type][1];
+ const adSection=node=>{
+  const v=node.values;
+  const destinations=next(node).map(destination=>{
+   const value=destination.values;
+   return types[destination.type][1]+(value['Formulário publicado']||value['Formulário instantâneo']||value['Perfil profissional']||value.URL?' — '+(value['Formulário publicado']||value['Formulário instantâneo']||value['Perfil profissional']||value.URL):'');
+  });
+  return '<li><strong>'+escape(displayName(node))+'</strong>'+
+   block('Criativo',v.Formato,v['Nome do criativo'],v.Formato==='Vídeo'&&v['Criar vídeo']?'Vídeo a produzir':'')+
+   block('Chamada',v.Título,v['Botão de chamada para ação']||v.Botão)+block('Legenda',v.Legenda||v['Texto principal'])+
+   block('Destino',...destinations)+'</li>';
+ };
+ const setSection=node=>{
+  const v=node.values, ads=next(node,'ad');
+  return '<section class="doc-set"><h4>'+escape(v.Nome||'Conjunto de anúncios')+'</h4>'+
+   block('Conversão',v['Local da conversão']||v['Tipo de conversão'],v['Meta de desempenho'])+
+   block('Público',v.Localização,v['Idade mínima']?'A partir de '+v['Idade mínima']+' anos':v.Idade,v['Idade máxima']?'Até '+v['Idade máxima']+' anos':'',v.Gênero,v['Direcionamento detalhado'])+
+   block('Programação',v.Início?[v.Início,v['Hora de início']].filter(Boolean).join(' '):'',v['Definir data de término']?[v.Fim,v['Hora de término']].filter(Boolean).join(' '):'')+
+   block('Posicionamentos',v.Posicionamentos)+
+   block('Orçamento do conjunto',parentCampaign(node)?.values['Tipo de orçamento']==='Campanha'?'':amount(v['Valor do orçamento (R$)']||v['Orçamento diário (R$)'],v['Estratégia de orçamento']))+
+   (ads.length?'<ul class="doc-ads">'+ads.map(adSection).join('')+'</ul>':'<p class="muted">Nenhum anúncio vinculado.</p>')+'</section>';
+ };
+ const campaigns=stages.map((_,lane)=>nodes.filter(node=>node.type==='campaign'&&node.lane===lane));
+ const counts=campaigns.map(items=>new Set(items.flatMap(campaign=>next(campaign,'set').flatMap(set=>next(set,'ad').map(ad=>ad.id)))).size);
+ const peak=Math.max(1,...counts);
+ const audienceFlows=links.filter(edge=>edge.orange||types[nodes.find(node=>node.id===edge.a)?.type]?.[2]===2);
+ strategyPanel.innerHTML='<article class="strategy-doc"><div class="doc-header"><p class="muted">'+escape(planClient)+'</p><h1>Estratégia de campanha</h1><p class="doc-intro">Como as campanhas, os públicos e os criativos trabalham juntos ao longo do Funil VIDA.</p></div>'+
+  '<figure class="doc-chart"><figcaption>Anúncios vinculados por etapa</figcaption>'+
+   stages.map((stage,index)=>'<div><span>'+stage+'</span><meter min="0" max="'+peak+'" value="'+counts[index]+'" aria-label="'+stage+'"></meter><strong>'+counts[index]+'</strong></div>').join('')+'</figure>'+
+  financeDocument()+stages.map((stage,lane)=>{
+   const groups=campaigns[lane];
+   const unlinked=nodes.filter(n=>n.lane===lane&&((n.type==='set'&&!parentCampaign(n))||(n.type==='ad'&&!links.some(e=>e.b===n.id&&!e.orange&&nodes.some(source=>source.id===e.a&&source.type==='set')))));
+   const remarketing=audienceFlows.map(edge=>[nodes.find(n=>n.id===edge.a),nodes.find(n=>n.id===edge.b)]).filter(([from,to])=>from&&to&&to.lane===lane);
+   return '<section class="doc-stage" id="doc-stage-'+lane+'"><h2>'+stage+'</h2><p class="doc-intro">'+stageDescriptions[lane]+'</p>'+
+    (groups.length?groups.map(campaign=>{
+     const v=campaign.values, sets=next(campaign,'set');
+     return '<section class="doc-campaign"><h3>'+escape(v.Nome||campaignName(campaign))+'</h3>'+
+      block('Estratégia',v.Estratégia,v['Objetivo Meta'])+
+      block('Orçamento',v['Tipo de orçamento']==='Campanha'?amount(v['Valor do orçamento'],v['Período do orçamento']):v['Tipo de orçamento']==='Conjunto'?'Definido por conjunto':'')+
+      (sets.length?sets.map(setSection).join(''):'<p class="muted">Nenhum conjunto vinculado.</p>')+'</section>';
+    }).join(''):'<p class="muted">Nenhuma campanha planejada nesta etapa.</p>')+
+    (remarketing.length?'<h3>Remarketing</h3><ul>'+remarketing.map(([from,to])=>'<li>'+escape(stages[from.lane]+' · '+displayName(from))+' → '+escape(displayName(to))+'</li>').join('')+'</ul>':'')+
+    (unlinked.length?'<p class="muted">Aguardando vínculo no mapa: '+unlinked.map(node=>escape(displayName(node))).join(', ')+'.</p>':'')+'</section>';
+  }).join('')+'</article>';
+}
+function switchView(showStrategy){
+ find('map-panel').hidden=showStrategy;
+ strategyPanel.hidden=!showStrategy;
+ find('map-view').setAttribute('aria-pressed',String(!showStrategy));
+ find('strategy-view').setAttribute('aria-pressed',String(showStrategy));
+ if(showStrategy)strategyDocument();
+}
+find('map-view').onclick=()=>switchView(false);
+find('strategy-view').onclick=()=>switchView(true);
+
+render();
+}
+</script></html>
