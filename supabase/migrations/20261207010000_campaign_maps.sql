@@ -1,13 +1,13 @@
 create table public.atendhub_campaign_maps (
+  plan_id uuid primary key,
   organization_id uuid not null,
   client_id uuid not null,
   document jsonb not null check (jsonb_typeof(document) = 'object'),
   published_document jsonb,
   revision integer not null default 1,
   updated_at timestamptz not null default now(),
-  primary key (organization_id, client_id),
-  foreign key (client_id, organization_id)
-    references public.atendhub_clients(id, organization_id) on delete cascade
+  foreign key (plan_id, client_id, organization_id)
+    references public.atendhub_campaign_plans(id, client_id, organization_id) on delete cascade
 );
 alter table public.atendhub_campaign_maps enable row level security;
 revoke all on public.atendhub_campaign_maps from public, anon, authenticated;
@@ -34,10 +34,10 @@ begin
   end if;
 
   insert into public.atendhub_production_tasks (
-    id, organization_id, client_id, campaign_map_node_id, vida,
+    id, organization_id, client_id, plan_id, campaign_map_node_id, vida,
     title, brief, kind, stage, priority, created_by
   )
-  select gen_random_uuid(), new.organization_id, new.client_id, (ad->>'id')::uuid,
+  select gen_random_uuid(), new.organization_id, new.client_id, new.plan_id, (ad->>'id')::uuid,
     (array['ATR','INT','DES','ACA'])[(ad->>'lane')::integer + 1],
     left(coalesce(nullif(trim(ad->'values'->>'Nome do criativo'), ''), 'Vídeo do anúncio'), 180),
     left(concat_ws(E'\n\n',

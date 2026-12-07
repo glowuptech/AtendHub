@@ -61,8 +61,15 @@ async function route(request: Request) {
       if (!estimate.success) return json({ error: "Revise a localização e a faixa etária." }, { status: 400 });
       return json(await estimatePlanningAudience(access, account.data, estimate.data));
     }
+    const planId = z.uuid().safeParse(query.get("planId"));
+    if (!planId.success) return json({ error: "Planejamento inválido." }, { status: 400 });
+    const plan = await admin.from("atendhub_campaign_plans").select("id").match({
+      id: planId.data, organization_id: auth.organizationId, client_id: client.data,
+    }).maybeSingle();
+    if (plan.error) throw plan.error;
+    if (!plan.data) return json({ error: "Planejamento indisponível para este cliente." }, { status: 404 });
     const table = admin.from("atendhub_campaign_maps");
-    const scope = { organization_id: auth.organizationId, client_id: client.data };
+    const scope = { plan_id: planId.data, organization_id: auth.organizationId, client_id: client.data };
     if (request.method === "GET") {
       const { data, error } = await table.select("document,revision").match(scope).maybeSingle();
       if (error) throw error;

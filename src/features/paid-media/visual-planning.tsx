@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import type { Client, MediaReport } from "./model";
+import type { Client, MediaReport, Plan } from "./model";
 import { requestMedia } from "./transport";
 
 type FormOption = {
@@ -10,11 +10,12 @@ type FormOption = {
   publishedSlug?: string | null;
 };
 
-export function VisualPlanning({ client, report }: { client: Client; report: MediaReport }) {
+export function VisualPlanning({ client, plan, report }: { client: Client; plan: Plan; report: MediaReport }) {
   const forms = useSWR<FormOption[]>(`/api/forms?clientId=${client.id}`, requestMedia, { revalidateOnFocus: false, revalidateOnReconnect: false });
   if (forms.isLoading) return <p role="status">Carregando formulários do cliente…</p>;
   const context = {
     client,
+    plan: { id: plan.id, name: plan.name },
     canEdit: report.canManage,
     accounts: report.accounts.filter(account => account.clientIds.includes(client.id))
       .map(account => ({ id: account.account_id, name: account.name })),
@@ -24,6 +25,7 @@ export function VisualPlanning({ client, report }: { client: Client; report: Med
   };
   return (
     <iframe
+      key={plan.id}
       title="Planejador visual de campanhas"
       src="/planejador-visual.html"
       style={{ display: "block", width: "100%", height: "min(900px, 85dvh)", border: 0 }}

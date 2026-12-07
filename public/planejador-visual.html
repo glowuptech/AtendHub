@@ -25,7 +25,7 @@ window.addEventListener('message',event=>{
 },{once:true});
 async function boot(context){
  const {client,canEdit,accounts,forms,formsUnavailable}=context;
- const stateUrl='/api/campaign-map?clientId='+encodeURIComponent(client.id);
+ const stateUrl='/api/campaign-map?clientId='+encodeURIComponent(client.id)+'&planId='+encodeURIComponent(context.plan.id);
  const title=document.getElementById('planner-client');
  let loaded;
  try{
