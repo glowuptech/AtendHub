@@ -3,7 +3,6 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { InboxConversation } from "../model";
 import { newArrivals } from "../services/arrival";
-import styles from "./inbox-alerts.module.css";
 
 export function UnreadBadge({
   count,
@@ -13,7 +12,10 @@ export function UnreadBadge({
   label?: string;
 }) {
   return count > 0 ? (
-    <b className={styles.badge} aria-label={count + " " + label}>
+    <b
+      className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs text-primary-foreground"
+      aria-label={count + " " + label}
+    >
       {count > 99 ? "99+" : count}
     </b>
   ) : null;
@@ -167,8 +169,9 @@ export function InboxAlerts({
     }
   }
   return (
-    <details className={styles.root}>
+    <details className="relative">
       <summary
+        className="flex cursor-pointer list-none items-center gap-1 p-1.5"
         aria-label={`Notificações do Inbox, ${unread} mensagens não lidas`}
       >
         <Bell size={18} />
@@ -179,19 +182,26 @@ export function InboxAlerts({
         )}
         <UnreadBadge count={unread} />
       </summary>
-      <div className={styles.panel}>
+      <div className="fixed right-3 top-14 z-[60] grid gap-2.5 rounded-[0.7rem] border border-[var(--border-subtle)] bg-background p-3.5 text-foreground shadow-[0_0.5rem_1.5rem_#20243524] sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:w-[min(17rem,85vw)]">
         <strong>Notificações do Inbox e da fila</strong>
-        <a href="/app/fila">Fila de atendimento · {queue?.length ?? 0} novos</a>
-        <a href="/app/inbox">
+        <a className="cursor-pointer text-left" href="/app/fila">
+          Fila de atendimento · {queue?.length ?? 0} novos
+        </a>
+        <a className="cursor-pointer text-left" href="/app/inbox">
           {unread
             ? `Abrir Inbox · ${unread} não lidas`
             : "Abrir Inbox · nenhuma não lida"}
         </a>
-        <button type="button" onClick={testSound}>
+        <button
+          className="cursor-pointer text-left"
+          type="button"
+          onClick={testSound}
+        >
           {sound && !soundBlocked ? "Testar som" : "Ativar som"}
         </button>
         {sound && (
           <button
+            className="cursor-pointer text-left"
             type="button"
             onClick={() => {
               setSound(false);
@@ -203,7 +213,11 @@ export function InboxAlerts({
             Desativar som
           </button>
         )}
-        <button type="button" onClick={toggleDesktop}>
+        <button
+          className="cursor-pointer text-left"
+          type="button"
+          onClick={toggleDesktop}
+        >
           {desktop
             ? "Desativar avisos do navegador"
             : "Ativar avisos do navegador"}
