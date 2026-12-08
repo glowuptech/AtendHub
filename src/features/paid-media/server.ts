@@ -855,8 +855,9 @@ export function mapPlan(row: PlanRow): Plan {
     revision: row.revision,
   };
 }
-export async function readPlans(auth: Auth, clientId: string) {
-  await clientScope(auth, clientId);
+export async function readPlans(auth: Auth, clientId?: string) {
+  const clientIds = (await clientScope(auth, clientId)).map((c) => c.id);
+  if (!clientIds.length) return [];
   const admin = paidMediaAdmin();
   const rows = await allRows<PlanRow>((a, b) =>
     admin
@@ -865,7 +866,7 @@ export async function readPlans(auth: Auth, clientId: string) {
         "id,client_id,name,starts_on,ends_on,objective,service,audience,stages,status,revision",
       )
       .eq("organization_id", auth.organizationId)
-      .eq("client_id", clientId)
+      .in("client_id", clientIds)
       .order("updated_at", { ascending: false })
       .order("id")
       .range(a, b),
