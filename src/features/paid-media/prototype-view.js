@@ -37,15 +37,11 @@ export function mountReport(root, options) {
     clients = report.clients;
   const stages = ["Visibilidade", "Interesse", "Desejo", "Agendamento"],
     codes = ["ATR", "INT", "DES", "ACA"];
-  const cadastrosOf = (m) =>
-    m.form_leads == null && !m.crmLeads
-      ? null
-      : (m.form_leads ?? 0) + (m.crmLeads ?? 0);
   const toRow = (m, date = "", stage = "") => ({
     date,
     stage,
     spend: m.spend,
-    leads: cadastrosOf(m),
+    leads: m.form_leads ?? null,
     impressions: m.impressions,
     clicks: m.link_clicks,
     profileVisits: m.profile_visits,
@@ -132,7 +128,7 @@ export function mountReport(root, options) {
     [
       "Use principalmente remarketing, com provas sociais e informações relevantes para quem demonstrou interesse. Convide a pessoa a agendar.",
       "leads",
-      "Cadastros",
+      "Cadastros Meta",
       fmt,
       5,
       "mínimo",
@@ -140,7 +136,7 @@ export function mountReport(root, options) {
     [
       "Retome o contato com quem avançou pelo Desejo e ainda não agendou. Esclareça dúvidas e combine um horário. Exclua quem já agendou.",
       "leads",
-      "Cadastros",
+      "Cadastros Meta",
       fmt,
       10,
       "mínimo",
@@ -153,12 +149,12 @@ export function mountReport(root, options) {
       countLine: "profileVisits",
     },
     { bars: "video50", barLabel: "Visualizações de 50%", countLine: null },
-    { bars: "leads", barLabel: "Cadastros", countLine: null },
-    { bars: "leads", barLabel: "Cadastros", countLine: null },
+    { bars: "leads", barLabel: "Cadastros Meta", countLine: null },
+    { bars: "leads", barLabel: "Cadastros Meta", countLine: null },
   ];
   const metrics = [
     ["spend", "Investimento", cash],
-    ["leads", "Cadastros", fmt],
+    ["leads", "Cadastros no AtendHub", fmt],
     ["crm", "Leads atribuídos CRM", fmt],
     ["qualified", "Qualificados CRM", fmt],
     ["appointments", "Agendamentos CRM", fmt],
@@ -386,7 +382,7 @@ export function mountReport(root, options) {
       ["Comparecidos", v.attended],
     ];
     return (
-      '<section class="box conversion"><header class="conv-head"><div><h2>Funil de conversão</h2><p>Todos os cadastros no período, de formulários, pixel e API de conversão</p></div><span class="conv-marker" aria-hidden="true"><i></i><i></i><i></i></span></header><div class="conv-list">' +
+      '<section class="box conversion"><header class="conv-head"><div><h2>Funil de conversão</h2><p>Pessoas únicas registradas no AtendHub no período</p></div><span class="conv-marker" aria-hidden="true"><i></i><i></i><i></i></span></header><div class="conv-list">' +
       levels
         .map(([label, count], i) => {
           const rate = i ? pct(count, levels[i - 1][1]) : "";
@@ -677,6 +673,68 @@ export function mountReport(root, options) {
   const formatDate = (date) => date.split("-").reverse().join("/");
   const weekStart = (date) =>
     dateOffset(date, -((new Date(date).getUTCDay() + 6) % 7));
+  function dailyTable(rs, base) {
+    const allDays = new Map(group(base, "date"));
+    const priorDate = (date) =>
+      new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+    const withRates = (v) =>
+      v && {
+        ...v,
+        cpm: v.impressions ? (v.spend / v.impressions) * 1000 : null,
+        ctr:
+          v.impressions && v.clicks != null
+            ? (100 * v.clicks) / v.impressions
+            : null,
+        cpl: v.leads ? v.spend / v.leads : null,
+      };
+    const percentValue = (n) => n.toFixed(2).replace(".", ",") + "%";
+    const columns = [
+      ["spend", cash, true],
+      ["impressions", fmt],
+      ["cpm", cash, true],
+      ["clicks", fmt],
+      ["ctr", percentValue],
+      ["leads", fmt],
+      ["cpl", cash, true],
+      ["whatsapp", fmt],
+      ["crm", fmt],
+      ["qualified", fmt],
+      ["appointments", fmt],
+      ["cpq", cash, true],
+    ];
+    return table(
+      [
+        "Dia",
+        "Gasto",
+        "Impressões",
+        "CPM",
+        "Cliques no link",
+        "CTR do link",
+        "Cadastros no AtendHub",
+        "CPL",
+        "WhatsApp Meta",
+        "CRM atribuído",
+        "Qualificados",
+        "Agendamentos",
+        "Custo/qualificado",
+      ],
+      group(rs, "date")
+        .reverse()
+        .map(([date, v]) => [
+          date.split("-").reverse().join("/"),
+          ...columns.map(([key, format, lower]) =>
+            dailyComparison(
+              withRates(v),
+              withRates(allDays.get(priorDate(date))),
+              key,
+              format,
+              lower,
+            ),
+          ),
+        ]),
+    );
+  }
+
   function resultsTable(rs, base, weekly = false) {
     const allDays = new Map(group(base, "date"));
     const rows = weekly
@@ -732,7 +790,7 @@ export function mountReport(root, options) {
         "CPM",
         "Cliques no link",
         "CTR do link",
-        "Cadastros",
+        "Cadastros no AtendHub",
         "CPL",
         "WhatsApp Meta",
         "CRM atribuído",
@@ -913,7 +971,7 @@ export function mountReport(root, options) {
           metrics
             .map(([k, l]) => '<option value="' + k + '">' + l + "</option>")
             .join("") +
-          "</select><small>▮ Cadastros · ● Métrica selecionada" +
+          "</select><small>▮ Cadastros no AtendHub · ● Métrica selecionada" +
           (series === "spend" && monthly.goals.spend > 0
             ? " · linha verde: meta diária"
             : "") +
@@ -954,7 +1012,8 @@ export function mountReport(root, options) {
               "CTR do link",
               "CPC",
               "CPM",
-              "CPL",
+              "CPL AtendHub",
+              "Cadastros Meta",
               "Conversas WhatsApp Meta",
               "CRM → agendamento",
             ],
@@ -966,6 +1025,7 @@ export function mountReport(root, options) {
                 cost(total.spend, total.clicks),
                 cash(cpm(total)),
                 cost(total.spend, total.leads),
+                fmt((report.totals ?? []).find(m => m.currency === currency)?.form_leads),
                 fmt(total.whatsapp),
                 pct(total.appointments, total.crm),
               ],
@@ -981,7 +1041,7 @@ export function mountReport(root, options) {
                 [
                   "Cliente",
                   "Investimento",
-                  "Cadastros",
+                  "Cadastros Meta",
                   "Atribuídos CRM",
                   "Qualificados",
                   "Agendamentos",
@@ -1027,8 +1087,8 @@ export function mountReport(root, options) {
         '<div class="spacer">' +
         box(
           "Resultados por dia",
-          '<p class="muted">Comparação com o dia anterior. Em gasto e custo por qualificado, a queda fica verde.</p>' +
-            resultsTable(rs, base),
+          '<p class="muted">Cadastros contabiliza pessoas únicas no AtendHub. As setas comparam com o dia anterior. Em gastos e custos, a queda fica verde.</p>' +
+            dailyTable(rs, base),
         ) +
         "</div>" +
         '<div class="spacer">' +
@@ -1149,7 +1209,8 @@ export function mountReport(root, options) {
           ["Alcance estimado", fmt(options.reach?.[codes[activeVida]])],
           ["Cliques no link", fmt(value.clicks)],
           ["CTR do link", pct(value.clicks, value.impressions)],
-          ["Cadastros", fmt(value.leads)],
+          ["Cadastros Meta", fmt(value.leads)],
+          ["Cadastros atribuídos no CRM", fmt(value.crm)],
           ["CPL", cost(value.spend, value.leads)],
           ["Visitas ao perfil", fmt(value.profileVisits)],
           ["Visualizações de 50% do vídeo ou mais", fmt(value.video50)],

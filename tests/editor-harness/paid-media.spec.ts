@@ -288,12 +288,14 @@ test("mostra os resultados, os recortes da Meta e o limite por conta no resumo",
       json: {
         ...report,
         totals: [{ currency: "BRL", ...results }],
+        leadTotals: { total: 1, withCampaign: 1, withoutCampaign: 0, duplicatesRemoved: 0, daily: [{ day, total: 1 }] },
         daily: [
           {
             currency: "BRL",
             day,
             spend: 270,
             form_leads: 5,
+            cadastros: 1,
             whatsapp_conversations: 1,
           },
         ],
@@ -318,6 +320,9 @@ test("mostra os resultados, os recortes da Meta e o limite por conta no resumo",
   await expect(page.getByRole("heading",{name:"Planejamento do orçamento"})).toBeVisible();
   await page.getByRole("button",{name:"Diário",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Resultados por dia"})).toBeVisible();
+  const daily = page.locator("section.box").filter({ has: page.getByRole("heading", { name: "Resultados por dia" }) });
+  await expect(daily.getByRole("cell").nth(6)).toHaveText("1");
+  await expect(daily.getByRole("cell").nth(7)).toContainText("270,00");
   await page.getByLabel("Período",{exact:true}).selectOption("30");
   expect(
     await page.evaluate(
