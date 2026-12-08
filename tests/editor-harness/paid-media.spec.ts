@@ -471,13 +471,13 @@ test("preserva as dez abas, os gráficos e os pares de módulos do protótipo v1
   const cards = page.locator(".vida-card");
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0).locator(".vida-result > span")).toHaveText([
-    "Visitas ao perfil20", /Custo por visitaR\$\s*5,00/, /InvestimentoR\$\s*100,00/,
+    "Visitas ao perfil20", /Custo por visitaR\$\s*5,00/, /InvestimentoR\$\s*100,00/, /CPMR\$\s*50,00/,
   ]);
   await expect(cards.nth(1).locator(".vida-result > span")).toHaveText([
-    "Visualizações de 50% do vídeo ou mais—", "Custo por visualização de 50%—", "Investimento—",
+    "Visualizações de 50% do vídeo ou mais—", "Custo por visualização de 50%—", "Investimento—", "CPM—",
   ]);
   for (const card of [cards.nth(2), cards.nth(3)]) {
-    await expect(card.locator(".vida-result small")).toHaveText(["Cadastros", "CPL", "Investimento"]);
+    await expect(card.locator(".vida-result small")).toHaveText(["Cadastros", "CPL", "Investimento", "CPM"]);
   }
   await cards.nth(1).click();
   await expect(page.locator("#vidaChart")).toBeVisible();await expect(page.getByRole("heading",{name:"Faturamento atribuído"})).toBeVisible();

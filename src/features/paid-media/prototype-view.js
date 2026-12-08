@@ -1,3 +1,5 @@
+import { cpm, stageResultCostLabel } from "./metrics";
+
 // Presentation and canvas interactions ported from the approved v14 prototype.
 const escapeText = (value) =>
   String(value ?? "").replace(
@@ -941,7 +943,7 @@ export function mountReport(root, options) {
                 fmt(total.clicks),
                 pct(total.clicks, total.impressions),
                 cost(total.spend, total.clicks),
-                cost(total.spend * 1000, total.impressions),
+                cash(cpm(total)),
                 cost(total.spend, total.leads),
                 fmt(total.whatsapp),
                 pct(total.appointments, total.crm),
@@ -1059,12 +1061,14 @@ export function mountReport(root, options) {
             measured(n, k, f) +
             "</b></span>" +
             "<span><small>" +
-            (["Custo por visita", "Custo por visualização de 50%"][i] ?? "CPL") +
+            stageResultCostLabel(codes[i]) +
             "</small><b>" +
             cost(v.spend, v[k]) +
             "</b></span>" +
             "<span><small>Investimento</small><b>" +
             cash(v.spend) +
+            "</b></span><span><small>CPM</small><b>" +
+            cash(cpm(v)) +
             "</b></span></span></button>"
           );
         })
@@ -1112,6 +1116,8 @@ export function mountReport(root, options) {
         '</small><canvas id="vidaChart" tabindex="0" aria-label="Evolução diária da etapa"></canvas><small id="hover" hidden></small></div></section><section class="box"><h2>Indicadores da etapa</h2><div class="vida-metrics">' +
         [
           ["Impressões", fmt(value.impressions)],
+          ["CPM", cash(cpm(value))],
+          ...(activeVida < 2 ? [[stageResultCostLabel(codes[activeVida]), cost(value.spend, value[key])]] : []),
           ["Alcance estimado", fmt(options.reach?.[codes[activeVida]])],
           ["Cliques no link", fmt(value.clicks)],
           ["CTR do link", pct(value.clicks, value.impressions)],
