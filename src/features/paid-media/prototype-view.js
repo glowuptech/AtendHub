@@ -1058,11 +1058,11 @@ export function mountReport(root, options) {
             "</small><b>" +
             measured(n, k, f) +
             "</b></span>" +
-            (i >= 2
-              ? "<span><small>CPL</small><b>" +
-                cost(v.spend, v.leads) +
-                "</b></span>"
-              : "") +
+            "<span><small>" +
+            (["Custo por visita", "Custo por visualização de 50%"][i] ?? "CPL") +
+            "</small><b>" +
+            cost(v.spend, v[k]) +
+            "</b></span>" +
             "<span><small>Investimento</small><b>" +
             cash(v.spend) +
             "</b></span></span></button>"
