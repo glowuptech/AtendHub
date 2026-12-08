@@ -31,6 +31,18 @@ const documentInput = z.object({
   return ids.size === nodes.length && links.every(link => link.a !== link.b && ids.has(link.a) && ids.has(link.b));
 });
 
+const creativeBucket = "campaign-map-creatives";
+const creativeExtensions = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+  "video/mp4": "mp4", "video/webm": "webm",
+} as const;
+const creativeUpload = z.object({
+  mime: z.enum(Object.keys(creativeExtensions) as [keyof typeof creativeExtensions]),
+  size: z.number().int().positive().max(50 * 1024 * 1024),
+});
+const creativeKeys = ["creativeImage", "creativeVideo"] as const;
+const creativePath = /^[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$/;
+
 async function route(request: Request) {
   if (tenantSlug(request.headers.get("host"))) return json({ error: "Use o painel administrativo." }, { status: 403 });
   const auth = await sessionOrganizationContext();
@@ -70,11 +82,45 @@ async function route(request: Request) {
     if (!plan.data) return json({ error: "Planejamento indisponível para este cliente." }, { status: 404 });
     const table = admin.from("atendhub_campaign_maps");
     const scope = { plan_id: planId.data, organization_id: auth.organizationId, client_id: client.data };
+    const prefix = `${auth.organizationId}/${client.data}/${planId.data}/`;
+    const storage = admin.storage.from(creativeBucket);
+    const validPath = (path: string) => path.startsWith(prefix) && creativePath.test(path.slice(prefix.length));
+    if (request.method === "POST" && kind === "creative") {
+      requireAdmin(auth);
+      const input = creativeUpload.safeParse(await request.json().catch(() => null));
+      if (!input.success) return json({ error: "Use JPG, PNG, WebP, MP4 ou WebM de até 50 MB." }, { status: 400 });
+      const path = `${prefix}${crypto.randomUUID()}.${creativeExtensions[input.data.mime]}`;
+      const { data, error } = await storage.createSignedUploadUrl(path);
+      if (error) throw error;
+      return json({ path, uploadUrl: data.signedUrl }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    if (request.method === "GET" && kind === "creative") {
+      const path = query.get("path") ?? "";
+      if (!validPath(path)) return json({ error: "Anexo indisponível neste planejamento." }, { status: 404 });
+      const { data, error } = await storage.createSignedUrl(path, 3600);
+      if (error) throw error;
+      return json({ url: data.signedUrl }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (request.method === "GET") {
       const { data, error } = await table.select("document,revision").match(scope).maybeSingle();
       if (error) throw error;
-      return json(data ?? { document: null, revision: 0 });
+      const document = documentInput.safeParse(data?.document);
+      const paths = new Set<string>();
+      if (document.success) for (const node of document.data.nodes) {
+        if (node.type !== "ad") continue;
+        for (const key of creativeKeys) {
+          const path = node.values[key];
+          if (typeof path === "string" && validPath(path)) paths.add(path);
+        }
+      }
+      const media: Record<string, string> = {};
+      if (paths.size) {
+        const signed = await storage.createSignedUrls([...paths], 3600);
+        for (const item of signed.data ?? []) if (item.path && item.signedUrl) media[item.path] = item.signedUrl;
+      }
+      return json({ ...(data ?? { document: null, revision: 0 }), media }, { headers: { "Cache-Control": "private, no-store" } });
     }
+    if (request.method !== "PUT") return json({ error: "Operação inválida." }, { status: 405 });
     requireAdmin(auth);
     const input = z.object({
       revision: z.number().int().nonnegative(),
@@ -83,6 +129,13 @@ async function route(request: Request) {
     }).safeParse(await request.json().catch(() => null));
     if (!input.success) return json({ error: "Mapa inválido." }, { status: 400 });
     const { revision, document, publish } = input.data;
+    for (const node of document.nodes) for (const key of creativeKeys) {
+      const path = node.values[key];
+      if (path !== undefined && (node.type !== "ad" || typeof path !== "string" || !validPath(path) ||
+          (key === "creativeVideo") !== /\.(mp4|webm)$/.test(path))) {
+        return json({ error: "O anexo não pertence a este planejamento ou tem formato inválido." }, { status: 400 });
+      }
+    }
     const values = {
       document, revision: revision + 1, updated_at: new Date().toISOString(),
       ...(publish ? { published_document: document, published_by: auth.userId } : {}),
@@ -101,4 +154,4 @@ async function route(request: Request) {
   }
 }
 
-export { route as GET, route as PUT };
+export { route as GET, route as PUT, route as POST };
