@@ -187,7 +187,7 @@ export function mountReport(root, options) {
         return [k, values.length ? values.reduce((a, b) => a + b, 0) : null];
       }),
     );
-    return { ...a, cpq: a.appointments ? a.spend / a.appointments : null };
+    return { ...a, cpq: a.appointments && a.spend != null ? a.spend / a.appointments : null };
   };
   const group = (rs, key) => {
     const buckets = new Map();
@@ -634,12 +634,13 @@ export function mountReport(root, options) {
         '%"></i></div><canvas id="goalChart" aria-label="Realizado acumulado e ritmo da meta"></canvas><small id="goalHover">Linha verde: realizado · tracejado: ritmo até a meta mensal.</small>',
     );
   }
-  function dailyComparison(
+  function periodComparison(
     current,
     previous,
     key,
     format,
     lowerIsBetter = false,
+    reference = "ao dia anterior",
   ) {
     const now = current[key],
       old = previous?.[key];
@@ -649,13 +650,13 @@ export function mountReport(root, options) {
     if (!delta)
       return (
         format(now) +
-        ' <span class="day-delta unchanged" title="Igual ao dia anterior" aria-label="Igual ao dia anterior">→</span>'
+        ' <span class="day-delta unchanged" title="Igual '+reference+'" aria-label="Igual '+reference+'">→</span>'
       );
     const positive = lowerIsBetter ? delta < 0 : delta > 0;
     const label =
       (delta > 0 ? "Aumentou " : "Diminuiu ") +
       format(Math.abs(delta)) +
-      " em relação ao dia anterior";
+      " em relação " + reference;
     return (
       format(now) +
       ' <span class="day-delta ' +
@@ -669,19 +670,42 @@ export function mountReport(root, options) {
       "</span>"
     );
   }
-  function dailyTable(rs, base) {
+  const dateOffset = (date, days) =>
+    new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
+  const formatDate = (date) => date.split("-").reverse().join("/");
+  const weekStart = (date) =>
+    dateOffset(date, -((new Date(date).getUTCDay() + 6) % 7));
+  function resultsTable(rs, base, weekly = false) {
     const allDays = new Map(group(base, "date"));
-    const priorDate = (date) =>
-      new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+    const rows = weekly
+      ? [...new Set(rs.map(({ date }) => weekStart(date)))].map((monday) => {
+          const sunday = dateOffset(monday, 6);
+          const start = monday < range.from ? range.from : monday;
+          const end = sunday > range.to ? range.to : sunday;
+          const days = [];
+          for (let date = start; date <= end; date = dateOffset(date, 1)) days.push(date);
+          const current = days.map((date) => allDays.get(date));
+          const previous = days.map((date) => allDays.get(dateOffset(date, -7)));
+          return {
+            date: monday,
+            label: formatDate(start) + " a " + formatDate(end) +
+              (start !== monday || end !== sunday ? " · Parcial" : ""),
+            current: sum(current.filter(Boolean)),
+            previous: current.every(Boolean) && previous.every(Boolean) ? sum(previous) : undefined,
+          };
+        })
+      : group(rs, "date").map(([date, current]) => ({
+          date, label: formatDate(date), current, previous: allDays.get(dateOffset(date, -1)),
+        }));
     const withRates = (v) =>
       v && {
         ...v,
-        cpm: v.impressions ? (v.spend / v.impressions) * 1000 : null,
+        cpm: v.impressions && v.spend != null ? (v.spend / v.impressions) * 1000 : null,
         ctr:
           v.impressions && v.clicks != null
             ? (100 * v.clicks) / v.impressions
             : null,
-        cpl: v.leads ? v.spend / v.leads : null,
+        cpl: v.leads && v.spend != null ? v.spend / v.leads : null,
       };
     const percentValue = (n) => n.toFixed(2).replace(".", ",") + "%";
     const columns = [
@@ -700,7 +724,7 @@ export function mountReport(root, options) {
     ];
     return table(
       [
-        "Dia",
+        weekly ? "Semana" : "Dia",
         "Gasto",
         "Impressões",
         "CPM",
@@ -714,20 +738,17 @@ export function mountReport(root, options) {
         "Agendamentos",
         "Custo/qualificado",
       ],
-      group(rs, "date")
-        .reverse()
-        .map(([date, v]) => [
-          date.split("-").reverse().join("/"),
+      rows.sort((a, b) => b.date.localeCompare(a.date)).map(({ label, current, previous }) => {
+        const value = withRates(current);
+        const baseline = withRates(previous);
+        return [
+          label,
           ...columns.map(([key, format, lower]) =>
-            dailyComparison(
-              withRates(v),
-              withRates(allDays.get(priorDate(date))),
-              key,
-              format,
-              lower,
-            ),
+            periodComparison(value, baseline, key, format, lower,
+              weekly ? "à semana anterior (mesmos dias)" : "ao dia anterior"),
           ),
-        ]),
+        ];
+      }),
     );
   }
   function serviceRevenue(rows) {
@@ -1005,7 +1026,14 @@ export function mountReport(root, options) {
         box(
           "Resultados por dia",
           '<p class="muted">Comparação com o dia anterior. Em gasto e custo por qualificado, a queda fica verde.</p>' +
-            dailyTable(rs, base),
+            resultsTable(rs, base),
+        ) +
+        "</div>" +
+        '<div class="spacer">' +
+        box(
+          "Resultados por semana",
+          '<p class="muted">Semanas de segunda a domingo. As setas comparam os mesmos dias da semana anterior quando há dados para todo o recorte. Em gastos e custos, a queda fica verde.</p>' +
+            resultsTable(rs, base, true),
         ) +
         "</div>";
     if (tab === "Funil VIDA") {
