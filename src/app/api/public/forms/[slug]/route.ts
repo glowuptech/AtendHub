@@ -1,3 +1,4 @@
+import { formMaterialBucket, materialBelongsTo } from "@/features/forms/services/material";
 import { sendFormConversion } from "@/features/forms/services/conversions-api";
 import { loadPublicForm } from "@/features/forms/services/public-form-server";
 import { integrationAdmin } from "@/features/whatsapp/server";
@@ -151,5 +152,13 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
       console.warn("[form-capture] campaign attribution failed", { code: attributionError.code });
     }
   }
-  return NextResponse.json({ ok: true, leadId, complete: parsed.data.complete }, { status: parsed.data.complete ? 201 : 200 });
+  const material = version.completionDownload;
+  let downloadUrl: string | undefined;
+  if (parsed.data.complete && material && materialBelongsTo(material.path, form.organizationId, form.clientId)) {
+    const { data } = await supabase.storage.from(formMaterialBucket).createSignedUrl(
+      material.path, 3600, { download: material.name },
+    );
+    downloadUrl = data?.signedUrl;
+  }
+  return NextResponse.json({ ok: true, leadId, complete: parsed.data.complete, downloadUrl }, { status: parsed.data.complete ? 201 : 200 });
 }

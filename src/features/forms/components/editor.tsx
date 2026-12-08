@@ -38,6 +38,7 @@ import { QuestionOptions } from "./question-options";
 import { SettingsEditor } from "./settings-editor";
 import { EditorAccordion } from "./editor-accordion";
 import { FormInsights } from "./form-insights";
+import { CompletionMaterial } from "./completion-material";
 import { VisualEditor } from "./visual-editor";
 import { commonQuestion, validateRouting } from "../services/routing";
 import {
@@ -700,6 +701,7 @@ export function EditorWorkspace({
                     }
                   />
                 </label>
+                <CompletionMaterial version={version} change={updateVersion} disabled={frozen || saving} />
                 <Badge>
                   Versão {version.number} · {frozen ? "ativa" : "rascunho"}
                 </Badge>
