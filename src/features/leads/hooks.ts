@@ -24,6 +24,8 @@ export type PersistedLead = {
   owner_id: string | null;
   owner_name?: string | null;
   form_id: string | null;
+  form_purpose?: "registration" | "playbook" | null;
+  form_campaign_id?: string | null;
   form_version_id: string | null;
   origin_submission_id: string | null;
   field_values: unknown[];
@@ -77,13 +79,17 @@ export function useLead(leadId: string) {
   >(`/api/leads/${leadId}`, fetcher, { revalidateOnFocus: false });
 }
 
-export function useLeads(
-  params: { clientId?: string | null; search?: string; stage?: string; monitor?: boolean } = {},
-) {
+type LeadFilters = { clientId?: string | null; search?: string; stage?: string; monitor?: boolean; formId?: string; purpose?: string; campaign?: string };
+export function leadQuery(params: LeadFilters) {
   const query = new URLSearchParams();
-  if (params.clientId) query.set("clientId", params.clientId);
-  if (params.search) query.set("search", params.search);
-  if (params.stage && params.stage !== "all") query.set("stage", params.stage);
+  for (const key of ["clientId", "search", "stage", "formId", "purpose", "campaign"] as const) {
+    const value = params[key];
+    if (value && value !== "all") query.set(key, value);
+  }
+  return query;
+}
+export function useLeads(params: LeadFilters = {}) {
+  const query = leadQuery(params);
   const key =
     params.clientId === null
       ? null

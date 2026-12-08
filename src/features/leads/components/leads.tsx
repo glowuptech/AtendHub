@@ -1,9 +1,10 @@
 "use client";
+import useSWR from "swr";
 import { useState } from "react";
 import { LeadCreateDialog } from "./lead-create-dialog";
 import { useDemo } from "@/components/layout/demo-context";
 import { useClients } from "@/features/clients/hooks";
-import { useLeads } from "@/features/leads/hooks";
+import { leadQuery, useLeads } from "@/features/leads/hooks";
 import {
   Heading,
   Card,
@@ -24,7 +25,38 @@ export function Leads() {
   const [search, setSearch] = useState(""),
     [stage, setStage] = useState("all");
   const c = clients?.find((client) => client.id === clientId);
-  const { data: leads = [], error: leadsError, isLoading, mutate } = useLeads({ clientId: c?.id ?? null, search, stage });
+  const [purpose, setPurpose] = useState("");
+  const [form, setForm] = useState({ clientId: "", id: "" });
+  const [campaign, setCampaign] = useState("");
+  const [exportError, setExportError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const filters = { clientId: c?.id ?? null, search, stage, purpose, formId: form.clientId === c?.id ? form.id : "", campaign };
+  const { data: forms = [] } = useSWR<Array<{ id: string; name: string }>>(c ? `/api/forms?clientId=${c.id}` : null, async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Formulários indisponíveis.");
+    return response.json();
+  });
+  const { data: leads = [], error: leadsError, isLoading, mutate } = useLeads(filters);
+  async function exportAudience() {
+    setExporting(true);
+    setExportError("");
+    try {
+      const query = leadQuery(filters);
+      query.set("format", "audience-csv");
+      const response = await fetch(`/api/leads?${query}`);
+      if (!response.ok) throw new Error((await response.json()).error);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "publico-leads.csv";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Não foi possível exportar.");
+    } finally {
+      setExporting(false);
+    }
+  }
   const [dialogOpen, setDialogOpen] = useState(false);
   return (
     <>
@@ -58,10 +90,29 @@ export function Leads() {
             ))}
           </select>
         </label>
+        <label>Tipo de formulário
+          <select value={purpose} onChange={event => setPurpose(event.target.value)}>
+            <option value="">Todos</option><option value="registration">Cadastro</option>
+            <option value="playbook">Playbook / material gratuito</option>
+          </select>
+        </label>
+        <label>Formulário
+          <select value={filters.formId} disabled={!c} onChange={event => setForm({ clientId: c?.id ?? "", id: event.target.value })}>
+            <option value="">Todos</option>
+            {forms.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label>ID da campanha Meta
+          <input value={campaign} inputMode="numeric" maxLength={30} onChange={event => setCampaign(event.target.value.replace(/\D/g, ""))} />
+        </label>
+        <Button variant="outline" disabled={!c || exporting || !leads.length} onClick={() => void exportAudience()}>
+          {exporting ? "Exportando…" : "Exportar público CSV"}
+        </Button>
+        {exportError && <p role="alert">{exportError}</p>}
       </div>
       <Card>
         {!c || clientsLoading || clientsError || leadsError || isLoading ? null : leads.length === 0 ? (
-          search || stage !== "all" ? <Empty title="Nenhum resultado nos filtros" description="Ajuste a busca ou o estágio selecionado." /> : <Empty title="Nenhum lead cadastrado" description="Cadastre o primeiro lead manual deste cliente." />
+          search || stage !== "all" || purpose || filters.formId || campaign ? <Empty title="Nenhum resultado nos filtros" description="Ajuste os filtros selecionados." /> : <Empty title="Nenhum lead cadastrado" description="Cadastre o primeiro lead manual deste cliente." />
         ) : <LeadTable leads={leads} />}
       </Card>
       {dialogOpen && c && <LeadCreateDialog client={c} onClose={() => setDialogOpen(false)} onCreated={() => { void mutate(); }} />}
