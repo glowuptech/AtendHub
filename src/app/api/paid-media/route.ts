@@ -157,6 +157,7 @@ export async function GET(request: Request) {
       if (!month.success) return json({ error: "Mês inválido." }, 400);
       return json(await readGoals(auth, month.data, client?.data));
     }
+    if (kind === "plans" && !rawClient) return json(await readPlans(auth));
     if (kind === "plans" || kind === "phrases") {
       if (!client?.success)
         return json({ error: "Selecione um cliente." }, 400);

@@ -1,3 +1,6 @@
+alter table public.atendhub_campaign_plans
+  add constraint atendhub_campaign_plans_scope_key unique (id, client_id, organization_id);
+
 create table public.atendhub_campaign_maps (
   plan_id uuid primary key,
   organization_id uuid not null,
