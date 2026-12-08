@@ -1,4 +1,5 @@
 "use client";
+import { CompletionMaterial } from "./completion-material";
 import {
   useMemo,
   useRef,
@@ -724,6 +725,7 @@ export function VisualEditor({
           <button onClick={() => select(null)}>Fechar</button>
         </div>
         {selection?.key === END ? (
+          <>
           <label>
             Mensagem de conclusão
             <textarea
@@ -733,6 +735,8 @@ export function VisualEditor({
               }
             />
           </label>
+          <CompletionMaterial version={version} change={patch => commit(graph, all, fields, patch)} disabled={disabled} />
+          </>
         ) : (
           step &&
           field &&

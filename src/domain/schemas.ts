@@ -239,6 +239,12 @@ export const VersionSchema = z.object({
   paths: z.array(PathSchema).max(26).default([]),
   theme: z.enum(["prescrita", "sage"]),
   successMessage: z.string().min(2),
+  purpose: z.enum(["registration", "playbook"]).optional(),
+  completionDownload: z.object({
+    path: z.string().min(1).max(180),
+    name: z.string().min(1).max(150),
+    label: z.string().trim().min(1).max(80),
+  }).optional(),
   destination: z.literal("demo_success"),
 }).refine(v=>v.steps.length>0 || (v.state==="draft" && !!v.visualFlow),{message:"Adicione uma pergunta ao formulário.",path:["steps"]});
 export const FormSchema = z.object({

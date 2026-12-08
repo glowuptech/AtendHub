@@ -56,13 +56,13 @@ const createLeadSchema = z
   });
 
 const select =
-  "id, organization_id, client_id, professional_id, contact_id, name, phone, email, source, capture_status, stage, owner_id, form_id, form_version_id, origin_submission_id, field_values, notes, next_action, idempotency_key, original_captured_at, queue_entered_at, stage_entered_at, created_by_id, created_at, updated_at, assigned_at, claimed_at, first_response_at, client:atendhub_clients!atendhub_leads_client_id_fkey(id,name,operation_id), professional:atendhub_professionals!atendhub_leads_professional_id_fkey(id,name)";
+  "id, organization_id, client_id, professional_id, contact_id, name, phone, email, source, capture_status, stage, owner_id, form_id, form_purpose, form_campaign_id, form_version_id, origin_submission_id, field_values, notes, next_action, idempotency_key, original_captured_at, queue_entered_at, stage_entered_at, created_by_id, created_at, updated_at, assigned_at, claimed_at, first_response_at, client:atendhub_clients!atendhub_leads_client_id_fkey(id,name,operation_id), professional:atendhub_professionals!atendhub_leads_professional_id_fkey(id,name)";
 
 export async function GET(request: Request) {
   const auth = await sessionOrganizationContext();
   if ("error" in auth) return auth.error;
   const url = new URL(request.url);
-  const buildQuery = (columns: string) => {
+  const buildQuery = (columns: string, offset?: number) => {
     const query = auth.supabase
       .from("atendhub_leads")
       .select(columns)
@@ -70,6 +70,12 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false });
     const clientId = url.searchParams.get("clientId");
     const stage = url.searchParams.get("stage");
+    const form = url.searchParams.get("formId");
+    const purpose = url.searchParams.get("purpose");
+    const campaign = url.searchParams.get("campaign");
+    if (form) query.eq("form_id", form);
+    if (purpose) query.eq("form_purpose", purpose);
+    if (campaign) query.eq("form_campaign_id", campaign);
     const search = url.searchParams.get("search")?.trim();
     if (clientId) query.eq("client_id", clientId);
     if (stage && stage !== "all") query.eq("stage", stage);
@@ -77,8 +83,35 @@ export async function GET(request: Request) {
       query.or(
         `name.ilike.%${search}%,phone.ilike.%${search}%,email.ilike.%${search}%`,
       );
+    if (offset !== undefined) query.eq("capture_status", "completed").eq("meta_tracking_declined", false).order("id").range(offset, offset + 499);
     return query.overrideTypes<Array<Record<string, unknown> & { owner_id: string | null }>, { merge: false }>();
   };
+  if (url.searchParams.get("format") === "audience-csv") {
+    if (auth.role !== "super_admin")
+      return NextResponse.json({ error: "Exportação disponível para a gestão." }, { status: 403 });
+    if (!z.uuid().safeParse(url.searchParams.get("clientId")).success)
+      return NextResponse.json({ error: "Selecione um cliente." }, { status: 400 });
+    const contacts = new Set<string>();
+    const csvCell = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+    for (let offset = 0; ; offset += 500) {
+      const batch = await buildQuery("id,email,phone", offset);
+      if (batch.error) return apiError(batch.error, 500);
+      for (const lead of batch.data ?? []) {
+        const raw = String(lead.email ?? "").trim().toLowerCase();
+        const email = /^[a-z0-9][^\s]*@[^\s]+\.[^\s]+$/i.test(raw) ? raw : "";
+        const phone = String(lead.phone ?? "").replace(/\D/g, "");
+        if (email || phone) contacts.add([csvCell(email), csvCell(phone)].join(","));
+      }
+      if (!batch.data || batch.data.length < 500) break;
+    }
+    return new Response("email,phone\r\n" + [...contacts].join("\r\n"), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="publico-leads.csv"',
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   let result = await buildQuery(`qualified_at,${select}`);
   if (
     result.error?.code === "42703" &&
