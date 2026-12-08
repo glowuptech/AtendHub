@@ -7,6 +7,7 @@ import {
 } from "@/domain/schemas";
 import { sessionOrganizationContext } from "@/lib/supabase/organization-session";
 import { validateRouting } from "./routing";
+import { materialBelongsTo } from "./material";
 import { completionMessage } from "./completion";
 import { persistedForm } from "./persisted-form";
 
@@ -36,6 +37,9 @@ export async function saveForm(request: Request, existingId?: string) {
       { error: "Formulário ou versão inválida." },
       { status: 400 },
     );
+  if (version.completionDownload && !materialBelongsTo(version.completionDownload.path, form.organizationId, form.clientId)) {
+    return NextResponse.json({ error: "Anexe um PDF deste cliente." }, { status: 400 });
+  }
   if (publish) {
     try {
       validateRouting(version, form.fields);

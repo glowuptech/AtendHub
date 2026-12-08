@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Id, type FormDefinition } from "@/domain/schemas";
 import {
   standardButtonEvents,
@@ -15,6 +15,7 @@ export function PublicForm({
   form: FormDefinition & { clinicName: string };
 }) {
   const idempotencyKey = useRef<string | null>(null);
+  const [downloadUrl, setDownloadUrl] = useState<string>();
   const version = form.versions[0];
   const { tracking } = settingsOf(version.settings);
   const viewedSession = useRef("");
@@ -118,6 +119,7 @@ export function PublicForm({
             "Não foi possível confirmar o cadastro. Tente novamente.",
         );
       }
+      if (input.complete && typeof result.downloadUrl === "string") setDownloadUrl(result.downloadUrl);
       return result.leadId;
     },
   };
@@ -169,6 +171,7 @@ export function PublicForm({
   return (
     <main ref={page} className="public-page public-form-page">
       <FormWizard
+        downloadUrl={downloadUrl}
         form={form}
         version={version}
         fields={form.fields ?? []}

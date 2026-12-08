@@ -38,6 +38,7 @@ export function FormWizard({
   version,
   fields,
   clinicName,
+  downloadUrl,
   compact = false,
   onBackgroundImageError,
   onBackgroundImageLoad,
@@ -51,6 +52,7 @@ export function FormWizard({
   onBackgroundImageError?: () => void;
   onBackgroundImageLoad?: () => void;
   captureRepository?: WizardCapture;
+  downloadUrl?: string;
 }) {
   const capture = captureRepository;
   const live = Boolean(capture);
@@ -324,6 +326,13 @@ export function FormWizard({
                   {live ? "Cadastro concluído" : "Prévia concluída"}
                 </h2>
                 <p>{version.successMessage}</p>
+                {version.completionDownload && (downloadUrl ? (
+                  <a className="form-material-download" href={downloadUrl} download={version.completionDownload.name}>
+                    {version.completionDownload.label}
+                  </a>
+                ) : live ? <p>Material indisponível para download no momento.</p> : (
+                  <button type="button" disabled>{version.completionDownload.label}</button>
+                ))}
                 <progress
                   max={100}
                   value={100}
