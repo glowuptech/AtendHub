@@ -868,3 +868,25 @@ it("mantém o encerramento manual até o provedor aceitar a mensagem enviada pel
   await db.query("select atendhub_inbox_apply_send_result($1,'sent','manual-return')",[req.rows[0].r.eventId]);
   expect(await state()).toMatchObject({status:"open",stage:"new",owner_id:null,first_response_at:null});
 });
+
+it("reaproveita o lead e a conversa quando a resposta brasileira chega sem o nono dígito", async () => {
+  await admin();
+  await db.exec(await readFile("supabase/migrations/20261208030000_inbox_brazilian_mobile_alias.sql", "utf8"));
+  const original = await ingest({ jid: "5533991112222@s.whatsapp.net", pmid: "mobile-alias-original" });
+  await db.query("update atendhub_leads set source='Formulário de teste' where id=$1", [original.leadId]);
+  const reply = await ingest({ jid: "553391112222@s.whatsapp.net", pmid: "mobile-alias-reply" });
+  expect(reply).toMatchObject({ ok: true, leadId: original.leadId, conversationId: original.conversationId });
+  const result = await db.query("select c.phone, l.source from atendhub_inbox_conversations c join atendhub_leads l on l.id=c.lead_id where c.id=$1", [original.conversationId]);
+  expect(result.rows[0]).toMatchObject({ phone: "553391112222", source: "Formulário de teste" });
+});
+
+it("encaminha para revisão quando a variante do nono dígito encontra mais de um lead", async () => {
+  await admin();
+  await db.query(
+    "insert into atendhub_leads(organization_id, client_id, name, phone) values ($1,$2,'Contato A','5533993334444'), ($1,$2,'Contato B','33993334444')",
+    [ORG, CLIENT_A],
+  );
+  const reply = await ingest({ jid: "553393334444@s.whatsapp.net", pmid: "mobile-alias-ambiguous" });
+  expect(reply).toMatchObject({ ok: false, outcome: "ambiguous_lead" });
+  expect(reply.candidateLeadIds).toHaveLength(2);
+});
