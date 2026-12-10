@@ -432,7 +432,7 @@ test("perfil do cliente usa a mesma faixa de datas na Visão geral e no dashboar
 test("preserva as dez abas, os gráficos e os pares de módulos do protótipo v14", async ({page})=>{
   const errors:string[]=[];
   page.on("pageerror", e=>errors.push(e.message));
-  const metrics={...report.campaigns[0].metrics,form_leads:12,crmLeads:10,appointments:6,confirmed:4,attended:3,video_half:25};
+  const metrics={...report.campaigns[0].metrics,form_leads:12,crmLeads:10,appointments:6,confirmed:4,attended:3,video_half:25,profile_visits:20};
   const sample={...report,campaigns:[{...report.campaigns[0],metrics}],totals:[{...metrics,currency:"BRL"}],
     campaignDays:[{day:"2026-12-03",campaign_id:"100",metrics}],daily:[{day:"2026-12-03",currency:"BRL",spend:100,form_leads:12,bookings:6,attributed:10}],
     sources:[{source:"WhatsApp direto",campaign:"Sem campanha",bookings:2,leads:4}],
@@ -468,7 +468,18 @@ test("preserva as dez abas, os gráficos e os pares de módulos do protótipo v1
   }
   await tabs.getByText("Diário",{exact:true}).click();await expect(page.locator("#chart")).toBeVisible();
   await tabs.getByText("Funil VIDA",{exact:true}).click();
-  await expect(page.locator(".vida-card")).toHaveCount(4);await page.locator(".vida-card").nth(1).click();
+  const cards = page.locator(".vida-card");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0).locator(".vida-result > span")).toHaveText([
+    "Visitas ao perfil20", /Custo por visitaR\$\s*5,00/, /InvestimentoR\$\s*100,00/, /CPMR\$\s*50,00/,
+  ]);
+  await expect(cards.nth(1).locator(".vida-result > span")).toHaveText([
+    "Visualizações de 50% do vídeo ou mais—", "Custo por visualização de 50%—", "Investimento—", "CPM—",
+  ]);
+  for (const card of [cards.nth(2), cards.nth(3)]) {
+    await expect(card.locator(".vida-result small")).toHaveText(["Cadastros", "CPL", "Investimento", "CPM"]);
+  }
+  await cards.nth(1).click();
   await expect(page.locator("#vidaChart")).toBeVisible();await expect(page.getByRole("heading",{name:"Faturamento atribuído"})).toBeVisible();
   await page.getByText("Ver campanhas da etapa →").click();await expect(page.getByLabel("Etapa",{exact:true})).toHaveValue("INT");
   await page.getByLabel("Etapa",{exact:true}).selectOption("all");await page.getByRole("button",{name:"Campanha de teste",exact:true}).click();

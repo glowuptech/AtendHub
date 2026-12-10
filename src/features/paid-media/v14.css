@@ -439,9 +439,10 @@
     margin-top: auto;
     padding-top: 9px;
     border-top: 1px solid #e6e1ef;
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    overflow-wrap: anywhere;
   }
   .vida-result b,
   .vida-metrics b {
