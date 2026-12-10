@@ -483,3 +483,39 @@ test("preserva as dez abas, os gráficos e os pares de módulos do protótipo v1
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("compara semanas parciais pelos mesmos dias e recalcula as taxas", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-08T15:00:00Z"));
+  await page.route("**/api/paid-media?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("kind")) return route.fulfill({ json: {} });
+    const from = params.get("from") ?? "";
+    const to = params.get("to") ?? "";
+    const daily = ([
+      ["2026-11-30", 120, 1000, 100],
+      ["2026-12-01", 80, 1000, 100],
+      ["2026-12-02", 100, 1000, 100],
+      ["2026-12-03", 100, 1000, 100],
+      ["2026-12-04", 100, 1000, 100],
+      ["2026-12-05", 100, 1000, 100],
+      ["2026-12-06", 100, 1000, 100],
+      ["2026-12-07", 50, 1000, 100],
+      ["2026-12-08", 100, 3000, 600],
+    ] as const).filter(([day]) => day >= from && day <= to)
+      .map(([day, spend, impressions, clicks]) => ({ day, currency: "BRL", spend, impressions, clicks }));
+    return route.fulfill({ json: { ...report, daily } });
+  });
+  await page.goto("/tests/editor-harness/index.html?paid-media");
+  await page.getByRole("button", { name: "Diário", exact: true }).click();
+  const weekly = page.locator("section.box").filter({
+    has: page.getByRole("heading", { name: "Resultados por semana" }),
+  });
+  await expect(weekly.getByRole("columnheader")).toHaveCount(13);
+  const latest = weekly.getByRole("row").filter({ hasText: "07/12/2026 a 08/12/2026" });
+  await expect(latest).toContainText("Parcial");
+  await expect(latest.getByRole("cell").nth(1)).toContainText(/150,00.*↓/);
+  await expect(latest.getByRole("cell").nth(1).locator(".better")).toHaveCount(1);
+  await expect(latest.getByRole("cell").nth(3)).toContainText("37,50");
+  await expect(latest.getByRole("cell").nth(5)).toContainText(/17,50%.*↑/);
+  await expect(page.getByRole("heading", { name: "Resultados por dia" })).toBeVisible();
+});
