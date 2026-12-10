@@ -13,6 +13,7 @@
 .view-tabs{display:flex;gap:6px;padding:6px 20px;background:white;border-bottom:1px solid #e4dfef}.view-tabs button[aria-pressed=true]{background:#eee8fb;border-color:#d9c9f7;color:#593ba7;font-weight:650}#map-panel[hidden],#strategy-panel[hidden]{display:none}#strategy-panel{padding:32px 16px 60px}.strategy-doc{max-width:880px;margin:auto;background:white;border:1px solid #e5e0ec;border-radius:14px;padding:clamp(20px,5vw,56px);line-height:1.6}.doc-header h1{font-size:clamp(25px,4vw,36px);margin:0}.doc-header .muted{margin:0 0 4px}.doc-intro{color:#625972}.doc-chart{margin:26px 0;padding:16px 20px;background:#f7f4fc;border-radius:10px}.doc-chart figcaption{font-weight:650;margin-bottom:8px}.doc-chart>div{display:grid;grid-template-columns:110px 1fr 28px;gap:10px;align-items:center}.doc-chart meter{width:100%;height:18px}.doc-chart meter::-webkit-meter-optimum-value{background:#8a65d3}.doc-stage{border-top:1px solid #e5e0ec;padding:24px 0 14px}.doc-stage h2{font-size:22px;margin:0}.doc-stage h3{font-size:15px;text-transform:none;letter-spacing:0;color:inherit}.doc-campaign,.doc-set{margin:14px 0}.doc-set{border-left:2px solid #e8dff6;padding-left:13px}.doc-set h4,.doc-set p,.doc-campaign p{margin:5px 0}.doc-ads{padding-left:19px}.doc-ads li{margin:8px 0;overflow-wrap:anywhere}
 .middle{position:relative}.map-budget{position:absolute;right:14px;bottom:14px;z-index:5;width:min(330px,calc(100% - 28px));max-height:52%;overflow:auto;padding:10px 13px;border:1px solid #e2d9ee;border-radius:10px;background:#fff;box-shadow:0 5px 20px #23173825}.map-budget summary{cursor:pointer;font-weight:650}.map-budget ul{padding:0;list-style:none;margin:6px 0}.map-budget li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee8f3;padding:5px 0;font-size:12px}.map-budget li strong{text-align:right}.budget-highlight{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f0e9fb;color:#4c3583;padding:8px;border-radius:7px;margin-top:8px}.doc-finance{margin:24px 0;overflow:auto}.doc-finance table{width:100%;border-collapse:collapse;min-width:420px}.doc-finance th,.doc-finance td{text-align:left;padding:8px;border-bottom:1px solid #ebe5f2}.map-budget p{margin:5px 0 0}
 .node-summary{display:flex;align-items:flex-start}.node-summary small{min-width:0;flex:1}.attached-media{display:flex;gap:8px;flex-wrap:wrap}.attached-media.thumb{gap:3px;margin:0 8px 8px 0}.creative-preview-button{position:relative;padding:0;overflow:hidden;background:#ede8f4;border-radius:7px}.attached-media.thumb .creative-preview-button{width:33px;height:38px}.creative-preview-button img,.creative-preview-button video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}.creative-play{position:absolute;inset:0;display:grid;place-items:center;color:white;text-shadow:0 1px 5px #000}.attached-media.document{margin:8px 0}.attached-media.document .creative-preview-button,.attached-media.document>video{width:min(180px,100%);max-height:200px;border-radius:8px}.attached-media.document img{object-fit:contain;max-height:200px}#creative-preview{width:min(760px,92vw);max-height:90dvh;overflow:auto}#creative-preview form{text-align:right}#creative-preview-body img,#creative-preview-body video{display:block;max-width:100%;max-height:65dvh;margin:auto}
+#node-dialog.ad-editor{width:min(820px,calc(100vw - 24px))}.ad-step-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:18px 0 6px}.ad-step-nav button{display:flex;align-items:center;gap:7px;justify-content:center;padding:9px 4px;min-width:0;font-weight:650}.ad-step-nav button span{display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#f0eaf7;color:#594091}.ad-step-nav [aria-current=step]{background:#efe8fb;border-color:#b298df;color:#50308f}.ad-step-nav [aria-current=step] span{background:#6746aa;color:white}.ad-step-hint{color:#625972;margin:10px 0 16px}.ad-step-panel{border:1px solid #e5dfef;border-radius:12px;padding:15px;margin:0 0 12px}.ad-step-panel h3{margin:0 0 8px;text-transform:none;letter-spacing:normal;font-size:15px}.ad-step-footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 0}.ad-step-empty{background:#f7f4fb;padding:12px;border-radius:8px}.ad-step-panel[hidden],.ad-step-footer [hidden]{display:none}@media(max-width:540px){.ad-step-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button></header>
 <nav class="view-tabs" aria-label="Visão do planejamento"><button id="map-view" aria-pressed="true">Mapa da campanha</button><button id="strategy-view" aria-pressed="false">Estratégia do cliente</button></nav>
@@ -538,10 +539,27 @@ function creativeSettings(node){
   };
   container.append(row);
  }
- if(canEdit&&node.values.creativeImage){
+ container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
+}
+function animationSettings(node, goToMedia){
+ const container=find('ad-generation');
+ if(!node.values.creativeImage){
+  const hint=document.createElement('p');
+  hint.className='ad-step-empty';
+  hint.textContent='Anexe uma imagem na etapa Mídia para gerar duas animações de três segundos.';
+  container.append(hint);
+  const back=document.createElement('button');
+  back.type='button';back.textContent='Ir para Mídia';back.onclick=goToMedia;
+  container.append(back);
+  return;
+ }
+ container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
+ if(canEdit){
   const animation=document.createElement('section');
   animation.innerHTML='<h3>Animar esta arte</h3><label>Texto de destaque (opcional)<input maxlength="140"></label><button type="button">Gerar duas animações de 3 segundos</button><p class="muted" role="status"></p><div class="attached-media document"></div>';
   const button=animation.querySelector('button'), status=animation.querySelector('p');
+  button.className='primary';
+  animation.querySelector('input').value=node.values['Título']||'';
   button.onclick=async()=>{
    const path=node.values.creativeImage;
    button.disabled=true;status.textContent='Renderizando no n8n…';
@@ -575,22 +593,66 @@ function creativeSettings(node){
   };
   container.append(animation);
  }
- container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
 }
+const adStepByNode=new Map();
+const adSteps=[
+ ['Mídia','Escolha o formato e anexe os arquivos do criativo.'],
+ ['Texto','Defina o direcionamento da arte e o texto do anúncio.'],
+ ['Geração','Transforme a imagem anexada em duas opções de vídeo curto.'],
+ ['Rastreamento','Revise o Pixel e copie os parâmetros da URL.'],
+];
 function adSettings(node){
  const v=node.values;
  const select=(field,items)=>'<label>'+field+'<select data-ad-field="'+field+'"><option value="">Selecionar</option>'+items.map(item=>'<option>'+escape(item)+'</option>').join('')+'</select></label>';
  const area=field=>'<label>'+field+'<textarea data-ad-field="'+field+'"></textarea></label>';
  inspector.insertAdjacentHTML('beforeend',
   '<label for="ad-name">Nome do anúncio</label><div class="name-row"><input id="ad-name" readonly><button id="copy-ad" type="button">Copiar</button></div>'+
-  '<section class="set-section"><h3>Criativo</h3>'+select('Formato',adFormats)+
+  '<section class="ad-step-panel"><h3>Mídia</h3>'+select('Formato',adFormats)+
   '<label>Nome do criativo<input data-ad-field="Nome do criativo"></label><div id="creative-attachments"></div>'+
   '<div id="video-production"><label class="check-row"><input type="checkbox" data-ad-field="Criar vídeo">O vídeo ainda precisa ser criado</label>'+
   '<div id="video-brief"><p class="muted" id="video-production-status">Roteiro e orientações salvos no planejamento.</p>'+area('Roteiro')+area('Orientações para o vídeo')+'</div></div></section>'+
-  '<section class="set-section"><h3>Texto do anúncio</h3>'+area('Legenda')+
+  '<section class="ad-step-panel"><h3>Texto do anúncio</h3>'+area('Direcionamento do criativo')+area('Legenda')+
   '<label>Título<input data-ad-field="Título"></label>'+select('Botão de chamada para ação',['Saiba mais','Cadastre-se','Agendar agora','Enviar mensagem','Comprar agora','Fale conosco'])+'</section>'+
-  '<section class="set-section"><h3>Rastreamento</h3>'+'<label>Pixel<input data-ad-field="Pixel" placeholder="ID do Pixel"></label>'+
+  '<section id="ad-generation" class="ad-step-panel"><h3>Geração de vídeo</h3></section>'+
+  '<section class="ad-step-panel"><h3>Rastreamento</h3>'+'<label>Pixel<input data-ad-field="Pixel" placeholder="ID do Pixel"></label>'+
   '<label for="ad-tracking">Parâmetros da URL</label><div class="name-row"><input id="ad-tracking" readonly><button id="copy-tracking" type="button">Copiar</button></div></section>');
+ const panels=[...inspector.querySelectorAll('.ad-step-panel')];
+ const navigation=document.createElement('nav');
+ navigation.className='ad-step-nav';navigation.setAttribute('aria-label','Etapas do anúncio');
+ const hint=document.createElement('p');hint.className='ad-step-hint';
+ const footer=document.createElement('footer');footer.className='ad-step-footer';
+ const previous=document.createElement('button'), next=document.createElement('button');
+ previous.type='button';previous.textContent='Voltar';
+ next.type='button';next.className='primary';
+ const buttons=adSteps.map(([label],index)=>{
+  const button=document.createElement('button');
+  button.type='button';button.innerHTML='<span>'+(index+1)+'</span>'+label;
+  panels[index].id=panels[index].id||'ad-step-'+index;
+  button.setAttribute('aria-controls',panels[index].id);
+  button.onclick=()=>showStep(index);
+  navigation.append(button);
+  return button;
+ });
+ function showStep(index){
+  adStepByNode.set(node.id,index);
+  panels.forEach((panel,i)=>{panel.hidden=i!==index;});
+  buttons.forEach((button,i)=>{if(i===index)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');});
+  hint.textContent=adSteps[index][1];
+  previous.hidden=index===0;
+  next.textContent=index===adSteps.length-1?'Concluir edição':'Continuar';
+  nodeDialog.scrollTop=0;
+ }
+ previous.onclick=()=>showStep(adStepByNode.get(node.id)-1);
+ next.onclick=()=>{
+  const step=adStepByNode.get(node.id);
+  if(step===adSteps.length-1){nodeDialog.close();return;}
+  showStep(step+1);
+ };
+ footer.append(previous,next);
+ panels[0].before(navigation,hint);
+ inspector.append(footer);
+ animationSettings(node,()=>showStep(0));
+ showStep(adStepByNode.get(node.id)||0);
  creativeSettings(node);
  find('ad-tracking').value=adTracking;
  const refresh=()=>{
@@ -618,6 +680,7 @@ function adSettings(node){
 function settings(){
  const n=nodes.find(item=>item.id===selected);
  if(!n){inspector.innerHTML='<h2>Configurações do nó</h2><p class="muted">Selecione um card para editar.</p>';return;}
+ nodeDialog.classList.toggle('ad-editor',n.type==='ad');
  const [icon,label,,fields]=types[n.type];
  inspector.innerHTML='<h2 id="node-title">'+svg(icon)+' '+label+'</h2><p class="muted">'+stages[n.lane]+'</p>';
  if(n.type==='campaign')campaignSettings(n);
