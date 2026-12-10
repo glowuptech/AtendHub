@@ -36,6 +36,11 @@ export function Leads() {
     if (!response.ok) throw new Error("Formulários indisponíveis.");
     return response.json();
   });
+  const { data: campaigns = [] } = useSWR<Array<{ campaign_id: string; name: string }>>(c ? `/api/leads/campaigns?clientId=${c.id}` : null, async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Campanhas indisponíveis.");
+    return response.json();
+  });
   const { data: leads = [], error: leadsError, isLoading, mutate } = useLeads(filters);
   async function exportAudience() {
     setExporting(true);
@@ -102,8 +107,11 @@ export function Leads() {
             {forms.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <label>ID da campanha Meta
-          <input value={campaign} inputMode="numeric" maxLength={30} onChange={event => setCampaign(event.target.value.replace(/\D/g, ""))} />
+        <label>Campanha Meta
+          <select value={campaign} disabled={!c} onChange={event => setCampaign(event.target.value)}>
+            <option value="">Todas</option>
+            {campaigns.map(item => <option key={item.campaign_id} value={item.campaign_id}>{item.name}</option>)}
+          </select>
         </label>
         <Button variant="outline" disabled={!c || exporting || !leads.length} onClick={() => void exportAudience()}>
           {exporting ? "Exportando…" : "Exportar público CSV"}
