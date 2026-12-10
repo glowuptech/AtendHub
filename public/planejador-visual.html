@@ -67,6 +67,7 @@ const stageCodes=['VIS','INT','DES','AGE'];
 const objectives=['Reconhecimento','Tráfego','Engajamento','Leads','Promoção do app','Vendas'];
 const planClient=client.name;
 function clientDetails(){return {name:client.name,code:client.code,accounts};}
+function brDate(value){const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value||'');return match?match[3]+'/'+match[2]+'/'+match[1]:value||'';}
 function campaignName(node){
  const v=node.values;
  const prefix=v.Prefixo||clientDetails().code;
@@ -203,7 +204,7 @@ function summary(n){
  const line=(label,value)=>'<div>'+label+' <span>'+escape(value||'—')+'</span></div>';
  const section=(title,content)=>'<section><b>'+title+'</b>'+content+'</section>';
  if(n.type==='campaign')return line('Nome:',campaignName(n))+line('Objetivo:',v['Objetivo Meta'])+line('Tipo de orçamento:',v['Tipo de orçamento']);
- if(n.type==='set')return line('Nome:',setName(n))+section('Conversão',line('Local:',v['Local da conversão']||v['Tipo de conversão']))+section('Programação',line('Tipo de anúncio:',v['Tipo de anúncio'])+line('Início:',v['Início']))+section('Público',line('Localização:',v.Localização)+line('Idade:',v.Idade)+line('Gênero:',v.Gênero)+line('Direcionamento:',v['Direcionamento detalhado']))+section('Posicionamento',line('Modo:',v.Posicionamentos));
+ if(n.type==='set')return line('Nome:',setName(n))+section('Conversão',line('Local:',v['Local da conversão']||v['Tipo de conversão']))+section('Programação',line('Tipo de anúncio:',v['Tipo de anúncio'])+line('Início:',brDate(v['Início'])))+section('Público',line('Localização:',v.Localização)+line('Idade:',[v['Idade mínima']&&'a partir de '+v['Idade mínima']+' anos',v['Idade máxima']&&'até '+v['Idade máxima']+' anos'].filter(Boolean).join(', '))+line('Gênero:',v.Gênero)+line('Direcionamento:',v['Direcionamento detalhado']))+section('Posicionamento',line('Modo:',v.Posicionamentos));
  if(n.type==='ad')return line('Nome:',adName(n))+line('Formato:',v.Formato);
  if(types[n.type][2]===2)return line('Público:',v.Nome||v.Evento||v['Lista ou público personalizado']||types[n.type][1])+line('Janela:',v['Janela em dias']?v['Janela em dias']+' dias':null);
  if(n.type==='atend')return line('Formulário:',v['Formulário publicado']||'A vincular');
@@ -692,7 +693,7 @@ function strategyDocument(){
   return '<section class="doc-set"><h4>'+escape(v.Nome||'Conjunto de anúncios')+'</h4>'+
    block('Conversão',v['Local da conversão']||v['Tipo de conversão'],v['Meta de desempenho'])+
    block('Público',v.Localização,v['Idade mínima']?'A partir de '+v['Idade mínima']+' anos':v.Idade,v['Idade máxima']?'Até '+v['Idade máxima']+' anos':'',v.Gênero,v['Direcionamento detalhado'])+
-   block('Programação',v.Início?[v.Início,v['Hora de início']].filter(Boolean).join(' '):'',v['Definir data de término']?[v.Fim,v['Hora de término']].filter(Boolean).join(' '):'')+
+   block('Programação',v.Início?[brDate(v.Início),v['Hora de início']].filter(Boolean).join(' '):'',v['Definir data de término']?[brDate(v.Fim),v['Hora de término']].filter(Boolean).join(' '):'')+
    block('Posicionamentos',v.Posicionamentos)+
    block('Orçamento do conjunto',parentCampaign(node)?.values['Tipo de orçamento']==='Campanha'?'':amount(v['Valor do orçamento (R$)']||v['Orçamento diário (R$)'],v['Estratégia de orçamento']))+
    (ads.length?'<ul class="doc-ads">'+ads.map(adSection).join('')+'</ul>':'<p class="muted">Nenhum anúncio vinculado.</p>')+'</section>';
