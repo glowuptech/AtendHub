@@ -27,8 +27,8 @@ o planejamento. Nenhuma chamada à API de imagem da OpenAI é necessária.
 
 Cadastre o workflow em Configurações → Webhooks → Geração de imagens de
 criativos. O evento creative.image_generation.requested inclui o briefing,
-título, legenda, CTA, proporção, quantidade, brandReferences e
-variationReferences. O array outputs contém index e uploadUrl para cada
+título, legenda, CTA, proporção, count fixo em 4, brandReferences e
+variationReferences. O array outputs sempre contém quatro pares de index e uploadUrl, um para cada
 PNG esperado. Baixe as referências assinadas durante a execução, chame
 o modelo de imagem configurado no n8n e envie cada PNG ao uploadUrl com
 PUT multipart. Responda com {"ok":true} somente após concluir todos os

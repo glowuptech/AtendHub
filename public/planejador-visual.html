@@ -549,12 +549,12 @@ function imageGenerationSettings(node,goToText){
  const container=find('ad-images');
  if(!canEdit)return;
  container.insertAdjacentHTML('beforeend',
-  '<p class="muted">Gere artes a partir do direcionamento e das referências de identidade visual deste cliente.</p>'+
-  '<div class="image-generation-options"><label>Quantidade<select><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>'+
+  '<p class="muted">Cada geração cria quatro artes com o direcionamento e as referências de identidade visual deste cliente.</p>'+
+  '<div class="image-generation-options">'+
   '<label>Proporção<select><option>4:5</option><option>1:1</option><option>9:16</option></select></label></div>'+
-  '<div class="image-generation-actions"><button type="button" class="primary">Gerar imagens</button><button type="button">Variar selecionadas</button><button type="button">Vincular selecionadas</button></div>'+
+  '<div class="image-generation-actions"><button type="button" class="primary">Gerar 4 imagens</button><button type="button">Variar selecionadas</button><button type="button">Vincular selecionadas</button></div>'+
   '<p class="muted" role="status"></p><div class="image-generation-grid"></div>');
- const [count,ratio]=container.querySelectorAll('select');
+ const ratio=container.querySelector('select');
  const [generate,vary,apply]=container.querySelectorAll('button');
  const status=container.querySelector('[role=status]'),grid=container.querySelector('.image-generation-grid');
  const state=generatedImages.get(node.id)||{
@@ -585,7 +585,7 @@ function imageGenerationSettings(node,goToText){
    const {images}=await creativeRequest({kind:'generate-images'},{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({adId:node.id,brief,headline:node.values['Título']||'',caption:node.values.Legenda||node.values['Texto principal']||'',
-     cta:node.values['Botão de chamada para ação']||'',count:Number(count.value),aspectRatio:ratio.value,variations}),
+     cta:node.values['Botão de chamada para ação']||'',aspectRatio:ratio.value,variations}),
    });
    for(const image of images){mediaUrls.set(image.path,image.url);state.images.push(image.path);}
    status.textContent='Selecione até quatro imagens para vincular ao anúncio.';

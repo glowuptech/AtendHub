@@ -34,6 +34,7 @@ const documentInput = z.object({
   return ids.size === nodes.length && links.every(link => link.a !== link.b && ids.has(link.a) && ids.has(link.b));
 });
 
+const imagesPerGeneration = 4;
 const creativeBucket = "campaign-map-creatives";
 const creativeExtensions = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
@@ -96,7 +97,6 @@ async function route(request: Request) {
         headline: z.string().trim().max(200).default(""),
         caption: z.string().trim().max(4000).default(""),
         cta: z.string().trim().max(80).default(""),
-        count: z.number().int().min(1).max(4).default(4),
         aspectRatio: z.enum(["4:5", "1:1", "9:16"]).default("4:5"),
         variations: z.array(z.string().max(220)).max(4).default([]),
       }).safeParse(await request.json().catch(() => null));
@@ -116,7 +116,7 @@ async function route(request: Request) {
         if (signed.error) throw signed.error;
         return { url: signed.data.signedUrl };
       }));
-      const outputs = await Promise.all(Array.from({ length: brief.count }, async (_, index) => {
+      const outputs = await Promise.all(Array.from({ length: imagesPerGeneration }, async (_, index) => {
         const path = `${prefix}${crypto.randomUUID()}.png`;
         const upload = await storage.createSignedUploadUrl(path);
         if (upload.error) throw upload.error;
@@ -128,7 +128,7 @@ async function route(request: Request) {
           method: "POST",
           headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
           body: JSON.stringify({
-            ...brief, requestId, eventType: "creative.image_generation.requested", schemaVersion: 1,
+            ...brief, count: imagesPerGeneration, requestId, eventType: "creative.image_generation.requested", schemaVersion: 1,
             organizationId: auth.organizationId, clientId: client.data, planId: planId.data,
             brandReferences, variationReferences,
             outputs: outputs.map(({ index, uploadUrl }) => ({ index, uploadUrl })),
