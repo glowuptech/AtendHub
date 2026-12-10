@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Card } from "@/components/layout/shared";
 import { Button } from "@/components/ui/button";
+import { BrandReferences } from "./BrandReferences";
 import { onboardingSections } from "./questions";
 
 import { loadOnboarding, type Saved } from "./records";
@@ -17,26 +18,25 @@ export function Interview({
   const { data, error, mutate } = useSWR(url, loadOnboarding, {
     revalidateOnFocus: false,
   });
-  if (error)
-    return (
-      <Card>
-        <p role="alert">{error.message}</p>
-        <Button onClick={() => mutate()}>Tentar novamente</Button>
-      </Card>
-    );
-  if (!data)
-    return (
-      <Card>
-        <p role="status">Carregando entrevista…</p>
-      </Card>
-    );
   return (
-    <Editor
-      initial={data}
-      initialSection={initialSection}
-      url={url}
-      onSaved={(items) => void mutate(items, false)}
-    />
+    <>
+      <BrandReferences key={clientId} clientId={clientId} />
+      {error ? (
+        <Card>
+          <p role="alert">{error.message}</p>
+          <Button onClick={() => mutate()}>Tentar novamente</Button>
+        </Card>
+      ) : data ? (
+        <Editor
+          initial={data}
+          initialSection={initialSection}
+          url={url}
+          onSaved={(items) => void mutate(items, false)}
+        />
+      ) : (
+        <Card><p role="status">Carregando entrevista…</p></Card>
+      )}
+    </>
   );
 }
 

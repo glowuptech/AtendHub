@@ -1,3 +1,4 @@
+import { listBrandReferences } from "@/features/onboarding/brand-references";
 import { destinationUrl } from "@/features/whatsapp/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -103,6 +104,7 @@ async function route(request: Request) {
       if (!webhook) return json({ error: "Cadastre Animação de criativos em Configurações → Webhooks." }, { status: 503 });
       const source = await storage.createSignedUrl(input.data.path, 300);
       if (source.error) return json({ error: "Não foi possível abrir a imagem original." }, { status: 404 });
+      const brandReferences = await listBrandReferences(admin, auth.organizationId, client.data, 300);
       const outputs = await Promise.all(["text-reveal", "subtle-zoom"].map(async (effect) => {
         const path = `${prefix}${crypto.randomUUID()}.mp4`;
         const upload = await storage.createSignedUploadUrl(path);
@@ -117,7 +119,7 @@ async function route(request: Request) {
           body: JSON.stringify({
             requestId, eventType: "creative.animation.requested", schemaVersion: 1, durationSeconds: 3,
             organizationId: auth.organizationId, clientId: client.data, planId: planId.data,
-            sourceUrl: source.data.signedUrl, headline: input.data.headline,
+            sourceUrl: source.data.signedUrl, headline: input.data.headline, brandReferences,
             outputs: outputs.map(({ effect, uploadUrl }) => ({ effect, uploadUrl })),
           }),
           redirect: "error",

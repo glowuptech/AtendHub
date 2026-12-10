@@ -6,7 +6,8 @@ de criativos e clique em Salvar webhooks. O evento creative.animation.requested
 URL cadastrada para a organização e envia o requestId no cabeçalho Idempotency-Key.
 
 O JSON contém requestId, durationSeconds (3), sourceUrl (imagem temporária),
-headline (opcional) e outputs. Cada opção tem effect (text-reveal ou
+headline (opcional), brandReferences (lista de objetos id e url assinada) e outputs.
+As referências vêm do Onboarding do cliente e expiram em cinco minutos. Cada opção tem effect (text-reveal ou
 subtle-zoom) e uploadUrl. Use o renderizador para produzir dois MP4 com
 o enquadramento da arte original. Aplique o texto como camada. Se ele estiver
 vazio, use apenas animação visual.
