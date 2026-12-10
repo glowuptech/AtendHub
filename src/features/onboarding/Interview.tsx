@@ -70,7 +70,7 @@ function Editor({
   const [draft, setDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const answers = draft ?? current?.answers ?? section.questions.map(() => "");
+  const answers = draft ?? section.questions.map((_, i) => current?.answers[i] ?? "");
   useEffect(() => {
     if (!draft) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
