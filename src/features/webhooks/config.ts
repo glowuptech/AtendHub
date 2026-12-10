@@ -1,6 +1,12 @@
 import { z } from "zod";
 export const webhookDestinations = [
   {
+    id: "creativeImageGeneration",
+    title: "Geração de imagens de criativos",
+    description: "Envia ao n8n o briefing do anúncio, a identidade visual do cliente e as imagens selecionadas para variação.",
+    events: ["creative.image_generation.requested"],
+  },
+  {
     id: "creativeAnimation",
     title: "Animação de criativos",
     description: "Envia ao n8n a imagem do anúncio e aguarda o envio das duas animações ao Storage.",
@@ -106,6 +112,7 @@ const url = z
   }, "Informe uma URL HTTPS válida, sem usuário, senha ou fragmento.");
 export const WebhookConfigSchema = z.object({
   creativeAnimation: url.default(""),
+  creativeImageGeneration: url.default(""),
   productionApprovals: url.default(""),
   forms: url,
   whatsappConnection: url,
@@ -120,6 +127,7 @@ export const WebhookConfigSchema = z.object({
 export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
 export const emptyWebhookConfig = (): WebhookConfig => ({
   creativeAnimation: "",
+  creativeImageGeneration: "",
   productionApprovals: "",
   forms: "",
   whatsappConnection: "",

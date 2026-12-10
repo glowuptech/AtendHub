@@ -76,3 +76,31 @@ test("organiza o onboarding em seções e preserva a resposta ao alternar", asyn
   await page.getByRole("button", { name: "Entrevista da clínica", exact: true }).click();
   await expect(answer).toHaveValue("Resposta em rascunho");
 });
+
+test("envia duas referências pela mesma seleção e abre uma prévia ampliada", async ({ page }) => {
+  let uploads = 0;
+  await page.route("**/api/clients/*/onboarding", route => route.fulfill({ json: [] }));
+  await page.route("**/api/clients/*/onboarding/brand-references", route => {
+    if (route.request().method() === "POST") {
+      uploads++;
+      return route.fulfill({ status: 201 });
+    }
+    return route.fulfill({ json: Array.from({ length: uploads }, (_, index) => ({
+      id: String(index), url: "/tests/editor-harness/recognizable-background.png",
+    })) });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page.getByRole("button", { name: "Onboarding", exact: true }).click();
+  await page.getByRole("button", { name: "Identidade visual", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Adicionar imagens" })).toBeEnabled();
+  await page.locator('input[type="file"][multiple]').setInputFiles([
+    "tests/editor-harness/recognizable-background.png",
+    "tests/editor-harness/recognizable-background-replacement.png",
+  ]);
+  await expect(page.getByRole("button", { name: /Ampliar referência/ })).toHaveCount(2);
+  expect(uploads).toBe(2);
+  await page.getByRole("button", { name: "Ampliar referência 2" }).click();
+  await expect(page.getByRole("dialog", { name: "Referência de identidade visual 2" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});

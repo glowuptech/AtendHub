@@ -22,3 +22,19 @@ A API usa o bucket privado do PR #56. Ela gera os caminhos de saída e valida
 o pertencimento da imagem ao planejamento. As URLs assinadas são temporárias.
 O vídeo escolhido vai para o campo de vídeo do anúncio quando o operador salva
 o planejamento. Nenhuma chamada à API de imagem da OpenAI é necessária.
+
+## Gerar imagens
+
+Cadastre o workflow em Configurações → Webhooks → Geração de imagens de
+criativos. O evento creative.image_generation.requested inclui o briefing,
+título, legenda, CTA, proporção, count fixo em 4, brandReferences e
+variationReferences. O array outputs sempre contém quatro pares de index e uploadUrl, um para cada
+PNG esperado. Baixe as referências assinadas durante a execução, chame
+o modelo de imagem configurado no n8n e envie cada PNG ao uploadUrl com
+PUT multipart. Responda com {"ok":true} somente após concluir todos os
+uploads. O AtendHub aguarda até 105 segundos.
+
+A geração do zero usa a identidade visual disponível e o briefing.
+Variar selecionadas envia também as imagens selecionadas da galeria.
+Vincular selecionadas mantém até quatro imagens no anúncio, sendo a
+primeira selecionada a arte principal do card e da animação.

@@ -10,6 +10,7 @@ import { getMetaAccess } from "@/features/paid-media/meta-credentials";
 import { estimatePlanningAudience, MetaError, readPlanningAudiences } from "@/features/paid-media/meta";
 import { identifiers } from "@/features/paid-media/model";
 
+export const maxDuration = 120;
 const json = NextResponse.json;
 const nodeTypes = ["campaign", "set", "ad", "instagram", "landing", "meta", "atend", "profileAudience", "videoAudience", "pixelAudience", "listAudience", "savedAudience"] as const;
 const documentInput = z.object({
@@ -33,6 +34,7 @@ const documentInput = z.object({
   return ids.size === nodes.length && links.every(link => link.a !== link.b && ids.has(link.a) && ids.has(link.b));
 });
 
+const imagesPerGeneration = 4;
 const creativeBucket = "campaign-map-creatives";
 const creativeExtensions = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
@@ -42,7 +44,7 @@ const creativeUpload = z.object({
   mime: z.enum(Object.keys(creativeExtensions) as [keyof typeof creativeExtensions]),
   size: z.number().int().positive().max(50 * 1024 * 1024),
 });
-const creativeKeys = ["creativeImage", "creativeVideo"] as const;
+const creativeKeys = ["creativeImage", "creativeImage2", "creativeImage3", "creativeImage4", "creativeVideo"] as const;
 const creativePath = /^[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$/;
 
 async function route(request: Request) {
@@ -87,6 +89,73 @@ async function route(request: Request) {
     const prefix = `${auth.organizationId}/${client.data}/${planId.data}/`;
     const storage = admin.storage.from(creativeBucket);
     const validPath = (path: string) => path.startsWith(prefix) && creativePath.test(path.slice(prefix.length));
+    if (request.method === "POST" && kind === "generate-images") {
+      requireAdmin(auth);
+      const input = z.object({
+        adId: z.uuid(),
+        brief: z.string().trim().min(1).max(4000),
+        headline: z.string().trim().max(200).default(""),
+        caption: z.string().trim().max(4000).default(""),
+        cta: z.string().trim().max(80).default(""),
+        aspectRatio: z.enum(["4:5", "1:1", "9:16"]).default("4:5"),
+        variations: z.array(z.string().max(220)).max(4).default([]),
+      }).safeParse(await request.json().catch(() => null));
+      if (!input.success || input.data.variations.some(path => !validPath(path) || !/\.(jpg|png|webp)$/.test(path))) {
+        return json({ error: "Revise o direcionamento e as imagens selecionadas." }, { status: 400 });
+      }
+      const { data: settings, error: settingsError } = await admin
+        .from("atendhub_webhook_settings").select("config")
+        .eq("organization_id", auth.organizationId).maybeSingle();
+      if (settingsError) return json({ error: "Não foi possível ler a configuração de Webhooks. Nenhum evento foi enviado ao n8n." }, { status: 503 });
+      const webhook = destinationUrl(settings?.config?.creativeImageGeneration);
+      if (!webhook) return json({ error: "Cadastre Geração de imagens de criativos em Configurações → Webhooks." }, { status: 503 });
+      const { variations, ...brief } = input.data;
+      const brandReferences = await listBrandReferences(admin, auth.organizationId, client.data, 300).catch(() => null);
+      if (!brandReferences) return json({ error: "Não foi possível carregar as referências do Onboarding no Storage. Confira o bucket client-brand-references. Nenhum evento foi enviado ao n8n." }, { status: 503 });
+      const variationReferences = await Promise.all(variations.map(async (path) => {
+        const signed = await storage.createSignedUrl(path, 300);
+        if (signed.error) throw signed.error;
+        return { url: signed.data.signedUrl };
+      })).catch(() => null);
+      if (!variationReferences) return json({ error: "Não foi possível abrir as imagens selecionadas para variação. Nenhum evento foi enviado ao n8n." }, { status: 503 });
+      const outputs = await Promise.all(Array.from({ length: imagesPerGeneration }, async (_, index) => {
+        const path = `${prefix}${crypto.randomUUID()}.png`;
+        const upload = await storage.createSignedUploadUrl(path);
+        if (upload.error) throw upload.error;
+        return { index, path, uploadUrl: upload.data.signedUrl };
+      })).catch(() => null);
+      if (!outputs) return json({ error: "Não foi possível preparar os uploads no Storage. Confira o bucket campaign-map-creatives. Nenhum evento foi enviado ao n8n." }, { status: 503 });
+      const requestId = crypto.randomUUID();
+      try {
+        const response = await fetch(webhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
+          body: JSON.stringify({
+            ...brief, count: imagesPerGeneration, requestId, eventType: "creative.image_generation.requested", schemaVersion: 1,
+            organizationId: auth.organizationId, clientId: client.data, planId: planId.data,
+            brandReferences, variationReferences,
+            outputs: outputs.map(({ index, uploadUrl }) => ({ index, uploadUrl })),
+          }),
+          redirect: "error",
+          signal: AbortSignal.timeout(105_000),
+        });
+        if (!response.ok) {
+          return json({ error: `O n8n respondeu HTTP ${response.status}. Confira a URL de produção e o workflow publicado.` }, { status: 502 });
+        }
+        if ((await response.json().catch(() => null))?.ok !== true) {
+          return json({ error: 'O n8n recebeu o pedido, mas a resposta final deve ser {"ok":true} após os quatro uploads.' }, { status: 502 });
+        }
+      } catch {
+        return json({ error: "Não foi possível receber uma resposta do n8n. Confira a conectividade e as execuções do workflow." }, { status: 502 });
+      }
+      const images = await Promise.all(outputs.map(async ({ path }) => {
+        const signed = await storage.createSignedUrl(path, 3600);
+        if (signed.error) throw signed.error;
+        return { path, url: signed.data.signedUrl };
+      })).catch(() => null);
+      if (!images) return json({ error: "O n8n confirmou a execução, mas os quatro arquivos ainda não estão disponíveis no Storage. Confira os uploads do workflow." }, { status: 502 });
+      return json({ images }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (request.method === "POST" && kind === "animate") {
       requireAdmin(auth);
       const input = z.object({
