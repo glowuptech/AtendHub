@@ -458,6 +458,7 @@ window.fetch = async (input, init) => {
   )
     return original(input, init);
   if (url === "/api/clients") return Response.json(clients);
+  if (/^\/api\/clients\/[^/]+\/onboarding(?:\/brand-references)?$/.test(url)) return original(input, init);
   if (url.startsWith("/api/clients")) return Response.json(clients);
   if (url.startsWith("/api/forms")) {
     const current = JSON.parse(
