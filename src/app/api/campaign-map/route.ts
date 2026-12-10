@@ -1,3 +1,4 @@
+import { destinationUrl } from "@/features/whatsapp/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { tenantSlug } from "@/features/client-domains/model";
@@ -94,9 +95,12 @@ async function route(request: Request) {
       if (!input.success || !validPath(input.data.path) || !/\.(jpg|png|webp)$/.test(input.data.path)) {
         return json({ error: "Selecione uma imagem deste planejamento." }, { status: 400 });
       }
-      const webhook = process.env.N8N_CREATIVE_ANIMATION_WEBHOOK_URL;
-      const token = process.env.N8N_CREATIVE_ANIMATION_WEBHOOK_TOKEN;
-      if (!webhook || !token) return json({ error: "O webhook de animação do n8n ainda não foi configurado." }, { status: 503 });
+      const { data: settings, error: settingsError } = await admin
+        .from("atendhub_webhook_settings").select("config")
+        .eq("organization_id", auth.organizationId).maybeSingle();
+      if (settingsError) throw settingsError;
+      const webhook = destinationUrl(settings?.config?.creativeAnimation);
+      if (!webhook) return json({ error: "Cadastre Animação de criativos em Configurações → Webhooks." }, { status: 503 });
       const source = await storage.createSignedUrl(input.data.path, 300);
       if (source.error) return json({ error: "Não foi possível abrir a imagem original." }, { status: 404 });
       const outputs = await Promise.all(["text-reveal", "subtle-zoom"].map(async (effect) => {
@@ -105,12 +109,14 @@ async function route(request: Request) {
         if (upload.error) throw upload.error;
         return { effect, path, uploadUrl: upload.data.signedUrl };
       }));
+      const requestId = crypto.randomUUID();
       try {
         const response = await fetch(webhook, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
           body: JSON.stringify({
-            requestId: crypto.randomUUID(), durationSeconds: 3,
+            requestId, eventType: "creative.animation.requested", schemaVersion: 1, durationSeconds: 3,
+            organizationId: auth.organizationId, clientId: client.data, planId: planId.data,
             sourceUrl: source.data.signedUrl, headline: input.data.headline,
             outputs: outputs.map(({ effect, uploadUrl }) => ({ effect, uploadUrl })),
           }),

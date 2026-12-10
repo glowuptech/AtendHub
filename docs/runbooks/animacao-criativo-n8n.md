@@ -1,8 +1,9 @@
 # Animar uma arte do Planejador
 
-Configure no servidor do AtendHub as variáveis N8N_CREATIVE_ANIMATION_WEBHOOK_URL
-e N8N_CREATIVE_ANIMATION_WEBHOOK_TOKEN. No n8n, configure o webhook POST para
-validar o mesmo token no cabeçalho Authorization Bearer.
+Cadastre a URL HTTPS do workflow em Configurações → Webhooks → Animação
+de criativos e clique em Salvar webhooks. O evento creative.animation.requested
+é disparado ao clicar em Gerar duas animações no anúncio. O AtendHub usa a
+URL cadastrada para a organização e envia o requestId no cabeçalho Idempotency-Key.
 
 O JSON contém requestId, durationSeconds (3), sourceUrl (imagem temporária),
 headline (opcional) e outputs. Cada opção tem effect (text-reveal ou
