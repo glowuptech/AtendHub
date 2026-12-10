@@ -16,6 +16,7 @@ import { ExternalScheduling } from "./external-scheduling";
 import { PaidMediaWorkspace } from "@/features/paid-media/workspace";
 import { ClientDomainSettings } from "@/features/client-domains/settings";
 import { Diagnosis } from "@/features/onboarding/Diagnosis";
+import { BrandReferences } from "@/features/onboarding/BrandReferences";
 import { Interview } from "@/features/onboarding/Interview";
 import { KnowledgeBase } from "./knowledge-base";
 export { Clients } from "./directory";
@@ -50,6 +51,7 @@ export function ClientProfile({
     );
   const c = clients?.find((client) => client.id === id);
   if (!c) return <Denied />;
+  const hasClinicalInterview = c.vertical !== "legal" && c.category !== "organization";
   return (
     <>
       <Heading
@@ -61,9 +63,8 @@ export function ClientProfile({
         {[
           "Visão geral",
           "Informações",
-          ...(c.vertical !== "legal" && c.category !== "organization"
-            ? ["Onboarding", "Diagnóstico"]
-            : []),
+          "Onboarding",
+          ...(hasClinicalInterview ? ["Diagnóstico"] : []),
           "Base de conhecimento",
           "Leads",
           "Formulários",
@@ -100,7 +101,11 @@ export function ClientProfile({
       ) : tab === "Informações" ? (
         <ClientInformation key={id} client={c} />
       ) : tab === "Onboarding" ? (
-        <Interview key={id} clientId={id} initialSection={section} />
+        hasClinicalInterview ? (
+          <Interview key={id} clientId={id} initialSection={section} />
+        ) : (
+          <BrandReferences key={id} clientId={id} />
+        )
       ) : tab === "Diagnóstico" ? (
         <Diagnosis
           clientId={id}
