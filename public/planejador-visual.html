@@ -12,12 +12,19 @@
 .node .remarketing-port.side-top{top:-8px;bottom:auto}.node .remarketing-port.side-left,.node .remarketing-port.side-right{top:50%;bottom:auto;transform:translateY(-50%)}.node .remarketing-port.side-left{left:-8px}.node .remarketing-port.side-right{left:auto;right:-8px}
 .view-tabs{display:flex;gap:6px;padding:6px 20px;background:white;border-bottom:1px solid #e4dfef}.view-tabs button[aria-pressed=true]{background:#eee8fb;border-color:#d9c9f7;color:#593ba7;font-weight:650}#map-panel[hidden],#strategy-panel[hidden]{display:none}#strategy-panel{padding:32px 16px 60px}.strategy-doc{max-width:880px;margin:auto;background:white;border:1px solid #e5e0ec;border-radius:14px;padding:clamp(20px,5vw,56px);line-height:1.6}.doc-header h1{font-size:clamp(25px,4vw,36px);margin:0}.doc-header .muted{margin:0 0 4px}.doc-intro{color:#625972}.doc-chart{margin:26px 0;padding:16px 20px;background:#f7f4fc;border-radius:10px}.doc-chart figcaption{font-weight:650;margin-bottom:8px}.doc-chart>div{display:grid;grid-template-columns:110px 1fr 28px;gap:10px;align-items:center}.doc-chart meter{width:100%;height:18px}.doc-chart meter::-webkit-meter-optimum-value{background:#8a65d3}.doc-stage{border-top:1px solid #e5e0ec;padding:24px 0 14px}.doc-stage h2{font-size:22px;margin:0}.doc-stage h3{font-size:15px;text-transform:none;letter-spacing:0;color:inherit}.doc-campaign,.doc-set{margin:14px 0}.doc-set{border-left:2px solid #e8dff6;padding-left:13px}.doc-set h4,.doc-set p,.doc-campaign p{margin:5px 0}.doc-ads{padding-left:19px}.doc-ads li{margin:8px 0;overflow-wrap:anywhere}
 .middle{position:relative}.map-budget{position:absolute;right:14px;bottom:14px;z-index:5;width:min(330px,calc(100% - 28px));max-height:52%;overflow:auto;padding:10px 13px;border:1px solid #e2d9ee;border-radius:10px;background:#fff;box-shadow:0 5px 20px #23173825}.map-budget summary{cursor:pointer;font-weight:650}.map-budget ul{padding:0;list-style:none;margin:6px 0}.map-budget li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee8f3;padding:5px 0;font-size:12px}.map-budget li strong{text-align:right}.budget-highlight{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f0e9fb;color:#4c3583;padding:8px;border-radius:7px;margin-top:8px}.doc-finance{margin:24px 0;overflow:auto}.doc-finance table{width:100%;border-collapse:collapse;min-width:420px}.doc-finance th,.doc-finance td{text-align:left;padding:8px;border-bottom:1px solid #ebe5f2}.map-budget p{margin:5px 0 0}
+.node-summary{display:flex;align-items:flex-start}.node-summary small{min-width:0;flex:1}.attached-media{display:flex;gap:8px;flex-wrap:wrap}.attached-media.thumb{gap:3px;margin:0 8px 8px 0}.creative-preview-button{position:relative;padding:0;overflow:hidden;background:#ede8f4;border-radius:7px}.attached-media.thumb .creative-preview-button{width:33px;height:38px}.creative-preview-button img,.creative-preview-button video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}.creative-play{position:absolute;inset:0;display:grid;place-items:center;color:white;text-shadow:0 1px 5px #000}.attached-media.document{margin:8px 0}.attached-media.document .creative-preview-button,.attached-media.document>video{width:min(180px,100%);max-height:200px;border-radius:8px}.attached-media.document img{object-fit:contain;max-height:200px}#creative-preview{width:min(760px,92vw);max-height:90dvh;overflow:auto}#creative-preview form{text-align:right}#creative-preview-body img,#creative-preview-body video{display:block;max-width:100%;max-height:65dvh;margin:auto}
+#node-dialog.ad-editor{width:min(820px,calc(100vw - 24px))}.ad-step-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:18px 0 6px}.ad-step-nav button{display:flex;align-items:center;gap:7px;justify-content:center;padding:9px 4px;min-width:0;font-weight:650}.ad-step-nav button span{display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#f0eaf7;color:#594091}.ad-step-nav [aria-current=step]{background:#efe8fb;border-color:#b298df;color:#50308f}.ad-step-nav [aria-current=step] span{background:#6746aa;color:white}.ad-step-hint{color:#625972;margin:10px 0 16px}.ad-step-panel{border:1px solid #e5dfef;border-radius:12px;padding:15px;margin:0 0 12px}.ad-step-panel h3{margin:0 0 8px;text-transform:none;letter-spacing:normal;font-size:15px}.ad-step-footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 0}.ad-step-empty{background:#f7f4fb;padding:12px;border-radius:8px}.ad-step-panel[hidden],.ad-step-footer [hidden]{display:none}@media(max-width:540px){.ad-step-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button></header>
 <nav class="view-tabs" aria-label="Visão do planejamento"><button id="map-view" aria-pressed="true">Mapa da campanha</button><button id="strategy-view" aria-pressed="false">Estratégia do cliente</button></nav>
 <main id="map-panel"><aside class="library"><h2>Adicionar ao plano</h2><div id="library"></div></aside><section class="middle"><div class="tools"><select id="stage" aria-label="Etapa para adicionar nós"></select><button id="connect" aria-pressed="false">Conectar</button><button id="less" aria-label="Reduzir zoom">−</button><button id="more" aria-label="Aumentar zoom">+</button><button id="home">Início</button><span id="status" class="status" role="status">Arraste o fundo para navegar.</span></div><div id="viewport" class="viewport"><div id="surface"><div id="board" class="board"></div></div></div><details class="map-budget" open><summary>Orçamento do planejamento</summary><div id="map-budget-content"></div></details></section></main>
 <section id="strategy-panel" hidden aria-label="Estratégia do cliente"></section>
 <dialog id="node-dialog" aria-labelledby="node-title"><div class="node-dialog-toolbar"><button id="close-node" type="button" aria-label="Fechar configurações">Fechar ×</button></div><div id="inspector" class="inspector"></div></dialog>
+<dialog id="creative-preview" aria-labelledby="creative-preview-title">
+ <form method="dialog"><button aria-label="Fechar prévia">Fechar ×</button></form>
+ <h2 id="creative-preview-title">Prévia do criativo</h2>
+ <div id="creative-preview-body"></div>
+</dialog>
 <script>
 window.addEventListener('message',event=>{
  if(event.source!==parent||event.origin!==location.origin||!event.data?.client?.id)return;
@@ -38,6 +45,7 @@ async function boot(context){
  }
  title.textContent=client.name;
  let revision=loaded.revision;
+ const mediaUrls=new Map(Object.entries(loaded.media||{}));
 
 const stages=['Visibilidade','Interesse','Desejo','Agendamento'];
 const groups=["Estrutura da campanha","Destinos"];
@@ -67,6 +75,7 @@ const stageCodes=['VIS','INT','DES','AGE'];
 const objectives=['Reconhecimento','Tráfego','Engajamento','Leads','Promoção do app','Vendas'];
 const planClient=client.name;
 function clientDetails(){return {name:client.name,code:client.code,accounts};}
+function brDate(value){const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value||'');return match?match[3]+'/'+match[2]+'/'+match[1]:value||'';}
 function campaignName(node){
  const v=node.values;
  const prefix=v.Prefixo||clientDetails().code;
@@ -203,7 +212,7 @@ function summary(n){
  const line=(label,value)=>'<div>'+label+' <span>'+escape(value||'—')+'</span></div>';
  const section=(title,content)=>'<section><b>'+title+'</b>'+content+'</section>';
  if(n.type==='campaign')return line('Nome:',campaignName(n))+line('Objetivo:',v['Objetivo Meta'])+line('Tipo de orçamento:',v['Tipo de orçamento']);
- if(n.type==='set')return line('Nome:',setName(n))+section('Conversão',line('Local:',v['Local da conversão']||v['Tipo de conversão']))+section('Programação',line('Tipo de anúncio:',v['Tipo de anúncio'])+line('Início:',v['Início']))+section('Público',line('Localização:',v.Localização)+line('Idade:',v.Idade)+line('Gênero:',v.Gênero)+line('Direcionamento:',v['Direcionamento detalhado']))+section('Posicionamento',line('Modo:',v.Posicionamentos));
+ if(n.type==='set')return line('Nome:',setName(n))+section('Conversão',line('Local:',v['Local da conversão']||v['Tipo de conversão']))+section('Programação',line('Tipo de anúncio:',v['Tipo de anúncio'])+line('Início:',brDate(v['Início'])))+section('Público',line('Localização:',v.Localização)+line('Idade:',[v['Idade mínima']&&'a partir de '+v['Idade mínima']+' anos',v['Idade máxima']&&'até '+v['Idade máxima']+' anos'].filter(Boolean).join(', '))+line('Gênero:',v.Gênero)+line('Direcionamento:',v['Direcionamento detalhado']))+section('Posicionamento',line('Modo:',v.Posicionamentos));
  if(n.type==='ad')return line('Nome:',adName(n))+line('Formato:',v.Formato);
  if(types[n.type][2]===2)return line('Público:',v.Nome||v.Evento||v['Lista ou público personalizado']||types[n.type][1])+line('Janela:',v['Janela em dias']?v['Janela em dias']+' dias':null);
  if(n.type==='atend')return line('Formulário:',v['Formulário publicado']||'A vincular');
@@ -227,7 +236,7 @@ function paintBoard(){
  if(!strategyPanel.hidden)strategyDocument();
  board.innerHTML=stages.map((name,index)=>'<div class="lane" style="left:'+(index*laneWidth+12)+'px;width:'+(laneWidth-24)+'px">'+name+'</div>').join('')+'<svg class="edges" width="100%" height="100%" aria-hidden="true"></svg><button class="edge-trash" hidden aria-label="Remover conexão" title="Remover conexão">'+svg('M4 7h16 M9 7V4h6v3 M7 7l1 13h8l1-13 M10 11v5 M14 11v5')+'</button>'+nodes.map(n=>{
   const [icon,label,group]=types[n.type];
-  return '<div tabindex="0" role="button" aria-label="'+escape(label+' '+(n.values.Nome||''))+'" data-node="'+n.id+'" class="node kind'+(group+1)+(selected===n.id?' selected':'')+'" style="left:'+n.x+'px;top:'+n.y+'px"><strong><span class="icon" aria-hidden="true">'+svg(icon)+'</span>'+label+'</strong><small>'+summary(n)+'</small>'+(group!==2?'<button class="port in" data-port="in" aria-label="Entrada"></button><button class="port out" data-port="out" aria-label="Saída"></button>':'')+orangePorts(group)+'</div>';
+  return '<div tabindex="0" role="button" aria-label="'+escape(label+' '+(n.values.Nome||''))+'" data-node="'+n.id+'" class="node kind'+(group+1)+(selected===n.id?' selected':'')+'" style="left:'+n.x+'px;top:'+n.y+'px"><strong><span class="icon" aria-hidden="true">'+svg(icon)+'</span>'+label+'</strong><div class="node-summary"><small>'+summary(n)+'</small>'+(n.type==='ad'?creativeMedia(n,'thumb'):'')+'</div>'+(group!==2?'<button class="port in" data-port="in" aria-label="Entrada"></button><button class="port out" data-port="out" aria-label="Saída"></button>':'')+orangePorts(group)+'</div>';
  }).join('');
  fitBoard();edges();
 }
@@ -447,20 +456,205 @@ function adName(node){
  const format={'Vídeo':'VÍDEO','Imagem':'IMAGEM','Carrossel':'CARROSSEL'}[node.values.Formato]||'FORMATO';
  return '['+['V','I','D','A'][node.lane]+'] [AD'+String(node.adOrder).padStart(2,'0')+'] ['+format+']';
 }
+const mediaKinds={
+ image:{key:'creativeImage',label:'Imagem',mime:'image/jpeg,image/png,image/webp'},
+ video:{key:'creativeVideo',label:'Vídeo',mime:'video/mp4,video/webm'}
+};
+const previewDialog=find('creative-preview');
+previewDialog.addEventListener('close',()=>find('creative-preview-body').replaceChildren());
+function previewMedia(node,kind){
+ const path=node.values[mediaKinds[kind].key];
+ const url=mediaUrls.get(path);
+ if(!url||previewDialog.open)return;
+ find('creative-preview-title').textContent=mediaKinds[kind].label+' · '+adName(node);
+ const element=document.createElement(kind==='image'?'img':'video');
+ if(kind==='image')element.alt='Criativo do anúncio';
+ else {element.controls=true;element.playsInline=true;}
+ element.src=url;
+ find('creative-preview-body').replaceChildren(element);
+ previewDialog.showModal();
+}
+function creativeMedia(node,view){
+ const items=Object.entries(mediaKinds).map(([kind,{key,label}])=>{
+  const url=mediaUrls.get(node.values[key]);
+  if(!url)return '';
+  const image='<img src="'+escape(url)+'" alt="" loading="lazy">';
+  const video='<video src="'+escape(url+'#t=0.1')+'" preload="metadata" playsinline '+(view==='thumb'?'muted':'controls')+'></video>';
+  if(kind==='video'&&view!=='thumb')return video;
+  return '<button type="button" class="creative-preview-button" data-creative-node="'+escape(node.id)+'" data-kind="'+kind+'" aria-label="Ver '+label.toLowerCase()+' do anúncio">'+
+   (kind==='image'?image:video+'<span class="creative-play" aria-hidden="true">▶</span>')+'</button>';
+ }).join('');
+ return items?'<div class="attached-media '+view+'">'+items+'</div>':'';
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-creative-node]');
+ if(!button)return;
+ const node=nodes.find(item=>item.id===button.dataset.creativeNode);
+ if(node)previewMedia(node,button.dataset.kind);
+});
+async function creativeRequest(parameters,options){
+ const response=await fetch(stateUrl+'&'+new URLSearchParams({kind:'creative',...parameters}),options);
+ const result=await response.json();
+ if(!response.ok)throw new Error(result.error);
+ return result;
+}
+function creativeSettings(node){
+ const container=find('creative-attachments');
+ for(const {key,label,mime} of Object.values(mediaKinds)){
+  const row=document.createElement('div');
+  const input=document.createElement('input');
+  input.type='file';input.accept=mime;
+  const field=document.createElement('label');
+  field.textContent=label;field.append(input);
+  const status=document.createElement('p');
+  status.className='muted';status.setAttribute('role','status');
+  row.append(field,status);
+  if(node.values[key]){
+   status.textContent='Arquivo anexado.';
+   const remove=document.createElement('button');
+   remove.type='button';remove.textContent='Remover '+label.toLowerCase();
+   remove.onclick=()=>{delete node.values[key];paintBoard();settings();};
+   if(canEdit)row.append(remove);
+  }
+  input.onchange=async()=>{
+   const file=input.files[0];
+   if(!file)return;
+   input.disabled=true;status.textContent='Enviando '+label.toLowerCase()+'…';
+   try{
+    if(!mime.split(',').includes(file.type))throw new Error('Formato inválido para '+label.toLowerCase()+'.');
+    const {path,uploadUrl}=await creativeRequest({},{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({mime:file.type,size:file.size}),
+    });
+    const body=new FormData();
+    body.set('cacheControl','3600');body.set('',file);
+    const uploaded=await fetch(uploadUrl,{method:'PUT',body});
+    if(!uploaded.ok)throw new Error('Não foi possível enviar o arquivo.');
+    const {url}=await creativeRequest({path});
+    node.values[key]=path;mediaUrls.set(path,url);
+    paintBoard();
+    if(selected===node.id&&nodeDialog.open)settings();
+    notice('Criativo anexado. Salve o planejamento para manter o vínculo.');
+   }catch(error){status.textContent=error.message||'Não foi possível anexar o arquivo.';}
+   finally{input.value='';input.disabled=false;}
+  };
+  container.append(row);
+ }
+ container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
+}
+function animationSettings(node, goToMedia){
+ const container=find('ad-generation');
+ if(!node.values.creativeImage){
+  const hint=document.createElement('p');
+  hint.className='ad-step-empty';
+  hint.textContent='Anexe uma imagem na etapa Mídia para gerar duas animações de três segundos.';
+  container.append(hint);
+  const back=document.createElement('button');
+  back.type='button';back.textContent='Ir para Mídia';back.onclick=goToMedia;
+  container.append(back);
+  return;
+ }
+ container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
+ if(canEdit){
+  const animation=document.createElement('section');
+  animation.innerHTML='<h3>Animar esta arte</h3><label>Texto de destaque (opcional)<input maxlength="140"></label><button type="button">Gerar duas animações de 3 segundos</button><p class="muted" role="status"></p><div class="attached-media document"></div>';
+  const button=animation.querySelector('button'), status=animation.querySelector('p');
+  button.className='primary';
+  animation.querySelector('input').value=node.values['Título']||'';
+  button.onclick=async()=>{
+   const path=node.values.creativeImage;
+   button.disabled=true;status.textContent='Renderizando no n8n…';
+   try{
+    const {variants}=await creativeRequest({kind:'animate'},{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({path,headline:animation.querySelector('input').value}),
+    });
+    if(!animation.isConnected||path!==node.values.creativeImage)return;
+    const gallery=animation.querySelector('.attached-media');
+    gallery.replaceChildren();
+    for(const variant of variants){
+     const option=document.createElement('div');
+     const video=document.createElement('video');
+     video.src=variant.url;video.controls=true;video.playsInline=true;video.preload='metadata';
+     video.style.width='min(170px, 100%)';
+     const use=document.createElement('button');
+     use.type='button';use.textContent=variant.effect==='text-reveal'?'Usar entrada de texto':'Usar zoom suave';
+     use.onclick=()=>{
+      node.values.creativeVideo=variant.path;mediaUrls.set(variant.path,variant.url);
+      paintBoard();status.textContent='Vídeo vinculado. Salve o planejamento para manter a escolha.';
+      const attached=container.querySelector(':scope > .attached-media');
+      attached?.remove();
+      container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
+     };
+     option.append(video,use);gallery.append(option);
+    }
+    status.textContent='Escolha uma opção para vincular ao anúncio.';
+   }catch(error){status.textContent=error.message||'Não foi possível gerar as animações.';}
+   finally{button.disabled=false;}
+  };
+  container.append(animation);
+ }
+}
+const adStepByNode=new Map();
+const adSteps=[
+ ['Mídia','Escolha o formato e anexe os arquivos do criativo.'],
+ ['Texto','Defina o direcionamento da arte e o texto do anúncio.'],
+ ['Geração','Transforme a imagem anexada em duas opções de vídeo curto.'],
+ ['Rastreamento','Revise o Pixel e copie os parâmetros da URL.'],
+];
 function adSettings(node){
  const v=node.values;
  const select=(field,items)=>'<label>'+field+'<select data-ad-field="'+field+'"><option value="">Selecionar</option>'+items.map(item=>'<option>'+escape(item)+'</option>').join('')+'</select></label>';
  const area=field=>'<label>'+field+'<textarea data-ad-field="'+field+'"></textarea></label>';
  inspector.insertAdjacentHTML('beforeend',
   '<label for="ad-name">Nome do anúncio</label><div class="name-row"><input id="ad-name" readonly><button id="copy-ad" type="button">Copiar</button></div>'+
-  '<section class="set-section"><h3>Criativo</h3>'+select('Formato',adFormats)+
-  '<label>Nome do criativo<input data-ad-field="Nome do criativo"></label>'+
+  '<section class="ad-step-panel"><h3>Mídia</h3>'+select('Formato',adFormats)+
+  '<label>Nome do criativo<input data-ad-field="Nome do criativo"></label><div id="creative-attachments"></div>'+
   '<div id="video-production"><label class="check-row"><input type="checkbox" data-ad-field="Criar vídeo">O vídeo ainda precisa ser criado</label>'+
   '<div id="video-brief"><p class="muted" id="video-production-status">Roteiro e orientações salvos no planejamento.</p>'+area('Roteiro')+area('Orientações para o vídeo')+'</div></div></section>'+
-  '<section class="set-section"><h3>Texto do anúncio</h3>'+area('Legenda')+
+  '<section class="ad-step-panel"><h3>Texto do anúncio</h3>'+area('Direcionamento do criativo')+area('Legenda')+
   '<label>Título<input data-ad-field="Título"></label>'+select('Botão de chamada para ação',['Saiba mais','Cadastre-se','Agendar agora','Enviar mensagem','Comprar agora','Fale conosco'])+'</section>'+
-  '<section class="set-section"><h3>Rastreamento</h3>'+'<label>Pixel<input data-ad-field="Pixel" placeholder="ID do Pixel"></label>'+
+  '<section id="ad-generation" class="ad-step-panel"><h3>Geração de vídeo</h3></section>'+
+  '<section class="ad-step-panel"><h3>Rastreamento</h3>'+'<label>Pixel<input data-ad-field="Pixel" placeholder="ID do Pixel"></label>'+
   '<label for="ad-tracking">Parâmetros da URL</label><div class="name-row"><input id="ad-tracking" readonly><button id="copy-tracking" type="button">Copiar</button></div></section>');
+ const panels=[...inspector.querySelectorAll('.ad-step-panel')];
+ const navigation=document.createElement('nav');
+ navigation.className='ad-step-nav';navigation.setAttribute('aria-label','Etapas do anúncio');
+ const hint=document.createElement('p');hint.className='ad-step-hint';
+ const footer=document.createElement('footer');footer.className='ad-step-footer';
+ const previous=document.createElement('button'), next=document.createElement('button');
+ previous.type='button';previous.textContent='Voltar';
+ next.type='button';next.className='primary';
+ const buttons=adSteps.map(([label],index)=>{
+  const button=document.createElement('button');
+  button.type='button';button.innerHTML='<span>'+(index+1)+'</span>'+label;
+  panels[index].id=panels[index].id||'ad-step-'+index;
+  button.setAttribute('aria-controls',panels[index].id);
+  button.onclick=()=>showStep(index);
+  navigation.append(button);
+  return button;
+ });
+ function showStep(index){
+  adStepByNode.set(node.id,index);
+  panels.forEach((panel,i)=>{panel.hidden=i!==index;});
+  buttons.forEach((button,i)=>{if(i===index)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');});
+  hint.textContent=adSteps[index][1];
+  previous.hidden=index===0;
+  next.textContent=index===adSteps.length-1?'Concluir edição':'Continuar';
+  nodeDialog.scrollTop=0;
+ }
+ previous.onclick=()=>showStep(adStepByNode.get(node.id)-1);
+ next.onclick=()=>{
+  const step=adStepByNode.get(node.id);
+  if(step===adSteps.length-1){nodeDialog.close();return;}
+  showStep(step+1);
+ };
+ footer.append(previous,next);
+ panels[0].before(navigation,hint);
+ inspector.append(footer);
+ animationSettings(node,()=>showStep(0));
+ showStep(adStepByNode.get(node.id)||0);
+ creativeSettings(node);
  find('ad-tracking').value=adTracking;
  const refresh=()=>{
   const video=v.Formato==='Vídeo';
@@ -487,6 +681,7 @@ function adSettings(node){
 function settings(){
  const n=nodes.find(item=>item.id===selected);
  if(!n){inspector.innerHTML='<h2>Configurações do nó</h2><p class="muted">Selecione um card para editar.</p>';return;}
+ nodeDialog.classList.toggle('ad-editor',n.type==='ad');
  const [icon,label,,fields]=types[n.type];
  inspector.innerHTML='<h2 id="node-title">'+svg(icon)+' '+label+'</h2><p class="muted">'+stages[n.lane]+'</p>';
  if(n.type==='campaign')campaignSettings(n);
@@ -534,7 +729,7 @@ find('connect').onclick=()=>{if(!canEdit)return;linking=!linking;from=undefined;
 let drag, moved=false;
 viewport.onpointerdown=event=>{
  moved=false;
- if(event.button!==0||event.target.closest('a,.edge,.edge-trash'))return;
+ if(event.button!==0||event.target.closest('a,.edge,.edge-trash,[data-creative-node]'))return;
  const output=canEdit&&event.target.closest('.port.out,.remarketing-port');
  if(output){
   const node=nodes.find(n=>n.id===output.closest('.node').dataset.node);
@@ -596,7 +791,7 @@ board.onpointermove=event=>{
  activeEdge=undefined;board.querySelector('.edge-trash').hidden=true;
 };
 board.onclick=event=>{
- if(event.target.closest('a'))return;
+ if(event.target.closest('a,[data-creative-node]'))return;
  if(moved){moved=false;return;}
  if(event.target.closest('.edge-trash')){if(!canEdit)return;if(activeEdge!==undefined)links.splice(activeEdge,1);activeEdge=undefined;render();notice('Conexão removida.');return;}
  const edge=event.target.closest('[data-edge]');if(edge){positionTrash(Number(edge.dataset.edge));return;}
@@ -685,14 +880,14 @@ function strategyDocument(){
   return '<li><strong>'+escape(displayName(node))+'</strong>'+
    block('Criativo',v.Formato,v['Nome do criativo'],v.Formato==='Vídeo'&&v['Criar vídeo']?'Vídeo a produzir':'')+
    block('Chamada',v.Título,v['Botão de chamada para ação']||v.Botão)+block('Legenda',v.Legenda||v['Texto principal'])+
-   block('Destino',...destinations)+'</li>';
+   block('Destino',...destinations)+creativeMedia(node,'document')+'</li>';
  };
  const setSection=node=>{
   const v=node.values, ads=next(node,'ad');
   return '<section class="doc-set"><h4>'+escape(v.Nome||'Conjunto de anúncios')+'</h4>'+
    block('Conversão',v['Local da conversão']||v['Tipo de conversão'],v['Meta de desempenho'])+
    block('Público',v.Localização,v['Idade mínima']?'A partir de '+v['Idade mínima']+' anos':v.Idade,v['Idade máxima']?'Até '+v['Idade máxima']+' anos':'',v.Gênero,v['Direcionamento detalhado'])+
-   block('Programação',v.Início?[v.Início,v['Hora de início']].filter(Boolean).join(' '):'',v['Definir data de término']?[v.Fim,v['Hora de término']].filter(Boolean).join(' '):'')+
+   block('Programação',v.Início?[brDate(v.Início),v['Hora de início']].filter(Boolean).join(' '):'',v['Definir data de término']?[brDate(v.Fim),v['Hora de término']].filter(Boolean).join(' '):'')+
    block('Posicionamentos',v.Posicionamentos)+
    block('Orçamento do conjunto',parentCampaign(node)?.values['Tipo de orçamento']==='Campanha'?'':amount(v['Valor do orçamento (R$)']||v['Orçamento diário (R$)'],v['Estratégia de orçamento']))+
    (ads.length?'<ul class="doc-ads">'+ads.map(adSection).join('')+'</ul>':'<p class="muted">Nenhum anúncio vinculado.</p>')+'</section>';

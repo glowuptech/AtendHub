@@ -10,9 +10,11 @@ export async function GET(_: Request, context: Context) {
     .from(table)
     .select("section, answers, revision")
     .eq("client_id", a.clientId);
-  return error
-    ? fail("Não foi possível carregar a entrevista.", 500)
-    : NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
+  if (error?.code === "42P01" || error?.code === "PGRST205") {
+    return fail("A tabela de onboarding ainda não está disponível. Confira as migrações do Supabase.", 503);
+  }
+  if (error) return fail("Não foi possível carregar a entrevista.", 500);
+  return NextResponse.json(data ?? [], { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PUT(request: Request, context: Context) {

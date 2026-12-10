@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { makePersistedPathForm } from "../editor-harness/path-fixture";
 
 const mocks = vi.hoisted(() => ({
+  storage: { from: vi.fn() },
   from: vi.fn(),
   rpc: vi.fn(),
   tenant: vi.fn(),
@@ -176,4 +177,32 @@ it("registra o contato inicial na fila de recuperação somente com WhatsApp vá
   }));
   expect((await POST(request({...body,phone:"11"}),ctx)).status).toBe(422);
   expect(mocks.rpc).toHaveBeenCalledTimes(1);
+});
+
+it("assina o PDF privado apenas depois de gravar o cadastro completo", async () => {
+  const [router, morning, , common] = version.steps;
+  const path = `${form.organizationId}/${form.clientId}/${crypto.randomUUID()}.pdf`;
+  const material = { path, name: "playbook.pdf", label: "Baixar playbook" };
+  const previous = version.completionDownload;
+  version.completionDownload = material;
+  const createSignedUrl = vi.fn().mockResolvedValue({ data: { signedUrl: "https://storage.example/signed" } });
+  mocks.storage.from.mockReturnValue({ createSignedUrl });
+  mocks.rpc.mockResolvedValue({ data: crypto.randomUUID() });
+  const body = {
+    sessionId: "visit", versionId: version.id, idempotencyKey: crypto.randomUUID(),
+    contacts: { name: "Paciente Teste", phone: "11999990000", email: "" },
+    answers: { [router.question.id]: "morning", [morning.question.id]: "Resposta", [common.question.id]: true },
+  };
+  try {
+    const partial = await POST(request({ ...body, complete: false }), ctx);
+    expect(partial.status).toBe(200);
+    expect((await partial.json()).downloadUrl).toBeUndefined();
+    expect(createSignedUrl).not.toHaveBeenCalled();
+    const complete = await POST(request({ ...body, complete: true }), ctx);
+    expect(complete.status).toBe(201);
+    expect((await complete.json()).downloadUrl).toBe("https://storage.example/signed");
+    expect(createSignedUrl).toHaveBeenCalledWith(path, 3600, { download: "playbook.pdf" });
+  } finally {
+    version.completionDownload = previous;
+  }
 });

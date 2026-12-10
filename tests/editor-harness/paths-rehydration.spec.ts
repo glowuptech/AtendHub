@@ -257,3 +257,38 @@ test("editor mantém os eventos da apresentação e de retorno ao editar uma pub
   await expect(page.getByRole("checkbox", {name:/Enviar EtapaFormulario/})).toBeChecked();
   await expect(page.getByText(`acao=avancar-pergunta-${v.steps[0].id}`, {exact:true})).toBeVisible();
 });
+
+test("mostra o download do playbook só após o cadastro confirmado", async ({ page }) => {
+  const form = makePersistedPathForm("snapshot");
+  const version = form.versions[0];
+  const settings = settingsOf(version.settings);
+  version.settings = settings;
+  version.steps = [version.steps[0]];
+  version.purpose = "playbook";
+  version.completionDownload = { path: "fixture/playbook.pdf", name: "playbook.pdf", label: "Baixar playbook" };
+  for (const key of ["name", "email", "phone"] as const) {
+    settings.contacts[key] = { ...settings.contacts[key], enabled: false };
+  }
+  await page.addInitScript(fixture => {
+    localStorage.setItem("public-test-form", JSON.stringify(fixture));
+  }, { ...form, clinicName: "Clínica" });
+  let submissions = 0;
+  await page.route("**/api/public/forms/*", route => {
+    const input = route.request().postDataJSON();
+    if (input.eventType) return route.fulfill({ json: { ok: true } });
+    submissions++;
+    return submissions === 1
+      ? route.fulfill({ status: 409, json: { error: "Tente novamente." } })
+      : route.fulfill({ json: { ok: true, complete: true, leadId: crypto.randomUUID(), downloadUrl: "https://storage.example/playbook.pdf?token=teste" } });
+  });
+  await page.goto("/tests/editor-harness/index.html?public-form");
+  const download = page.getByRole("link", { name: "Baixar playbook" });
+  await expect(download).toHaveCount(0);
+  await page.getByRole("radio", { name: "Manhã" }).check();
+  await page.getByRole("button", { name: "Enviar cadastro" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Tente novamente.");
+  await expect(download).toHaveCount(0);
+  await page.getByRole("button", { name: "Enviar cadastro" }).click();
+  await expect(download).toHaveAttribute("download", "playbook.pdf");
+  await expect(download).toHaveAttribute("href", "https://storage.example/playbook.pdf?token=teste");
+});

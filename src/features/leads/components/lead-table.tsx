@@ -35,6 +35,7 @@ export function LeadTable({ leads }: { leads: TableLead[] }) {
                   <span>
                     {l.name}
                     <small>{l.source}</small>
+                    {"form_purpose" in l && l.form_purpose === "playbook" && <small>Playbook / material gratuito</small>}
                     {captureStatus !== "completed" && (
                       <small>
                         {captureStatus === "incomplete"

@@ -26,8 +26,9 @@ export function VisualPlanning({
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
   });
+  const clientCode = report.clients.find((item) => item.id === client.id)?.code ?? client.code ?? null;
   const context = {
-    client,
+    client: { ...client, code: clientCode },
     plan: { id: plan.id, name: plan.name },
     canEdit: report.canManage,
     accounts: report.accounts

@@ -60,3 +60,19 @@ test("agenda real e acessos com revelação explícita de senha", async ({
     page.getByRole("heading", { name: "Recepção", exact: true }),
   ).toHaveCount(0);
 });
+
+test("organiza o onboarding em seções e preserva a resposta ao alternar", async ({ page }) => {
+  await page.route("**/api/clients/*/onboarding", route => route.fulfill({ json: [] }));
+  await page.route("**/api/clients/*/onboarding/brand-references", route => route.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page.getByRole("button", { name: "Onboarding", exact: true }).click();
+  const interview = page.getByRole("region", { name: "Entrevista da clínica" });
+  const answer = interview.locator("textarea").first();
+  await answer.fill("Resposta em rascunho");
+  await expect(page.getByText("Referências de identidade visual")).toHaveCount(0);
+  await page.getByRole("button", { name: "Identidade visual", exact: true }).click();
+  await expect(page.getByText("Referências de identidade visual")).toBeVisible();
+  await expect(answer).toBeHidden();
+  await page.getByRole("button", { name: "Entrevista da clínica", exact: true }).click();
+  await expect(answer).toHaveValue("Resposta em rascunho");
+});

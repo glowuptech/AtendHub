@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Card } from "@/components/layout/shared";
 import { Button } from "@/components/ui/button";
+import { BrandReferences } from "./BrandReferences";
 import { onboardingSections } from "./questions";
 
 import { loadOnboarding, type Saved } from "./records";
@@ -13,30 +14,50 @@ export function Interview({
   clientId: string;
   initialSection?: string;
 }) {
+  const [view, setView] = useState<"interview" | "identity">("interview");
+  const [identityOpened, setIdentityOpened] = useState(false);
   const url = `/api/clients/${clientId}/onboarding`;
   const { data, error, mutate } = useSWR(url, loadOnboarding, {
     revalidateOnFocus: false,
   });
-  if (error)
-    return (
-      <Card>
-        <p role="alert">{error.message}</p>
-        <Button onClick={() => mutate()}>Tentar novamente</Button>
-      </Card>
-    );
-  if (!data)
-    return (
-      <Card>
-        <p role="status">Carregando entrevista…</p>
-      </Card>
-    );
   return (
-    <Editor
-      initial={data}
-      initialSection={initialSection}
-      url={url}
-      onSaved={(items) => void mutate(items, false)}
-    />
+    <>
+      <nav className="tabs" aria-label="Seções do onboarding">
+        <Button type="button" variant={view === "interview" ? "default" : "ghost"}
+          aria-pressed={view === "interview"} aria-controls="onboarding-interview"
+          onClick={() => setView("interview")}>
+          Entrevista da clínica
+        </Button>
+        <Button type="button" variant={view === "identity" ? "default" : "ghost"}
+          aria-pressed={view === "identity"} aria-controls="onboarding-identity"
+          onClick={() => {
+            setIdentityOpened(true);
+            setView("identity");
+          }}>
+          Identidade visual
+        </Button>
+      </nav>
+      <section id="onboarding-interview" aria-label="Entrevista da clínica" hidden={view !== "interview"}>
+        {error ? (
+          <Card>
+            <p role="alert">{error.message}</p>
+            <Button onClick={() => mutate()}>Tentar novamente</Button>
+          </Card>
+        ) : data ? (
+          <Editor
+            initial={data}
+            initialSection={initialSection}
+            url={url}
+            onSaved={(items) => void mutate(items, false)}
+          />
+        ) : (
+          <Card><p role="status">Carregando entrevista…</p></Card>
+        )}
+      </section>
+      <section id="onboarding-identity" aria-label="Identidade visual" hidden={view !== "identity"}>
+        {identityOpened && <BrandReferences key={clientId} clientId={clientId} />}
+      </section>
+    </>
   );
 }
 
@@ -70,7 +91,7 @@ function Editor({
   const [draft, setDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const answers = draft ?? current?.answers ?? section.questions.map(() => "");
+  const answers = draft ?? section.questions.map((_, i) => current?.answers[i] ?? "");
   useEffect(() => {
     if (!draft) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
