@@ -538,6 +538,43 @@ function creativeSettings(node){
   };
   container.append(row);
  }
+ if(canEdit&&node.values.creativeImage){
+  const animation=document.createElement('section');
+  animation.innerHTML='<h3>Animar esta arte</h3><label>Texto de destaque (opcional)<input maxlength="140"></label><button type="button">Gerar duas animações de 3 segundos</button><p class="muted" role="status"></p><div class="attached-media document"></div>';
+  const button=animation.querySelector('button'), status=animation.querySelector('p');
+  button.onclick=async()=>{
+   const path=node.values.creativeImage;
+   button.disabled=true;status.textContent='Renderizando no n8n…';
+   try{
+    const {variants}=await creativeRequest({kind:'animate'},{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({path,headline:animation.querySelector('input').value}),
+    });
+    if(!animation.isConnected||path!==node.values.creativeImage)return;
+    const gallery=animation.querySelector('.attached-media');
+    gallery.replaceChildren();
+    for(const variant of variants){
+     const option=document.createElement('div');
+     const video=document.createElement('video');
+     video.src=variant.url;video.controls=true;video.playsInline=true;video.preload='metadata';
+     video.style.width='min(170px, 100%)';
+     const use=document.createElement('button');
+     use.type='button';use.textContent=variant.effect==='text-reveal'?'Usar entrada de texto':'Usar zoom suave';
+     use.onclick=()=>{
+      node.values.creativeVideo=variant.path;mediaUrls.set(variant.path,variant.url);
+      paintBoard();status.textContent='Vídeo vinculado. Salve o planejamento para manter a escolha.';
+      const attached=container.querySelector(':scope > .attached-media');
+      attached?.remove();
+      container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
+     };
+     option.append(video,use);gallery.append(option);
+    }
+    status.textContent='Escolha uma opção para vincular ao anúncio.';
+   }catch(error){status.textContent=error.message||'Não foi possível gerar as animações.';}
+   finally{button.disabled=false;}
+  };
+  container.append(animation);
+ }
  container.insertAdjacentHTML('beforeend',creativeMedia(node,'document'));
 }
 function adSettings(node){

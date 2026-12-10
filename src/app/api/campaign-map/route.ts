@@ -85,6 +85,49 @@ async function route(request: Request) {
     const prefix = `${auth.organizationId}/${client.data}/${planId.data}/`;
     const storage = admin.storage.from(creativeBucket);
     const validPath = (path: string) => path.startsWith(prefix) && creativePath.test(path.slice(prefix.length));
+    if (request.method === "POST" && kind === "animate") {
+      requireAdmin(auth);
+      const input = z.object({
+        path: z.string().max(220),
+        headline: z.string().trim().max(140).default(""),
+      }).safeParse(await request.json().catch(() => null));
+      if (!input.success || !validPath(input.data.path) || !/\.(jpg|png|webp)$/.test(input.data.path)) {
+        return json({ error: "Selecione uma imagem deste planejamento." }, { status: 400 });
+      }
+      const webhook = process.env.N8N_CREATIVE_ANIMATION_WEBHOOK_URL;
+      const token = process.env.N8N_CREATIVE_ANIMATION_WEBHOOK_TOKEN;
+      if (!webhook || !token) return json({ error: "O webhook de animação do n8n ainda não foi configurado." }, { status: 503 });
+      const source = await storage.createSignedUrl(input.data.path, 300);
+      if (source.error) return json({ error: "Não foi possível abrir a imagem original." }, { status: 404 });
+      const outputs = await Promise.all(["text-reveal", "subtle-zoom"].map(async (effect) => {
+        const path = `${prefix}${crypto.randomUUID()}.mp4`;
+        const upload = await storage.createSignedUploadUrl(path);
+        if (upload.error) throw upload.error;
+        return { effect, path, uploadUrl: upload.data.signedUrl };
+      }));
+      try {
+        const response = await fetch(webhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            requestId: crypto.randomUUID(), durationSeconds: 3,
+            sourceUrl: source.data.signedUrl, headline: input.data.headline,
+            outputs: outputs.map(({ effect, uploadUrl }) => ({ effect, uploadUrl })),
+          }),
+          redirect: "error",
+          signal: AbortSignal.timeout(45_000),
+        });
+        if (!response.ok || (await response.json())?.ok !== true) throw new Error("render failed");
+      } catch {
+        return json({ error: "O n8n não confirmou a renderização das duas opções." }, { status: 502 });
+      }
+      const variants = await Promise.all(outputs.map(async ({ effect, path }) => {
+        const signed = await storage.createSignedUrl(path, 3600);
+        if (signed.error) throw signed.error;
+        return { effect, path, url: signed.data.signedUrl };
+      }));
+      return json({ variants }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (request.method === "POST" && kind === "creative") {
       requireAdmin(auth);
       const input = creativeUpload.safeParse(await request.json().catch(() => null));
