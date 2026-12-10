@@ -75,6 +75,7 @@ export function ClientProfile({
         ].map((t) => (
           <Button
             key={t}
+            type="button"
             variant={tab === t ? "default" : "ghost"}
             aria-pressed={tab === t}
             onClick={() => {
