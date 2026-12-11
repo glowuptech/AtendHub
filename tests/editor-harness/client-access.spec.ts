@@ -104,3 +104,14 @@ test("envia duas referências pela mesma seleção e abre uma prévia ampliada",
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("exibe identidade visual no onboarding de uma organização", async ({ page }) => {
+  await page.route("**/api/clients/*/onboarding/brand-references", route => route.fulfill({ json: [
+    { id: "referencia", url: "/tests/editor-harness/recognizable-background.png" },
+  ] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile&organization-client");
+  await page.getByRole("button", { name: "Onboarding", exact: true }).click();
+  await expect(page.getByText("Referências de identidade visual")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ampliar referência 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Diagnóstico", exact: true })).toHaveCount(0);
+});

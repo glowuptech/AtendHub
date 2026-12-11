@@ -457,6 +457,8 @@ window.fetch = async (input, init) => {
     new URLSearchParams(location.search).has("client-profile")
   )
     return original(input, init);
+  if (url === "/api/clients" && new URLSearchParams(location.search).has("organization-client"))
+    return Response.json(clients.map(client => ({ ...client, category: "organization" })));
   if (url === "/api/clients") return Response.json(clients);
   if (/^\/api\/clients\/[^/]+\/onboarding(?:\/brand-references)?$/.test(url)) return original(input, init);
   if (url.startsWith("/api/clients")) return Response.json(clients);
