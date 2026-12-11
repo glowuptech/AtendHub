@@ -105,7 +105,5 @@ type QueueLead = Pick<PersistedLead, "id" | "stage" | "stage_entered_at" | "queu
 export function useQueueSummary(enabled: boolean) {
   return useSWR<QueueLead[]>(enabled ? "/api/leads?stage=new&format=queue-summary" : null, fetcher, {
     revalidateOnFocus: true,
-    refreshWhenHidden: true,
-    refreshInterval: () => typeof document !== "undefined" && document.hidden ? 60000 : 30000,
   });
 }

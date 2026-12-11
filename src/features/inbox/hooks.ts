@@ -21,10 +21,9 @@ async function fetcher<T>(url: string): Promise<T> {
   return body as T;
 }
 
-export function useInboxConversations(enabled = true, visibleInterval = 5000) {
+export function useInboxConversations(enabled = true, refreshInterval = 5000) {
   return useSWR<InboxConversation[]>(enabled ? "/api/inbox/conversations" : null, fetcher, {
-    refreshWhenHidden: true,
-    refreshInterval: () => visibleInterval && (typeof document !== "undefined" && document.hidden ? 60000 : visibleInterval),
+    refreshInterval,
     revalidateOnFocus: true,
   });
 }

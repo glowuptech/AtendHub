@@ -39,12 +39,21 @@ export function Shell({
   const { clientId, setClientId, authorizedClients: remoteClients } = useDemo();
   const pathname = usePathname(),
     router = useRouter();
-  const onInbox = pathname === "/app/inbox";
   // The Inbox page polls the shared SWR key when it is open.
-  const inbox = useInboxConversations(!portal, onInbox ? 0 : 30000);
+  const inbox = useInboxConversations(!portal, 0);
   const queue = useQueueSummary(!portal);
   const waiting = queue.data?.filter(lead => lead.stage === "new");
   const unread = inbox.data?.reduce((count, row) => count + row.unreadCount, 0) ?? 0;
+  const previousPath = useRef(pathname);
+  const refreshInbox = inbox.mutate;
+  const refreshQueue = queue.mutate;
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    if (portal || document.hidden) return;
+    if (pathname !== "/app/inbox") void refreshInbox();
+    void refreshQueue();
+  }, [pathname, portal, refreshInbox, refreshQueue]);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
