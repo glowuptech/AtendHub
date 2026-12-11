@@ -79,7 +79,7 @@ export function useLead(leadId: string) {
   >(`/api/leads/${leadId}`, fetcher, { revalidateOnFocus: false });
 }
 
-type LeadFilters = { clientId?: string | null; search?: string; stage?: string; monitor?: boolean; formId?: string; purpose?: string; campaign?: string };
+type LeadFilters = { clientId?: string | null; search?: string; stage?: string; formId?: string; purpose?: string; campaign?: string };
 export function leadQuery(params: LeadFilters) {
   const query = new URLSearchParams();
   for (const key of ["clientId", "search", "stage", "formId", "purpose", "campaign"] as const) {
@@ -88,15 +88,24 @@ export function leadQuery(params: LeadFilters) {
   }
   return query;
 }
-export function useLeads(params: LeadFilters = {}) {
+export function useLeads(params: LeadFilters = {}, refreshInterval = 45000) {
   const query = leadQuery(params);
   const key =
     params.clientId === null
       ? null
       : `/api/leads${query.size ? `?${query}` : ""}`;
   return useSWR<PersistedLead[]>(key, fetcher, {
-    revalidateOnFocus: Boolean(params.monitor),
-    refreshWhenHidden: Boolean(params.monitor),
-    refreshInterval: params.monitor ? 5000 : 15000,
+    revalidateOnFocus: true,
+    refreshInterval,
+  });
+}
+
+type QueueLead = Pick<PersistedLead, "id" | "stage" | "stage_entered_at" | "queue_entered_at">;
+
+export function useQueueSummary(enabled: boolean) {
+  return useSWR<QueueLead[]>(enabled ? "/api/leads?stage=new&format=queue-summary" : null, fetcher, {
+    revalidateOnFocus: true,
+    refreshWhenHidden: true,
+    refreshInterval: () => typeof document !== "undefined" && document.hidden ? 60000 : 30000,
   });
 }

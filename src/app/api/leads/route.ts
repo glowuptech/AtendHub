@@ -62,6 +62,16 @@ export async function GET(request: Request) {
   const auth = await sessionOrganizationContext();
   if ("error" in auth) return auth.error;
   const url = new URL(request.url);
+  if (url.searchParams.get("format") === "queue-summary") {
+    const { data, error } = await auth.supabase
+      .from("atendhub_leads")
+      .select("id,stage,stage_entered_at,queue_entered_at")
+      .eq("organization_id", auth.organizationId)
+      .eq("stage", "new")
+      .order("created_at", { ascending: false });
+    if (error) return apiError(error, 500);
+    return NextResponse.json(data ?? [], { headers: { "Cache-Control": "private, no-store" } });
+  }
   const buildQuery = (columns: string, offset?: number) => {
     const query = auth.supabase
       .from("atendhub_leads")
