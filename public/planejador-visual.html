@@ -65,12 +65,13 @@ const board=find('board'), viewport=find('viewport'), inspector=find('inspector'
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const nodeDialog=find('node-dialog');
 find('close-node').onclick=()=>nodeDialog.close();
-nodeDialog.addEventListener('close',()=>{const finish=closeImageEditor;closeImageEditor=null;finish?.();});
+nodeDialog.addEventListener('close',()=>{const finish=closeImageEditor;closeImageEditor=null;finish?.();centerOnNode(nodes.find(n=>n.id===pendingCenterAdId));pendingCenterAdId=null;});
 function openNodeSettings(){
  if(!nodeDialog.open)nodeDialog.showModal();
 }
 
 let nodes=[], links=[], selected, from, linking=false, zoom=1, wire, activeEdge;
+let pendingCenterAdId=null;
 const laneWidth=1320;
 let adSequence=0, conversionReady=false;
 const stageCodes=['VIS','INT','DES','AGE'];
@@ -88,6 +89,16 @@ function add(type, lane, x, y, values={}){
  const node={id:crypto.randomUUID(),type,lane,x,y,values};
  if(type==='ad')node.adOrder=++adSequence;
  nodes.push(node);return node;
+}
+function freeAdSpot(lane,x,y){
+ let top=y;
+ while(nodes.some(n=>n.lane===lane&&Math.abs(n.x-x)<230&&Math.abs(n.y-top)<300))top+=325;
+ return {x,y:top};
+}
+function centerOnNode(node){
+ if(!node)return;
+ viewport.scrollLeft=Math.max(0,node.x*zoom+107*zoom-viewport.clientWidth/2);
+ viewport.scrollTop=Math.max(0,node.y*zoom+90*zoom-viewport.clientHeight/2);
 }
 function attach(a,b,orange=false,sourceSide,targetSide){
  links.push({a:a.id,b:b.id,orange,sourceSide,targetSide});
@@ -575,13 +586,13 @@ function imageGenerationSettings(node,goToText){
  const state=generatedImages.get(node.id)||{
   images:[...new Set(imageSlots.map(key=>node.values[key]).filter(Boolean))],
   selected:new Set(imageSlots.map(key=>node.values[key]).filter(Boolean)),
-  created:new Set(),busy:false,
+  created:new Map(),busy:false,
  };
  generatedImages.set(node.id,state);
  const renamePath=(from,to)=>{
   state.images=state.images.map(path=>path===from?to:path);
   state.selected=new Set([...state.selected].map(path=>path===from?to:path));
-  if(state.created.delete(from))state.created.add(to);
+  if(state.created.has(from)){state.created.set(to,state.created.get(from));state.created.delete(from);}
  };
  const dropUnused=()=>{
   const stale=state.images.filter(path=>isGenerated(path)&&!state.selected.has(path)&&!state.created.has(path));
@@ -614,13 +625,15 @@ function imageGenerationSettings(node,goToText){
    const image=isGenerated(path)?(await promote([path]))[0]:{from:path,path,url:mediaUrls.get(path)};
    renamePath(image.from,image.path);mediaUrls.set(image.path,image.url);
    const values=Object.fromEntries(Object.entries(node.values).filter(([key])=>!attachmentKeys.includes(key)&&key!=='Nome do criativo'));
-   const copy=add('ad',node.lane,node.x,node.y+260,{...values,Formato:'Imagem',creativeImage:image.path});
+   const spot=freeAdSpot(node.lane,node.x,node.y+260);
+   const copy=add('ad',node.lane,spot.x,spot.y,{...values,Formato:'Imagem',creativeImage:image.path});
    for(const link of links.filter(item=>item.a===node.id||item.b===node.id)){
     links.push({...link,a:link.a===node.id?copy.id:link.a,b:link.b===node.id?copy.id:link.b});
    }
-   state.created.add(image.path);
+   state.created.set(image.path,copy.adOrder);
+   pendingCenterAdId=copy.id;
    paintBoard();
-   notice('Anúncio criado. Salve o planejamento para manter os vínculos.');
+   notice('Anúncio '+copy.adOrder+' criado. '+state.created.size+' anúncio(s) adicionado(s) pela galeria. Salve o planejamento para manter os vínculos.');
   }catch(error){status.textContent=error.message||'Não foi possível criar o anúncio.';}
   finally{state.busy=false;redraw();}
  };
@@ -652,7 +665,7 @@ function imageGenerationSettings(node,goToText){
    magnify.onclick=()=>openImagePreview(url,title);
    const created=state.created.has(path);
    create.type='button';create.disabled=state.busy||created;
-   create.textContent=created?'Anúncio criado':'Criar anúncio';
+   create.textContent=created?'Anúncio criado · nº '+state.created.get(path):'Criar anúncio';
    create.onclick=()=>void createAdFrom(path);
    const download=document.createElement('button');
    download.type='button';download.textContent='Baixar imagem';
