@@ -262,6 +262,13 @@ async function route(request: Request) {
       if (error) throw error;
       return json({ path, uploadUrl: data.signedUrl }, { headers: { "Cache-Control": "private, no-store" } });
     }
+    if (request.method === "GET" && kind === "download") {
+      const path = query.get("path") ?? "";
+      if (!validPath(path) || !/\.(jpg|png|webp)$/.test(path)) return json({ error: "Arte indisponível neste planejamento." }, { status: 404 });
+      const { data, error } = await storage.createSignedUrl(path, 300, { download: path.split("/").pop() });
+      if (error) throw error;
+      return json({ url: data.signedUrl }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (request.method === "GET" && kind === "creative") {
       const path = query.get("path") ?? "";
       if (!validPath(path)) return json({ error: "Anexo indisponível neste planejamento." }, { status: 404 });

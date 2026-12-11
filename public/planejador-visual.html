@@ -95,6 +95,7 @@ function attach(a,b,orange=false,sourceSide,targetSide){
 }
 if(loaded.document){
  ({nodes,links,adSequence}=loaded.document);
+ adSequence=Math.max(Number(adSequence)||0,0,...nodes.filter(node=>node.type==='ad'&&Number.isInteger(node.adOrder)).map(node=>node.adOrder));
  selected=nodes[0]?.id;
 }
 let saving=false;
@@ -610,7 +611,7 @@ function imageGenerationSettings(node,goToText){
  const createAdFrom=async path=>{
   state.busy=true;status.textContent='Criando anúncio…';redraw();
   try{
-   const [image]=await promote([path]);
+   const image=isGenerated(path)?(await promote([path]))[0]:{from:path,path,url:mediaUrls.get(path)};
    renamePath(image.from,image.path);mediaUrls.set(image.path,image.url);
    const values=Object.fromEntries(Object.entries(node.values).filter(([key])=>!attachmentKeys.includes(key)&&key!=='Nome do criativo'));
    const copy=add('ad',node.lane,node.x,node.y+260,{...values,Formato:'Imagem',creativeImage:image.path});
@@ -622,6 +623,16 @@ function imageGenerationSettings(node,goToText){
    notice('Anúncio criado. Salve o planejamento para manter os vínculos.');
   }catch(error){status.textContent=error.message||'Não foi possível criar o anúncio.';}
   finally{state.busy=false;redraw();}
+ };
+ const downloadImage=async path=>{
+  status.textContent='Preparando o download…';
+  try{
+   const {url}=await creativeRequest({kind:'download',path});
+   const link=document.createElement('a');
+   link.href=url;link.download=path.split('/').pop();
+   link.click();
+   status.textContent='';
+  }catch(error){status.textContent=error.message||'Não foi possível baixar a imagem.';}
  };
  const redraw=()=>{
   grid.replaceChildren();
@@ -643,7 +654,10 @@ function imageGenerationSettings(node,goToText){
    create.type='button';create.disabled=state.busy||created;
    create.textContent=created?'Anúncio criado':'Criar anúncio';
    create.onclick=()=>void createAdFrom(path);
-   actions.append(magnify,create);
+   const download=document.createElement('button');
+   download.type='button';download.textContent='Baixar imagem';
+   download.onclick=()=>void downloadImage(path);
+   actions.append(magnify,create,download);
    card.append(label,actions);grid.append(card);
   }
   generate.textContent=state.images.length?'Gerar mais 4 imagens':'Gerar 4 imagens';
