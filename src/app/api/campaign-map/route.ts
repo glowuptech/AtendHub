@@ -45,7 +45,20 @@ const creativeUpload = z.object({
   size: z.number().int().positive().max(50 * 1024 * 1024),
 });
 const creativeKeys = ["creativeImage", "creativeImage2", "creativeImage3", "creativeImage4", "creativeVideo"] as const;
-const creativePath = /^[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$/;
+const creativePath = /^(generated\/)?[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$/;
+
+function attachedPaths(value: unknown) {
+  const paths = new Set<string>();
+  const document = documentInput.safeParse(value);
+  if (document.success) for (const node of document.data.nodes) {
+    if (node.type !== "ad") continue;
+    for (const key of creativeKeys) {
+      const path = node.values[key];
+      if (typeof path === "string") paths.add(path);
+    }
+  }
+  return paths;
+}
 
 async function route(request: Request) {
   if (tenantSlug(request.headers.get("host"))) return json({ error: "Use o painel administrativo." }, { status: 403 });
@@ -119,7 +132,7 @@ async function route(request: Request) {
       })).catch(() => null);
       if (!variationReferences) return json({ error: "Não foi possível abrir as imagens selecionadas para variação. Nenhum evento foi enviado ao n8n." }, { status: 503 });
       const outputs = await Promise.all(Array.from({ length: imagesPerGeneration }, async (_, index) => {
-        const path = `${prefix}${crypto.randomUUID()}.png`;
+        const path = `${prefix}generated/${crypto.randomUUID()}.png`;
         const upload = await storage.createSignedUploadUrl(path);
         if (upload.error) throw upload.error;
         return { index, path, uploadUrl: upload.data.signedUrl };
@@ -155,6 +168,41 @@ async function route(request: Request) {
       })).catch(() => null);
       if (!images) return json({ error: "O n8n confirmou a execução, mas os quatro arquivos ainda não estão disponíveis no Storage. Confira os uploads do workflow." }, { status: 502 });
       return json({ images }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    if (request.method === "POST" && kind === "promote") {
+      requireAdmin(auth);
+      const input = z.object({ paths: z.array(z.string().max(220)).min(1).max(imagesPerGeneration) }).safeParse(await request.json().catch(() => null));
+      const temporary = `${prefix}generated/`;
+      if (!input.success || input.data.paths.some(path => !path.startsWith(temporary) || !validPath(path) || !/\.(jpg|png|webp)$/.test(path))) {
+        return json({ error: "Selecione artes geradas neste planejamento." }, { status: 400 });
+      }
+      const images = await Promise.all(input.data.paths.map(async (from) => {
+        const path = `${prefix}${from.slice(temporary.length)}`;
+        const moved = await storage.move(from, path);
+        if (moved.error) throw moved.error;
+        const signed = await storage.createSignedUrl(path, 3600);
+        if (signed.error) throw signed.error;
+        return { from, path, url: signed.data.signedUrl };
+      })).catch(() => null);
+      if (!images) return json({ error: "Não foi possível guardar as artes escolhidas. Tente novamente." }, { status: 503 });
+      return json({ images }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    if (request.method === "POST" && kind === "discard") {
+      requireAdmin(auth);
+      const input = z.object({ paths: z.array(z.string().max(220)).min(1).max(imagesPerGeneration) }).safeParse(await request.json().catch(() => null));
+      if (!input.success) return json({ error: "Selecione artes temporárias deste planejamento." }, { status: 400 });
+      const temporary = `${prefix}generated/`;
+      const candidates = input.data.paths.filter(path => path.startsWith(temporary) && validPath(path));
+      if (!candidates.length) return json({ deleted: 0 });
+      const saved = await table.select("document,published_document").match(scope).maybeSingle();
+      if (saved.error) throw saved.error;
+      const referenced = new Set([...attachedPaths(saved.data?.document), ...attachedPaths(saved.data?.published_document)]);
+      const removable = candidates.filter(path => !referenced.has(path));
+      if (removable.length) {
+        const removed = await storage.remove(removable);
+        if (removed.error) throw removed.error;
+      }
+      return json({ deleted: removable.length });
     }
     if (request.method === "POST" && kind === "animate") {
       requireAdmin(auth);
@@ -224,15 +272,7 @@ async function route(request: Request) {
     if (request.method === "GET") {
       const { data, error } = await table.select("document,revision").match(scope).maybeSingle();
       if (error) throw error;
-      const document = documentInput.safeParse(data?.document);
-      const paths = new Set<string>();
-      if (document.success) for (const node of document.data.nodes) {
-        if (node.type !== "ad") continue;
-        for (const key of creativeKeys) {
-          const path = node.values[key];
-          if (typeof path === "string" && validPath(path)) paths.add(path);
-        }
-      }
+      const paths = new Set([...attachedPaths(data?.document)].filter(validPath));
       const media: Record<string, string> = {};
       if (paths.size) {
         const signed = await storage.createSignedUrls([...paths], 3600);
@@ -251,7 +291,7 @@ async function route(request: Request) {
     const { revision, document, publish } = input.data;
     for (const node of document.nodes) for (const key of creativeKeys) {
       const path = node.values[key];
-      if (path !== undefined && (node.type !== "ad" || typeof path !== "string" || !validPath(path) ||
+      if (path !== undefined && (node.type !== "ad" || typeof path !== "string" || !validPath(path) || path.startsWith(`${prefix}generated/`) ||
           (key === "creativeVideo") !== /\.(mp4|webm)$/.test(path))) {
         return json({ error: "O anexo não pertence a este planejamento ou tem formato inválido." }, { status: 400 });
       }
