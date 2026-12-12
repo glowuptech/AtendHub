@@ -41,7 +41,7 @@ export function Leads() {
     if (!response.ok) throw new Error("Campanhas indisponíveis.");
     return response.json();
   });
-  const { data: leads = [], error: leadsError, isLoading, mutate } = useLeads(filters);
+  const { data: leads = [], error: leadsError, isLoading, mutate } = useLeads(filters, 120000);
   async function exportAudience() {
     setExporting(true);
     setExportError("");

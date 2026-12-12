@@ -25,7 +25,7 @@ import { appHomePath } from "@/features/auth/navigation";
 import { clientOperations } from "@/features/clients/operation";
 import { useDemo } from "./demo-context";
 
-import { useLeads } from "@/features/leads/hooks";
+import { useQueueSummary } from "@/features/leads/hooks";
 import { useInboxConversations } from "@/features/inbox/hooks";
 import { InboxAlerts, UnreadBadge } from "@/features/inbox/components/inbox-alerts";
 import { DemoNotice } from "./shared";
@@ -37,12 +37,23 @@ export function Shell({
   portal?: boolean;
 }) {
   const { clientId, setClientId, authorizedClients: remoteClients } = useDemo();
-  const inbox = useInboxConversations(!portal);
-  const queue = useLeads({ clientId: portal ? null : undefined, stage: "new", monitor: true });
-  const waiting = queue.data?.filter(lead => lead.stage === "new");
-  const unread = inbox.data?.reduce((count, row) => count + row.unreadCount, 0) ?? 0;
   const pathname = usePathname(),
     router = useRouter();
+  // The Inbox page polls the shared SWR key when it is open.
+  const inbox = useInboxConversations(!portal, 0);
+  const queue = useQueueSummary(!portal);
+  const waiting = queue.data?.filter(lead => lead.stage === "new");
+  const unread = inbox.data?.reduce((count, row) => count + row.unreadCount, 0) ?? 0;
+  const previousPath = useRef(pathname);
+  const refreshInbox = inbox.mutate;
+  const refreshQueue = queue.mutate;
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    if (portal || document.hidden) return;
+    if (pathname !== "/app/inbox") void refreshInbox();
+    void refreshQueue();
+  }, [pathname, portal, refreshInbox, refreshQueue]);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {

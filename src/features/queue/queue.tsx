@@ -42,7 +42,7 @@ export function Queue() {
     data: persistedLeads = [],
     error: leadsError,
     mutate: mutateLeads,
-  } = useLeads();
+  } = useLeads({}, 120000);
   const [now, setNow] = useState<number | null>(null),
     [message, setMessage] = useState(""),
     [claimingId, setClaimingId] = useState<string | null>(null),
