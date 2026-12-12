@@ -7,6 +7,18 @@ export const webhookDestinations = [
     events: ["creative.image_generation.requested"],
   },
   {
+    id: "creativeBriefGeneration",
+    title: "Geração de direcionamento de criativos",
+    description: "Envia a ideia inicial do anúncio com o contexto da campanha e recebe cinco direcionamentos distintos para revisão.",
+    events: ["creative.brief_generation.requested"],
+  },
+  {
+    id: "creativeCaptionGeneration",
+    title: "Geração de legenda de anúncios",
+    description: "Envia o direcionamento atual do anúncio com o contexto da campanha e recebe a legenda para revisão.",
+    events: ["creative.caption_generation.requested"],
+  },
+  {
     id: "creativeAnimation",
     title: "Animação de criativos",
     description: "Envia ao n8n a imagem do anúncio e aguarda o envio das duas animações ao Storage.",
@@ -112,6 +124,8 @@ const url = z
   }, "Informe uma URL HTTPS válida, sem usuário, senha ou fragmento.");
 export const WebhookConfigSchema = z.object({
   creativeAnimation: url.default(""),
+  creativeBriefGeneration: url.default(""),
+  creativeCaptionGeneration: url.default(""),
   creativeImageGeneration: url.default(""),
   productionApprovals: url.default(""),
   forms: url,
@@ -127,6 +141,8 @@ export const WebhookConfigSchema = z.object({
 export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
 export const emptyWebhookConfig = (): WebhookConfig => ({
   creativeAnimation: "",
+  creativeBriefGeneration: "",
+  creativeCaptionGeneration: "",
   creativeImageGeneration: "",
   productionApprovals: "",
   forms: "",

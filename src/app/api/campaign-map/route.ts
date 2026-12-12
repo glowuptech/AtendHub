@@ -60,6 +60,45 @@ function attachedPaths(value: unknown) {
   return paths;
 }
 
+const adStages = [
+  { code: "ATR", name: "Visibilidade" },
+  { code: "INT", name: "Interesse" },
+  { code: "DES", name: "Desejo" },
+  { code: "ACA", name: "Agendamento" },
+] as const;
+const briefSuggestions = z.object({
+  suggestions: z.array(z.object({
+    title: z.string().trim().min(1).max(160),
+    text: z.string().trim().min(1).max(1200),
+  })).length(5),
+}).refine(({ suggestions }) =>
+  new Set(suggestions.map(item => item.title.toLowerCase())).size === 5 &&
+  new Set(suggestions.map(item => item.text.toLowerCase())).size === 5,
+"As sugestões devem ser distintas.");
+const captionSuggestion = z.object({ caption: z.string().trim().min(1).max(4000) });
+type DocumentNode = z.infer<typeof documentInput>["nodes"][number];
+
+function valueText(value: string | boolean | undefined) {
+  return typeof value === "string" ? value : "";
+}
+
+function adContext(mapDocument: z.infer<typeof documentInput>, adId: string) {
+  const byId = new Map(mapDocument.nodes.map(node => [node.id, node]));
+  const solidLinks = mapDocument.links.filter(link => !link.orange);
+  const neighbors = (id: string, type: DocumentNode["type"]) => solidLinks.flatMap(link => {
+    const other = link.a === id ? link.b : link.b === id ? link.a : null;
+    const node = other ? byId.get(other) : undefined;
+    return node?.type === type ? [node] : [];
+  });
+  const ad = byId.get(adId);
+  if (ad?.type !== "ad") return null;
+  const sets = neighbors(ad.id, "set");
+  if (sets.length !== 1) return null;
+  const campaigns = neighbors(sets[0].id, "campaign");
+  if (campaigns.length !== 1) return null;
+  return { ad, set: sets[0], campaign: campaigns[0] };
+}
+
 async function route(request: Request) {
   if (tenantSlug(request.headers.get("host"))) return json({ error: "Use o painel administrativo." }, { status: 403 });
   const auth = await sessionOrganizationContext();
@@ -203,6 +242,70 @@ async function route(request: Request) {
         if (removed.error) throw removed.error;
       }
       return json({ deleted: removable.length });
+    }
+    if (request.method === "POST" && (kind === "brief" || kind === "caption")) {
+      requireAdmin(auth);
+      const input = z.object({
+        adId: z.uuid(),
+        idea: z.string().trim().max(1000).default(""),
+        brief: z.string().trim().max(4000).default(""),
+      }).safeParse(await request.json().catch(() => null));
+      if (!input.success) return json({ error: "Revise o texto antes de gerar a sugestão." }, { status: 400 });
+      const source = kind === "brief" ? input.data.idea : input.data.brief;
+      if (!source) return json({ error: "Escreva uma ideia ou um direcionamento antes de gerar a sugestão." }, { status: 400 });
+      const saved = await table.select("document").match(scope).maybeSingle();
+      if (saved.error) throw saved.error;
+      const mapDocument = documentInput.safeParse(saved.data?.document);
+      if (!mapDocument.success) return json({ error: "Salve o rascunho antes de gerar a sugestão." }, { status: 409 });
+      const found = adContext(mapDocument.data, input.data.adId);
+      if (!found) {
+        return json({ error: "Não foi possível identificar uma única campanha e um único conjunto para este anúncio. Revise os vínculos no mapa e salve o rascunho." }, { status: 422 });
+      }
+      const { data: settings, error: settingsError } = await admin
+        .from("atendhub_webhook_settings").select("config")
+        .eq("organization_id", auth.organizationId).maybeSingle();
+      if (settingsError) return json({ error: "Não foi possível ler a configuração de Webhooks. Nenhum evento foi enviado ao n8n." }, { status: 503 });
+      const destination = kind === "brief" ? "creativeBriefGeneration" : "creativeCaptionGeneration";
+      const webhook = destinationUrl(settings?.config?.[destination]);
+      if (!webhook) {
+        const label = kind === "brief" ? "Geração de direcionamento de criativos" : "Geração de legenda de anúncios";
+        return json({ error: `Cadastre ${label} em Configurações → Webhooks.` }, { status: 503 });
+      }
+      const { ad, set, campaign } = found;
+      const requestId = crypto.randomUUID();
+      const shared = {
+        requestId, schemaVersion: 1, organizationId: auth.organizationId, clientId: client.data, planId: planId.data,
+        adId: ad.id, campaignId: campaign.id, adSetId: set.id, stage: adStages[campaign.lane],
+        strategy: valueText(campaign.values.Estratégia), metaObjective: valueText(campaign.values["Objetivo Meta"]),
+        format: valueText(ad.values.Formato), cta: valueText(ad.values["Botão de chamada para ação"]),
+      };
+      const payload = kind === "brief"
+        ? { ...shared, eventType: "creative.brief_generation.requested", idea: input.data.idea, count: 5 }
+        : { ...shared, eventType: "creative.caption_generation.requested", brief: input.data.brief };
+      let response: Response;
+      try {
+        response = await fetch(webhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
+          body: JSON.stringify(payload),
+          redirect: "error",
+          signal: AbortSignal.timeout(60_000),
+        });
+      } catch {
+        return json({ error: "Não foi possível receber uma resposta do n8n. Confira a conectividade e as execuções do workflow." }, { status: 502 });
+      }
+      if (!response.ok) {
+        return json({ error: `O n8n respondeu HTTP ${response.status}. Confira a URL de produção e o workflow publicado.` }, { status: 502 });
+      }
+      const body = await response.json().catch(() => null);
+      const result = kind === "brief" ? briefSuggestions.safeParse(body) : captionSuggestion.safeParse(body);
+      if (!result.success) {
+        const expected = kind === "brief"
+          ? 'O n8n deve responder {"suggestions":[...]} com cinco direcionamentos distintos, cada um com título e texto.'
+          : 'O n8n deve responder {"caption":"..."} com a legenda.';
+        return json({ error: expected }, { status: 502 });
+      }
+      return json(result.data, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (request.method === "POST" && kind === "animate") {
       requireAdmin(auth);
