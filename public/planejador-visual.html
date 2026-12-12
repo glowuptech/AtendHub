@@ -100,7 +100,7 @@ if(loaded.document){
 }
 let saving=false;
 async function persist(publish){
- if(!canEdit||saving)return;
+ if(!canEdit||saving)return false;
  saving=true;
  find('save').disabled=true;find('publish').disabled=true;
  try{
@@ -112,7 +112,8 @@ async function persist(publish){
   if(!response.ok)throw new Error(result.error);
   revision=result.revision;
   notice(publish?'Versão publicada do planejamento salva.':'Rascunho salvo no AtendHub.');
- }catch(error){notice(error.message||'Não foi possível salvar o planejamento.');}
+  return true;
+ }catch(error){notice(error.message||'Não foi possível salvar o planejamento.');return false;}
  finally{saving=false;find('save').disabled=false;find('publish').disabled=false;}
 }
 function notice(message){find('status').textContent=message;}
@@ -755,6 +756,72 @@ const adSteps=[
  ['Geração','Crie imagens com a identidade visual do cliente ou anime a arte escolhida.'],
  ['Rastreamento','Revise o Pixel e copie os parâmetros da URL.'],
 ];
+function creativeTextSettings(node,panel){
+ if(!canEdit)return;
+ const brief=panel.querySelector('[data-ad-field="Direcionamento do criativo"]');
+ const caption=panel.querySelector('[data-ad-field="Legenda"]');
+ brief.closest('label').insertAdjacentHTML('afterend',
+  '<button type="button" data-generate-brief>Gerar direcionamentos</button><div data-brief-options></div>');
+ caption.closest('label').insertAdjacentHTML('afterend',
+  '<button type="button" data-generate-caption>Gerar legenda</button><div data-caption-option></div>');
+ const briefButton=panel.querySelector('[data-generate-brief]');
+ const captionButton=panel.querySelector('[data-generate-caption]');
+ const status=document.createElement('p');
+ status.className='muted';status.setAttribute('role','status');
+ panel.append(status);
+
+ function showOption(container,field,text,title,action){
+  const option=document.createElement('div');
+  option.className='ad-step-empty';
+  const heading=document.createElement('strong'), content=document.createElement('p'), choose=document.createElement('button');
+  heading.textContent=title;
+  content.textContent=text;content.style.whiteSpace='pre-wrap';
+  choose.type='button';choose.textContent=action;
+  choose.onclick=()=>{
+   field.value=text;
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+   for(const button of container.querySelectorAll('button'))button.removeAttribute('aria-pressed');
+   choose.setAttribute('aria-pressed','true');
+   status.textContent='Texto aplicado. Você pode editá-lo antes de salvar o rascunho.';
+  };
+  option.append(heading,content,choose);container.append(option);
+ }
+ async function request(kind){
+  const text=brief.value.trim();
+  if(!text||text.length>4000){
+   status.textContent='Preencha o direcionamento com até 4.000 caracteres.';
+   brief.focus();return;
+  }
+  briefButton.disabled=true;captionButton.disabled=true;
+  status.textContent='Salvando o rascunho antes de gerar…';
+  try{
+   if(!await persist(false))throw new Error('O rascunho não foi salvo. Confira a mensagem no mapa e tente de novo.');
+   if(!panel.isConnected||!nodeDialog.open)return;
+   status.textContent='Gerando sugestões no n8n…';
+   const result=await creativeRequest({kind},{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({adId:node.id,text}),
+   });
+   if(!panel.isConnected||!nodeDialog.open)return;
+   if(kind==='generate-brief'){
+    const container=panel.querySelector('[data-brief-options]');
+    container.replaceChildren();
+    for(const suggestion of result.suggestions){
+     showOption(container,brief,suggestion.text,suggestion.title,'Usar direcionamento');
+    }
+    status.textContent='Escolha um dos cinco direcionamentos.';
+   }else{
+    const container=panel.querySelector('[data-caption-option]');
+    container.replaceChildren();
+    showOption(container,caption,result.caption,'Sugestão de legenda','Usar legenda');
+    status.textContent='Revise a legenda antes de aplicar.';
+   }
+  }catch(error){status.textContent=error.message||'Não foi possível gerar o texto.';}
+  finally{briefButton.disabled=false;captionButton.disabled=false;}
+ }
+ briefButton.onclick=()=>void request('generate-brief');
+ captionButton.onclick=()=>void request('generate-caption');
+}
 function adSettings(node){
  const v=node.values;
  const select=(field,items)=>'<label>'+field+'<select data-ad-field="'+field+'"><option value="">Selecionar</option>'+items.map(item=>'<option>'+escape(item)+'</option>').join('')+'</select></label>';
@@ -823,6 +890,7 @@ function adSettings(node){
   else input.value=v[field]||({'Legenda':v['Texto principal'],'Botão de chamada para ação':v.Botão,Roteiro:v['Roteiro ou referência']}[field]??'');
   input.oninput=()=>{v[field]=input.type==='checkbox'?input.checked:input.value;refresh();};
  });
+ creativeTextSettings(node,panels[1]);
  for(const [button,field,message] of [['copy-ad','ad-name','Nome do anúncio copiado.'],['copy-tracking','ad-tracking','Parâmetros copiados.']]){
   find(button).onclick=async()=>{
    const input=find(field);
