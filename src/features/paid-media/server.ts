@@ -293,7 +293,7 @@ async function readLeadTotals(
       ...(await allRows<LeadRecord>((a, b) =>
         auth.supabase
           .from("atendhub_leads")
-          .select("id,client_id,phone,email,created_at")
+          .select("id,client_id,contact_id,phone,email,created_at")
           .eq("organization_id", auth.organizationId)
           .in("client_id", ids)
           .gte("created_at", fromDate(range.from))
