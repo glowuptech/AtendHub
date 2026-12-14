@@ -46,25 +46,111 @@ export function EpisodeActions({
       setBusy(false);
     }
   }
-  if (!conversation.mine) return null;
   return (
     <details>
       <summary>Atendimento</summary>
-      {conversation.status === "open" && (
+      {conversation.mine && conversation.status === "open" && (
         <Button size="sm" variant="outline" disabled={busy} onClick={() => change("close")}>
           Encerrar atendimento
         </Button>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => change("new")}
-      >
-        Novo atendimento
-      </Button>
+      {conversation.mine && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => change("new")}>
+          Novo atendimento
+        </Button>
+      )}
+      {conversation.status === "open" && (
+        <TransferEpisode key={conversation.id} conversation={conversation} onDone={onDone} />
+      )}
       {error && <p role="alert">{error}</p>}
     </details>
+  );
+}
+
+type TransferOptions = {
+  owners: { id: string; name: string }[];
+  connections: { id: string; name: string; phone: string }[];
+};
+
+async function transferRequest(url: string, input?: { ownerId?: string; connectionId?: string }) {
+  const response = await fetch(url, input ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  } : { cache: "no-store" });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error ?? "Não foi possível transferir o atendimento.");
+  return result;
+}
+
+function TransferEpisode({ conversation, onDone }: {
+  conversation: InboxConversation;
+  onDone: (id: string) => Promise<void>;
+}) {
+  const url = `/api/inbox/conversations/${conversation.id}/transfer`;
+  const [options, setOptions] = useState<TransferOptions | null>(null);
+  const [ownerId, setOwnerId] = useState("");
+  const [connectionId, setConnectionId] = useState("");
+  const [moving, setMoving] = useState(false);
+  const [failure, setFailure] = useState("");
+  const submitLock = useRef(false);
+
+  async function open() {
+    setMoving(true);
+    setFailure("");
+    try { setOptions(await transferRequest(url)); }
+    catch (error) { setFailure((error as Error).message); }
+    finally { setMoving(false); }
+  }
+
+  async function apply() {
+    if (submitLock.current || (!ownerId && !connectionId)) return;
+    submitLock.current = true;
+    setMoving(true);
+    setFailure("");
+    try {
+      const result = await transferRequest(url, {
+        ownerId: ownerId || undefined,
+        connectionId: connectionId || undefined,
+      });
+      setOptions(null);
+      setOwnerId("");
+      setConnectionId("");
+      await onDone(result.id);
+    } catch (error) { setFailure((error as Error).message); }
+    finally { submitLock.current = false; setMoving(false); }
+  }
+
+  return (
+    <div className="space-y-2">
+      {!options && <Button size="sm" variant="outline" disabled={moving} onClick={open}>Transferir atendimento</Button>}
+      {options && (
+        <>
+          <label className="block">Responsável pelo lead
+            <select value={ownerId} onChange={event => setOwnerId(event.target.value)} disabled={moving}>
+              <option value="">Manter {conversation.ownerName || "responsável atual"}</option>
+              {options.owners.filter(owner => owner.id !== conversation.ownerId)
+                .map(owner => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
+            </select>
+          </label>
+          <label className="block">Número de WhatsApp
+            <select value={connectionId} onChange={event => setConnectionId(event.target.value)} disabled={moving}>
+              <option value="">Manter {conversation.connection.name}</option>
+              {options.connections.filter(connection => connection.id !== conversation.connection.id)
+                .map(connection => <option key={connection.id} value={connection.id}>{connection.name} · +{connection.phone}</option>)}
+            </select>
+          </label>
+          {connectionId && <p>O histórico fica no número anterior. As próximas mensagens saem pelo número escolhido.</p>}
+          <Button size="sm" disabled={moving || (!ownerId && !connectionId)} onClick={apply}>
+            {moving ? "Transferindo…" : "Confirmar transferência"}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={moving} onClick={() => { setOptions(null); setOwnerId(""); setConnectionId(""); }}>
+            Cancelar
+          </Button>
+        </>
+      )}
+      {failure && <p role="alert">{failure}</p>}
+    </div>
   );
 }
 

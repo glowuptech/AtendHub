@@ -890,3 +890,37 @@ it("encaminha para revisão quando a variante do nono dígito encontra mais de u
   expect(reply).toMatchObject({ ok: false, outcome: "ambiguous_lead" });
   expect(reply.candidateLeadIds).toHaveLength(2);
 });
+
+it("transfere responsável e WhatsApp sem mover o histórico nem reabrir a conversa anterior", async () => {
+  await admin();
+  await db.exec("create table atendhub_team_client_access(team_member_id uuid, organization_id uuid, client_id uuid)");
+  await db.exec(await readFile("supabase/migrations/20261214010000_atendhub_inbox_transfer.sql", "utf8"));
+  await db.query("update atendhub_whatsapp_connections set status='connected' where id=$1", [CONN_A2]);
+  const jid = "5511987654987@s.whatsapp.net";
+  const original = await ingest({ jid, pmid: "transfer-original" });
+  await db.query("update atendhub_leads set owner_id=$1,stage='in_progress' where id=$2", [USER_OWNER, original.leadId]);
+  await as(USER_OTHER);
+  await expect(db.query("select atendhub_inbox_transfer($1,$2)", [ORG, original.conversationId])).rejects.toThrow();
+  await as(USER_OWNER);
+  const options = (await db.query<{ result: { owners: { id: string }[]; connections: { id: string }[] } }>(
+    "select atendhub_inbox_transfer($1,$2) result", [ORG, original.conversationId],
+  )).rows[0].result;
+  expect(options.owners.map(owner => owner.id)).not.toContain(USER_NO_CLIENT);
+  expect(options.connections.map(connection => connection.id)).not.toContain(CONN_B);
+  const transfer = "select atendhub_inbox_transfer($1,$2,$3,$4) result";
+  await expect(db.query(transfer, [ORG, original.conversationId, USER_NO_CLIENT, CONN_A2])).rejects.toThrow("TRANSFER_OWNER_UNAVAILABLE");
+  await expect(db.query(transfer, [ORG, original.conversationId, USER_OTHER, CONN_B])).rejects.toThrow("TRANSFER_CONNECTION_UNAVAILABLE");
+  const { id: next } = (await db.query<{ result: { id: string } }>(
+    transfer, [ORG, original.conversationId, USER_OTHER, CONN_A2],
+  )).rows[0].result;
+  expect(next).not.toBe(original.conversationId);
+  await as(USER_OTHER);
+  await expect(db.query("select atendhub_inbox_request_send($1,$2,'Mensagem')", [original.conversationId, id(99920)])).rejects.toThrow("TRANSFER_CLOSED");
+  await db.query("select atendhub_inbox_request_send($1,$2,'Mensagem')", [next, id(99921)]);
+  await ingest({ jid, pmid: "transfer-old-number", ts: new Date().toISOString() });
+  const previous = await db.query("select status,transferred_to_id from atendhub_inbox_conversations where id=$1", [original.conversationId]);
+  expect(previous.rows[0]).toEqual({ status: "closed", transferred_to_id: next });
+  const destination = await db.query("select c.status,c.connection_id,l.stage,l.owner_id from atendhub_inbox_conversations c join atendhub_leads l on l.id=c.lead_id where c.id=$1", [next]);
+  expect(destination.rows[0]).toEqual({ status: "open", connection_id: CONN_A2, stage: "in_progress", owner_id: USER_OTHER });
+  expect(await count("atendhub_inbox_messages where conversation_id='" + original.conversationId + "'")).toBe(2);
+});
