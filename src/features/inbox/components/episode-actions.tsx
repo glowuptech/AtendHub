@@ -23,12 +23,12 @@ export function EpisodeActions({
   onDone,
 }: {
   conversation: InboxConversation;
-  onDone: (id: string) => Promise<void>;
+  onDone: (id: string, action?: "close" | "resume" | "transfer") => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef("");
-  async function change(action: "new" | "close") {
+  async function change(action: "resume" | "close") {
     setBusy(true);
     setError("");
     request.current ||= crypto.randomUUID();
@@ -38,7 +38,7 @@ export function EpisodeActions({
         id: conversation.id,
         request: request.current,
       });
-      await onDone(id);
+      await onDone(id, action);
       request.current = "";
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha na atualização.");
@@ -47,23 +47,24 @@ export function EpisodeActions({
     }
   }
   return (
-    <details>
-      <summary>Atendimento</summary>
-      {conversation.mine && conversation.status === "open" && (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => change("close")}>
-          Encerrar atendimento
+    <div className="space-y-2">
+      {conversation.transferredToId ? (
+        <Button size="sm" variant="outline" onClick={() => void onDone(conversation.transferredToId!, "transfer")}>
+          Abrir conversa de destino
         </Button>
-      )}
-      {conversation.mine && (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => change("new")}>
-          Novo atendimento
-        </Button>
-      )}
-      {conversation.status === "open" && (
-        <TransferEpisode key={conversation.id} conversation={conversation} onDone={onDone} />
+      ) : (
+        <>
+          {conversation.mine && (
+            <Button size="sm" variant="outline" disabled={busy}
+              onClick={() => change(conversation.status === "closed" ? "resume" : "close")}>
+              {conversation.status === "closed" ? "Reabrir atendimento" : "Encerrar atendimento"}
+            </Button>
+          )}
+          <TransferEpisode key={conversation.id} conversation={conversation} onDone={onDone} />
+        </>
       )}
       {error && <p role="alert">{error}</p>}
-    </details>
+    </div>
   );
 }
 
@@ -85,7 +86,7 @@ async function transferRequest(url: string, input?: { ownerId?: string; connecti
 
 function TransferEpisode({ conversation, onDone }: {
   conversation: InboxConversation;
-  onDone: (id: string) => Promise<void>;
+  onDone: (id: string, action?: "close" | "resume" | "transfer") => Promise<void>;
 }) {
   const url = `/api/inbox/conversations/${conversation.id}/transfer`;
   const [options, setOptions] = useState<TransferOptions | null>(null);
@@ -116,7 +117,7 @@ function TransferEpisode({ conversation, onDone }: {
       setOptions(null);
       setOwnerId("");
       setConnectionId("");
-      await onDone(result.id);
+      await onDone(result.id, "transfer");
     } catch (error) { setFailure((error as Error).message); }
     finally { submitLock.current = false; setMoving(false); }
   }

@@ -168,12 +168,13 @@ export function Inbox() {
   const activeFilters = [client, operation, connection, stage].filter(
     (v) => v !== "all",
   ).length;
-  async function selectEpisode(id: string) {
+  async function selectEpisode(id: string, action?: "close" | "resume" | "transfer") {
     await Promise.all([mutate(), mutateAssigned()]);
     setSelectedLead("");
     setSelected(id);
     clearFilters();
-    setMobileChat(true);
+    if (action === "close" || action === "resume") setQuick("open");
+    setMobileChat(action !== "close");
   }
   function clearFilters() {
     setQuery("");

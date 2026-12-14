@@ -34,7 +34,7 @@ export function ChatPanel({
   action,
   onAction,
 }: {
-  onEpisode?: (id: string) => Promise<void>;
+  onEpisode?: (id: string, action?: "close" | "resume" | "transfer") => Promise<void>;
   conversation: InboxConversation;
   draft: string;
   onDraft: (text: string) => void;
@@ -164,8 +164,8 @@ export function ChatPanel({
           <strong>{conversation.contactName}</strong>
           <small>{subtitle}</small>
           <span>
-            {stageLabels[conversation.stage as keyof typeof stageLabels] ??
-              conversation.stage}
+            {conversation.transferredToId ? "Transferido" : conversation.status === "closed" ? "Encerrado" :
+              (stageLabels[conversation.stage as keyof typeof stageLabels] ?? conversation.stage)}
           </span>
         </div>
         {onEpisode && (

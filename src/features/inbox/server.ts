@@ -203,6 +203,7 @@ export async function listConversations(
           (professionalById.get(lead.professional_id as string)?.name as
             string | undefined) ?? null,
         status: row.status,
+        transferredToId: row.transferred_to_id,
         unreadCount: row.unread_count,
         lastMessageAt: row.last_message_at,
         lastMessagePreview: row.last_message_preview,

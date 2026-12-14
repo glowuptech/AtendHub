@@ -924,3 +924,26 @@ it("transfere responsável e WhatsApp sem mover o histórico nem reabrir a conve
   expect(destination.rows[0]).toEqual({ status: "open", connection_id: CONN_A2, stage: "in_progress", owner_id: USER_OTHER });
   expect(await count("atendhub_inbox_messages where conversation_id='" + original.conversationId + "'")).toBe(2);
 });
+
+it("permite trocar o número de um atendimento encerrado e reabri-lo no mesmo lead", async () => {
+  await admin();
+  await db.exec(await readFile("supabase/migrations/20261214010200_atendhub_manage_closed_inbox.sql", "utf8"));
+  const original = await ingest({ jid: "5511987654988@s.whatsapp.net", pmid: "transfer-closed-original" });
+  await db.query("update atendhub_leads set owner_id=$1,stage='in_progress' where id=$2", [USER_OWNER, original.leadId]);
+  await as(USER_OWNER);
+  await db.query("select atendhub_inbox_change_episode($1,'close')", [original.conversationId]);
+  const { id: next } = (await db.query<{ result: { id: string } }>(
+    "select atendhub_inbox_transfer($1,$2,null,$3) result", [ORG, original.conversationId, CONN_A2],
+  )).rows[0].result;
+  const state = async () => (await db.query(
+    "select c.status,c.connection_id,l.id as lead_id,l.stage from atendhub_inbox_conversations c join atendhub_leads l on l.id=c.lead_id where c.id=$1",
+    [next],
+  )).rows[0];
+  await admin();
+  expect(await state()).toMatchObject({ status: "closed", connection_id: CONN_A2, lead_id: original.leadId, stage: "recovery" });
+  await as(USER_OWNER);
+  await expect(db.query("select atendhub_inbox_change_episode($1,'resume')", [original.conversationId])).rejects.toThrow("EPISODE_TRANSFERRED");
+  await db.query("select atendhub_inbox_change_episode($1,'resume')", [next]);
+  await admin();
+  expect(await state()).toMatchObject({ status: "open", connection_id: CONN_A2, lead_id: original.leadId, stage: "in_progress" });
+});
