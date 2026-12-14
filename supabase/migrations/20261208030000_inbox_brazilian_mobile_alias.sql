@@ -44,6 +44,7 @@ declare
   v_reconciled boolean := false;
   v_receipt public.atendhub_inbox_message_receipts;
   v_payload jsonb;
+  v_requeue boolean;
 begin
   if p_from_me is null then raise exception 'INVALID_FROM_ME'; end if;
   if v_instance = '' or length(v_instance) > 200 then raise exception 'INVALID_INSTANCE'; end if;
@@ -261,6 +262,18 @@ begin
     end if;
   end if;
 
+  v_requeue := not p_from_me and v_conv.status = 'closed' and v_unres.id is null
+    and v_ts >= date_trunc('second', coalesce((
+      select max(e.occurred_at) from public.atendhub_inbox_episode_events e
+      where e.conversation_id=v_conv.id and e.status='closed'
+    ), v_conv.updated_at));
+  if v_requeue then
+    update public.atendhub_leads
+    set stage='new', owner_id=null, assigned_at=null, claimed_at=null, first_response_at=null,
+      queue_entered_at=now(), updated_at=now()
+    where id=v_conv.lead_id and organization_id=c.organization_id and client_id=c.client_id;
+  end if;
+
   -- Eco de mensagem enviada pelo Inbox: reconcilia pelo ID interno devolvido ao workflow.
   if p_from_me and p_correlation_id is not null then
     update public.atendhub_inbox_messages
@@ -308,6 +321,7 @@ begin
   set last_inbound_at = case when v_msg.direction = 'inbound' then greatest(coalesce(last_inbound_at, v_msg.occurred_at), v_msg.occurred_at) else last_inbound_at end,
       last_outbound_at = case when v_msg.direction = 'outbound' then greatest(coalesce(last_outbound_at, v_msg.occurred_at), v_msg.occurred_at) else last_outbound_at end,
       unread_count = unread_count + case when v_msg.direction = 'inbound' and not v_reconciled then 1 else 0 end,
+      status = case when v_requeue then 'open' else status end,
       last_message_id = case when last_message_at is null or v_msg.occurred_at >= last_message_at then v_msg.id else last_message_id end,
       last_message_preview = case when last_message_at is null or v_msg.occurred_at >= last_message_at
         then public.atendhub_inbox_preview(v_msg.message_type, v_msg.body) else last_message_preview end,
