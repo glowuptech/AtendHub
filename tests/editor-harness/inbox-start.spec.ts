@@ -54,19 +54,13 @@ test("encerrar e retomar mantém o histórico selecionado e controla o envio", a
     }, action);
     await route.fulfill({ json: { id } });
   });
-  await page
-    .locator(".inbox-chat-header summary")
-    .filter({ hasText: "Atendimento" })
-    .click();
+  await page.getByRole("button", { name: "Mais ações", exact: true }).click();
   await page.getByRole("button", { name: "Encerrar atendimento" }).click();
-  await expect(page.locator(".inbox-chat textarea")).toBeDisabled();
+  await expect.poll(() => requests).toEqual(["close"]);
   await page.reload();
   await page.getByRole("button", { name: "Encerradas", exact: true }).click();
-  await page
-    .locator(".inbox-chat-header summary")
-    .filter({ hasText: "Atendimento" })
-    .click();
-  await page.getByRole("button", { name: "Retomar atendimento" }).click();
+  await expect(page.locator(".inbox-chat textarea")).toBeDisabled();
+  await page.getByRole("button", { name: "Reabrir atendimento" }).click();
   await expect(page.getByPlaceholder("Escreva uma mensagem…")).toBeEnabled();
   expect(requests).toEqual(["close", "resume"]);
 });

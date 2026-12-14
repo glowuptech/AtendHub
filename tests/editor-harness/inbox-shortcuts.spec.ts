@@ -108,6 +108,8 @@ test("atalhos abrem ficha e cadastro sem sair do chat, e agenda fixa o cliente/l
   await page
     .getByPlaceholder("Escreva uma mensagem…")
     .fill("Rascunho preservado");
+  await expect(toolbar.getByRole("button", { name: "Abrir lead e campos" })).toBeHidden();
+  await toolbar.getByRole("button", { name: "Mais ações", exact: true }).click();
   await expect(
     toolbar.getByRole("link", { name: "Abrir agendamento externo" }),
   ).toHaveAttribute("href", "https://agenda.example/consulta");
@@ -118,6 +120,7 @@ test("atalhos abrem ficha e cadastro sem sair do chat, e agenda fixa o cliente/l
     page.getByRole("dialog", { name: "Ficha do lead", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  await toolbar.getByRole("button", { name: "Mais ações", exact: true }).click();
   await toolbar
     .getByRole("button", { name: "Adicionar informações", exact: true })
     .click();
@@ -182,6 +185,7 @@ test("atalhos abrem ficha e cadastro sem sair do chat, e agenda fixa o cliente/l
     service: { description: "Consulta", amountCents: 35000, currency: "BRL" },
   });
   await page.keyboard.press("Escape");
+  await toolbar.getByRole("button", { name: "Mais ações", exact: true }).click();
   await toolbar
     .getByRole("button", { name: "Vincular valor", exact: true })
     .click();
@@ -206,6 +210,7 @@ test("atalhos abrem ficha e cadastro sem sair do chat, e agenda fixa o cliente/l
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await toolbar.getByRole("button", { name: "Mais ações", exact: true }).click();
   await toolbar
     .getByRole("button", { name: "Adicionar informações", exact: true })
     .click();
@@ -223,6 +228,7 @@ test("campos novos pendentes não mostram falso salvamento", async ({
   page,
 }) => {
   await openChat(page, "&pending-fields");
+  await page.getByRole("button", { name: "Mais ações", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Atalhos da conversa" })
     .getByRole("button", { name: "Adicionar informações", exact: true })
@@ -240,6 +246,7 @@ test("valor e dados extras da agenda aguardam capacidade real do servidor", asyn
 }) => {
   await openChat(page, "&pending-fields");
   const toolbar = page.getByRole("navigation", { name: "Atalhos da conversa" });
+  await toolbar.getByRole("button", { name: "Mais ações", exact: true }).click();
   await toolbar
     .getByRole("button", { name: "Vincular valor", exact: true })
     .click();
@@ -262,4 +269,25 @@ test("valor e dados extras da agenda aguardam capacidade real do servidor", asyn
     booking.getByText(/ativação destes campos no banco está pendente/),
   ).toBeVisible();
   await expect(booking.getByLabel("Valor previsto (R$)")).toBeDisabled();
+});
+
+
+test("abre a transferência em uma janela separada e preserva o rascunho", async ({ page }) => {
+  await openChat(page);
+  await page.route("**/api/inbox/conversations/*/transfer", route => route.fulfill({
+    json: {
+      owners: [{ id: "outro-atendente", name: "Outro atendente" }],
+      connections: [{ id: "outro-numero", name: "Recepção", phone: "5511999991111" }],
+    },
+  }));
+  const draft = page.getByPlaceholder("Escreva uma mensagem…");
+  await draft.fill("Rascunho antes da transferência");
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("button", { name: "Transferir atendimento", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Transferir atendimento", exact: true });
+  await expect(dialog.getByLabel("Responsável pelo lead")).toBeVisible();
+  await expect(dialog.getByLabel("Número de WhatsApp")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(draft).toHaveValue("Rascunho antes da transferência");
 });

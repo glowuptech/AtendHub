@@ -33,6 +33,7 @@ export type InboxConversation = {
   mine: boolean;
   professionalName: string | null;
   status: "open" | "closed";
+  transferredToId?: string | null;
   unreadCount: number;
   lastMessageAt: string | null;
   lastMessagePreview: string;

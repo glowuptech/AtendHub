@@ -9,13 +9,15 @@ const command = z.discriminatedUnion("action", [
     lead: z.string().uuid(),
   }),
   z.object({
-    action: z.enum(["close", "new"]),
+    action: z.enum(["close", "new", "resume"]),
     id: z.string().uuid(),
     request: z.string().uuid(),
   }),
 ]);
 
-function failure(code: string) {
+function failure(code: string, message = "") {
+  if (message.includes("EPISODE_TRANSFERRED"))
+    return NextResponse.json({ error: "Este histórico foi transferido. Abra a conversa do novo número." }, { status: 409 });
   if (code === "PGRST202" || code === "42883")
     return NextResponse.json(
       { error: "Recursos de atendimento aguardando ativação no banco." },
@@ -70,5 +72,5 @@ export async function POST(request: Request) {
             p_id: value.id,
             p_action: value.action,
           });
-  return error ? failure(error.code) : NextResponse.json({ id: data });
+  return error ? failure(error.code, error.message) : NextResponse.json({ id: data });
 }

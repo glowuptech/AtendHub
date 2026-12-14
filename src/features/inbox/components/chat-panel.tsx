@@ -4,6 +4,7 @@ import { mutate as globalMutate } from "swr";
 import {
   ArrowLeft,
   PanelRightOpen,
+  PanelRightClose,
   Smile,
   Paperclip,
   Mic,
@@ -34,7 +35,7 @@ export function ChatPanel({
   action,
   onAction,
 }: {
-  onEpisode?: (id: string) => Promise<void>;
+  onEpisode?: (id: string, action?: "close" | "resume" | "transfer") => Promise<void>;
   conversation: InboxConversation;
   draft: string;
   onDraft: (text: string) => void;
@@ -159,18 +160,19 @@ export function ChatPanel({
         >
           <ArrowLeft size={20} />
         </Button>
-        <ContactAvatar name={conversation.contactName} />
-        <div className="inbox-chat-person">
-          <strong>{conversation.contactName}</strong>
-          <small>{subtitle}</small>
-          <span>
-            {stageLabels[conversation.stage as keyof typeof stageLabels] ??
-              conversation.stage}
-          </span>
+        <div className="inbox-chat-identity">
+          <ContactAvatar name={conversation.contactName} />
+          <div className="inbox-chat-person">
+            <strong title={conversation.contactName}>{conversation.contactName}</strong>
+            <div className="inbox-chat-meta">
+              <small title={subtitle}>{subtitle}</small>
+              <span className="inbox-chat-status" data-status={conversation.status}>
+                {conversation.transferredToId ? "Transferido" : conversation.status === "closed" ? "Encerrado" :
+                  (stageLabels[conversation.stage as keyof typeof stageLabels] ?? conversation.stage)}
+              </span>
+            </div>
+          </div>
         </div>
-        {onEpisode && (
-          <EpisodeActions conversation={conversation} onDone={onEpisode} />
-        )}
         <ChatShortcuts
           key={conversation.id}
           conversation={conversation}
@@ -178,18 +180,25 @@ export function ChatPanel({
           open={action}
           onOpen={onAction}
           onClose={() => onAction(null)}
+          primary={onEpisode && (conversation.transferredToId || (conversation.mine && conversation.status === "closed")) ?
+            <EpisodeActions conversation={conversation} onDone={onEpisode} placement="primary" /> : undefined}
+          management={onEpisode && !conversation.transferredToId ? closeMenu => (
+            <EpisodeActions conversation={conversation} onDone={onEpisode} placement="menu" onOpenDialog={closeMenu} />
+          ) : undefined}
+          contextButton={
+            <Button
+              className="inbox-context-toggle"
+              size="icon"
+              variant="ghost"
+              aria-label="Informações e IA"
+              title="Informações e IA"
+              aria-expanded={contextOpen}
+              onClick={onContext}
+            >
+              {contextOpen ? <PanelRightClose size={17} /> : <PanelRightOpen size={17} />}
+            </Button>
+          }
         />
-        <Button
-          className="inbox-context-toggle"
-          size="sm"
-          variant="outline"
-          aria-label="Informações e IA"
-          aria-expanded={contextOpen}
-          onClick={onContext}
-        >
-          <PanelRightOpen size={17} />
-          <span>Informações e IA</span>
-        </Button>
       </header>
       {conversation.sendBlockedReason && (
         <div className="inbox-connection" role="status">

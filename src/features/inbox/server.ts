@@ -42,6 +42,8 @@ function mapSendError(error: RpcError) {
       "Você não tem permissão para enviar nesta conversa.",
       403,
     );
+  if (text.includes("TRANSFER_CLOSED"))
+    return new InboxError("Este atendimento foi transferido. Envie pela conversa do novo número.", 409);
   if (text.includes("CONNECTION_NOT_READY"))
     return new InboxError(
       "A conexão do WhatsApp não está conectada. O envio está indisponível.",
@@ -62,6 +64,7 @@ type ConversationRow = {
   organization_id: string;
   client_id: string;
   connection_id: string;
+  transferred_to_id?: string | null;
   lead_id: string;
   phone: string;
   status: "open" | "closed";
@@ -84,15 +87,20 @@ const conversationColumns =
 export async function listConversations(
   auth: InboxAuth,
 ): Promise<InboxConversation[]> {
-  const { data, error } = await auth.supabase
+  const query = (columns: string) => auth.supabase
     .from("atendhub_inbox_conversations")
-    .select(conversationColumns)
+    .select(columns)
     .eq("organization_id", auth.organizationId)
     .order("last_message_at", { ascending: false, nullsFirst: false })
-    .limit(300);
-  if (error)
+    .limit(300)
+    .overrideTypes<ConversationRow[], { merge: false }>();
+  let result = await query(conversationColumns + ",transferred_to_id");
+  if (result.error?.code === "42703" && result.error.message.includes("transferred_to_id")) {
+    result = await query(conversationColumns);
+  }
+  if (result.error)
     throw new InboxError("Não foi possível carregar as conversas.", 500);
-  const rows = (data ?? []) as ConversationRow[];
+  const rows = result.data ?? [];
   if (!rows.length) return [];
 
   const leadIds = [...new Set(rows.map((r) => r.lead_id))];
@@ -195,19 +203,20 @@ export async function listConversations(
           (professionalById.get(lead.professional_id as string)?.name as
             string | undefined) ?? null,
         status: row.status,
+        transferredToId: row.transferred_to_id,
         unreadCount: row.unread_count,
         lastMessageAt: row.last_message_at,
         lastMessagePreview: row.last_message_preview,
         lastInboundAt: row.last_inbound_at,
         lastOutboundAt: row.last_outbound_at,
         createdAt: row.created_at,
-        canSend: mine && connected,
+        canSend: mine && connected && !row.transferred_to_id,
         sendBlockedReason:
           !mine
               ? "Somente o responsável pelo lead pode responder."
-              : connected
-                ? null
-                : "WhatsApp desconectado · envio indisponível",
+              : row.transferred_to_id
+                ? "Atendimento transferido para outro número. Envio indisponível neste histórico."
+                : connected ? null : "WhatsApp desconectado · envio indisponível",
       },
     ];
   });
