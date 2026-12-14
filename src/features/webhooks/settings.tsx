@@ -6,6 +6,7 @@ import { useDemo } from "@/components/layout/demo-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/layout/shared";
 import {
+  emptyWebhookConfig,
   WebhookConfigSchema,
   webhookDestinations,
   type WebhookConfig,
@@ -28,8 +29,12 @@ export function WebhookSettings() {
   const [edited, setDraft] = useState<WebhookConfig | null>(null),
     [notice, setNotice] = useState(""),
     [errors, setErrors] = useState<Record<string, string>>({});
-  const draft = edited ?? persisted ?? webhookConfig;
-  const savedConfig = persisted ?? webhookConfig;
+  const normalizeConfig = (config: Partial<WebhookConfig>) =>
+    WebhookConfigSchema.parse({ ...emptyWebhookConfig(), ...config });
+  const sessionConfig = normalizeConfig(webhookConfig);
+  const persistedConfig = persisted ? normalizeConfig(persisted) : null;
+  const draft = edited ?? persistedConfig ?? sessionConfig;
+  const savedConfig = persistedConfig ?? sessionConfig;
   const dirty = webhookDestinations.some(
     ({ id }) => draft[id] !== savedConfig[id],
   );
@@ -104,8 +109,9 @@ export function WebhookSettings() {
             const body = await response.json();
             if (!response.ok)
               throw new Error(body.error ?? "Não foi possível salvar.");
-            await mutate(body, { revalidate: false });
-            setWebhookConfig(body);
+            const saved = normalizeConfig(body);
+            await mutate(saved, { revalidate: false });
+            setWebhookConfig(saved);
             setDraft(null);
             setErrors({});
             setNotice(
