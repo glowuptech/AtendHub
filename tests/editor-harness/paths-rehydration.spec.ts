@@ -292,3 +292,41 @@ test("mostra o download do playbook só após o cadastro confirmado", async ({ p
   await expect(download).toHaveAttribute("download", "playbook.pdf");
   await expect(download).toHaveAttribute("href", "https://storage.example/playbook.pdf?token=teste");
 });
+
+test("mantém a mesma tentativa de cadastro ao recarregar o formulário", async ({ page }) => {
+  const form = makePersistedPathForm("snapshot");
+  const version = form.versions[0];
+  const settings = settingsOf(version.settings);
+  version.settings = settings;
+  settings.contactPosition = "start";
+  settings.introduction.mode = "integrated";
+  settings.contacts.name = { ...settings.contacts.name, enabled: true, required: true, label: "Nome" };
+  settings.contacts.phone = { ...settings.contacts.phone, enabled: true, required: true, label: "WhatsApp" };
+  settings.contacts.email = { ...settings.contacts.email, enabled: false };
+  version.steps = [version.steps[0]];
+  await page.addInitScript(fixture => localStorage.setItem("public-test-form", JSON.stringify(fixture)),
+    { ...form, clinicName: "Clínica" });
+  const keys: string[] = [];
+  const leadId = crypto.randomUUID();
+  await page.route("**/api/public/forms/*", route => {
+    const body = route.request().postDataJSON();
+    if (body.eventType) return route.fulfill({ json: { ok: true } });
+    keys.push(body.idempotencyKey);
+    return route.fulfill({ json: { ok: true, complete: body.complete, leadId } });
+  });
+  async function fillContact() {
+    await page.getByRole("textbox", { name: /Nome/ }).fill("Contato Teste");
+    await page.locator('input[type="tel"]').fill("11987654321");
+    await page.getByRole("button", { name: "Continuar", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Manhã" })).toBeVisible();
+  }
+  await page.goto("/tests/editor-harness/index.html?public-form");
+  await fillContact();
+  await page.reload();
+  await fillContact();
+  await page.getByRole("radio", { name: "Manhã" }).check();
+  await page.getByRole("button", { name: "Enviar cadastro" }).click();
+  await expect(page.getByRole("heading", { name: "Cadastro concluído" })).toBeVisible();
+  expect(keys).toHaveLength(3);
+  expect(new Set(keys).size).toBe(1);
+});

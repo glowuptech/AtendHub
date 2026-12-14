@@ -138,8 +138,17 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
       .eq("id",leadId).eq("client_id",form.clientId).eq("form_id",form.id);
     if (declined.error) console.warn("[form-capi] falha ao registrar preferência");
   }
+  let conversionKey: string | null | undefined;
   if (parsed.data.complete && settings.tracking.lead && settings.tracking.pixelId) {
-    await sendFormConversion(request, form.id, form.slug, settings.tracking.pixelId, "Lead", parsed.data.idempotencyKey,{client:form.clientId,click:body.click,leadId,contacts});
+    const result = await supabase.from("atendhub_leads").select("idempotency_key")
+      .eq("id",leadId).eq("client_id",form.clientId).eq("form_id",form.id).maybeSingle();
+    const key = z.uuid().safeParse(result.data?.idempotency_key);
+    conversionKey = null;
+    if (key.success) {
+      conversionKey = key.data;
+      await sendFormConversion(request, form.id, form.slug, settings.tracking.pixelId, "Lead", conversionKey,
+        {client:form.clientId,click:body.click,leadId,contacts});
+    }
   }
   const campaignId = z.string().regex(/^\d{1,30}$/).safeParse(parsed.data.campaign);
   const adId = z.string().regex(/^\d{1,30}$/).safeParse(parsed.data.ad);
@@ -160,5 +169,5 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     );
     downloadUrl = data?.signedUrl;
   }
-  return NextResponse.json({ ok: true, leadId, complete: parsed.data.complete, downloadUrl }, { status: parsed.data.complete ? 201 : 200 });
+  return NextResponse.json({ ok: true, leadId, complete: parsed.data.complete, downloadUrl, conversionKey }, { status: parsed.data.complete ? 201 : 200 });
 }
