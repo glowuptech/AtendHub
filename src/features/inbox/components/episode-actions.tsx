@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, ArrowRightLeft, CircleCheck, RotateCcw } from "lucide-react";
 import { ScheduleDialog } from "@/features/appointments/components/weekly";
 import useSWR from "swr";
+import { DisqualifyLead } from "@/features/leads/components/disqualify-lead";
 import { Button } from "@/components/ui/button";
 import { stageLabels } from "@/components/layout/shared";
 import type { InboxConversation } from "../model";
@@ -70,6 +71,10 @@ export function EpisodeActions({
       ) : (
         <>
           <TransferEpisode key={conversation.id} conversation={conversation} onDone={onDone} onOpenDialog={onOpenDialog} />
+          {conversation.mine && (
+            <DisqualifyLead leadId={conversation.leadId} name={conversation.contactName} action="disqualify"
+              onOpen={onOpenDialog} onDone={() => onDone(conversation.id)} />
+          )}
           {conversation.mine && conversation.status === "open" && (
             <button type="button" disabled={busy} onClick={() => void change("close")}>
               <CircleCheck size={15} />{busy ? "Encerrando…" : "Encerrar atendimento"}

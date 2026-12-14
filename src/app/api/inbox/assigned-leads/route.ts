@@ -11,6 +11,7 @@ export async function GET() {
       .select("id,name,phone,client_id,stage")
       .eq("organization_id", auth.organizationId)
       .eq("owner_id", auth.userId)
+      .is("disqualified_at", null)
       .order("created_at", { ascending: false })
       .limit(300);
     if (error) throw error;

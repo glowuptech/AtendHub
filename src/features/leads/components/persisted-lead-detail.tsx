@@ -49,7 +49,8 @@ export function PersistedLeadDetail({
       {lead.warnings?.map(message => <p role="alert" key={message}>{message}</p>)}
       <div className="cards-grid">
         <Card title="Resumo">
-          <Badge>{stageLabels[lead.stage]}</Badge>
+          <Badge>{lead.disqualified_at ? "Desqualificado" : stageLabels[lead.stage]}</Badge>
+          {lead.disqualification_reason && <p>Motivo da desqualificação: {lead.disqualification_reason}</p>}
           <p>
             Responsável:{" "}
             {lead.owner_id ? "Atendimento atribuído" : "Não atribuído"}

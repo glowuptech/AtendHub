@@ -460,6 +460,11 @@ export function Inbox() {
             key={pendingLead.id}
             lead={pendingLead}
             onBack={() => setMobileChat(false)}
+            onDisqualified={async () => {
+              setSelectedLead("");
+              setMobileChat(false);
+              await mutateAssigned();
+            }}
             onStarted={async (id) => {
               setSelected(id);
               setSelectedLead("");

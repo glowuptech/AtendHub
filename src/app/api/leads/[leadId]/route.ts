@@ -47,7 +47,7 @@ export async function GET(_request: Request, context: { params: Promise<{ leadId
   if (!z.string().uuid().safeParse(leadId).success)
     return NextResponse.json({ error: "Identificador de lead inválido." }, { status: 400 });
   const { data: lead, error } = await auth.supabase.from("atendhub_leads")
-    .select("id,organization_id,client_id,name,phone,email,source,capture_status,stage,owner_id,form_id,form_version_id,notes,next_action,original_captured_at,created_at,queue_entered_at")
+    .select("id,organization_id,client_id,name,phone,email,source,capture_status,stage,disqualified_at,disqualification_reason,owner_id,form_id,form_version_id,notes,next_action,original_captured_at,created_at,queue_entered_at")
     .eq("organization_id", auth.organizationId).eq("id", leadId).maybeSingle();
   if (error) return apiError(error, error.code === "42501" ? 403 : 500);
   if (!lead) return NextResponse.json({ error: "Lead indisponível para esta sessão." }, { status: 404 });

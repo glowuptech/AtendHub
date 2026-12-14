@@ -947,3 +947,28 @@ it("permite trocar o número de um atendimento encerrado e reabri-lo no mesmo le
   await admin();
   expect(await state()).toMatchObject({ status: "open", connection_id: CONN_A2, lead_id: original.leadId, stage: "in_progress" });
 });
+
+it("descarta na fila e desqualifica no Inbox com motivo, preservando o cadastro", async () => {
+  await admin();
+  await db.exec(await readFile("supabase/migrations/20261214010300_atendhub_lead_disqualification.sql", "utf8"));
+  const queued = await ingest({ jid: "5511987654989@s.whatsapp.net", pmid: "discard-new" });
+  await as(USER_OWNER);
+  const action = "select atendhub_disqualify_lead($1,$2,$3,$4)";
+  await db.query(action, [ORG, queued.leadId, "discard", null]);
+  await db.query(action, [ORG, queued.leadId, "discard", null]);
+  const assigned = await ingest({ jid: "5511987654990@s.whatsapp.net", pmid: "disqualify-assigned" });
+  await db.query("update atendhub_leads set owner_id=$1,stage='in_progress' where id=$2", [USER_OWNER, assigned.leadId]);
+  await as(USER_OTHER);
+  await expect(db.query(action, [ORG, assigned.leadId, "disqualify", "Sem perfil"])).rejects.toThrow();
+  await as(USER_OWNER);
+  await expect(db.query(action, [ORG, assigned.leadId, "discard", null])).rejects.toThrow("LEAD_ALREADY_ASSIGNED");
+  await expect(db.query(action, [ORG, assigned.leadId, "disqualify", " "])).rejects.toThrow("DISQUALIFICATION_INVALID");
+  await db.query("select atendhub_inbox_change_episode($1,'close')", [assigned.conversationId]);
+  await db.query(action, [ORG, assigned.leadId, "disqualify", "Sem perfil"]);
+  await expect(db.query("select atendhub_inbox_request_send($1,$2,'Mensagem')", [assigned.conversationId, id(99922)])).rejects.toThrow("LEAD_DISQUALIFIED");
+  await ingest({ jid: "5511987654990@s.whatsapp.net", pmid: "disqualify-reply", ts: new Date().toISOString() });
+  const result = await db.query("select stage,owner_id,disqualification_reason,disqualified_at is not null as marked from atendhub_leads where id=$1", [assigned.leadId]);
+  expect(result.rows[0]).toEqual({ stage: "lost", owner_id: USER_OWNER, disqualification_reason: "Sem perfil", marked: true });
+  expect(await count("atendhub_lead_events where lead_id='" + queued.leadId + "' and metadata->>'action'='discard'")).toBe(1);
+  expect(await count("atendhub_inbox_conversations where id='" + assigned.conversationId + "' and status='closed'")).toBe(1);
+});
