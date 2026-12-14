@@ -34,12 +34,40 @@
  .ad-feed-preview{position:static;max-height:none;overflow:visible;border-left:0;border-top:1px solid #e5dfef}
  .ad-feed-card{max-width:380px;margin:0 auto}
 }
+
+#node-dialog.ad-editor .node-dialog-toolbar{justify-content:space-between;align-items:center;gap:8px}
+.node-dialog-toolbar .ad-save-row{display:flex;gap:8px;margin-left:auto}
+.ad-preview-toggle{display:none}.ad-editor .ad-step-footer{position:sticky;bottom:0;background:white;z-index:1}
+.ad-text-field{margin-bottom:20px}.ad-text-field label textarea{min-height:112px;field-sizing:content;max-height:300px;line-height:1.55}
+.ad-text-field label,.ad-text-field p{margin-bottom:7px}
+.ai-loading{display:inline-flex;gap:8px;align-items:center;color:#6442ac}
+.ai-spinner{width:15px;height:15px;flex:none;border:2px solid #dbc9f5;border-top-color:#6746aa;border-radius:50%;animation:ai-spin .7s linear infinite}
+@keyframes ai-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.ai-spinner{animation:none}}
+.ai-review{box-sizing:border-box;width:min(1060px,calc(100vw - 24px));max-height:90dvh;border:1px solid #e4dfef;border-radius:16px;padding:0;color:#242638;overflow:auto}
+.ai-review::backdrop{background:#21193660}
+.ai-review-header,.ai-review-footer{display:flex;align-items:center;gap:8px;background:white;padding:14px 20px;position:sticky;z-index:1}
+.ai-review-header{top:0;justify-content:space-between;border-bottom:1px solid #eee9f3}.ai-review-header h2{margin:0}
+.ai-review-footer{bottom:0;justify-content:flex-end;border-top:1px solid #eee9f3}.ai-review-body{padding:18px 20px}
+.ai-review-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ai-review-grid.briefs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ai-review-card{min-width:0;padding:14px;border:1px solid #e4dfef;border-radius:12px;background:#faf9fd;overflow-wrap:anywhere}
+.ai-review-card[aria-pressed=true]{border-color:#7953b5;background:#f4effb}.ai-review-card h3{margin:0 0 8px;font-size:15px}
+.ai-review-card p{white-space:pre-wrap;line-height:1.5;margin:8px 0}
+.ai-review-card .ad-copy{font-size:16px;font-weight:650}
+.ai-pager{margin-right:auto;display:flex;align-items:center;gap:8px}
+.ai-review .image-generation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ai-review .image-generation-grid img{max-height:360px;aspect-ratio:4/5;object-fit:contain;background:#f4f1f8}
+@media(max-width:740px){.ad-editor .ad-preview-toggle:not([hidden]){display:inline-block}.ad-editor #ad-feed-preview:not(.mobile-preview-open){display:none}.ai-review-grid,.ai-review-grid.briefs,.ai-review .image-generation-grid{grid-template-columns:minmax(0,1fr)}.ai-review-header,.ai-review-footer{flex-wrap:wrap}}
 </style>
 <header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button></header>
 <nav class="view-tabs" aria-label="Visão do planejamento"><button id="map-view" aria-pressed="true">Mapa da campanha</button><button id="strategy-view" aria-pressed="false">Estratégia do cliente</button></nav>
 <main id="map-panel"><aside class="library"><h2>Adicionar ao plano</h2><div id="library"></div></aside><section class="middle"><div class="tools"><select id="stage" aria-label="Etapa para adicionar nós"></select><button id="connect" aria-pressed="false">Conectar</button><button id="less" aria-label="Reduzir zoom">−</button><button id="more" aria-label="Aumentar zoom">+</button><button id="home">Início</button><span id="status" class="status" role="status">Arraste o fundo para navegar.</span></div><div id="viewport" class="viewport"><div id="surface"><div id="board" class="board"></div></div></div><details class="map-budget" open><summary>Orçamento do planejamento</summary><div id="map-budget-content"></div></details></section></main>
 <section id="strategy-panel" hidden aria-label="Estratégia do cliente"></section>
-<dialog id="node-dialog" aria-labelledby="node-title"><div class="node-dialog-toolbar"><button id="close-node" type="button" aria-label="Fechar configurações">Fechar ×</button></div><div id="node-editor-layout"><div id="inspector" class="inspector"></div><aside id="ad-feed-preview" class="ad-feed-preview" hidden></aside></div></dialog>
+<dialog id="node-dialog" aria-labelledby="node-title"><div class="node-dialog-toolbar"><strong id="ad-dialog-label" hidden></strong><div class="ad-save-row"><button id="toggle-ad-preview" class="ad-preview-toggle" type="button" aria-controls="ad-feed-preview" aria-expanded="false" hidden>Ver prévia</button><button id="save-ad-draft" type="button" hidden>Salvar rascunho</button><button id="close-node" type="button" aria-label="Fechar configurações">Fechar ×</button></div></div><div id="node-editor-layout"><div id="inspector" class="inspector"></div><aside id="ad-feed-preview" class="ad-feed-preview" hidden></aside></div></dialog>
+<dialog id="ai-review" class="ai-review" aria-labelledby="ai-review-title">
+ <div class="ai-review-header"><h2 id="ai-review-title"></h2><button id="ai-review-close" type="button">Fechar ×</button></div>
+ <div id="ai-review-content"></div>
+</dialog>
 <dialog id="creative-preview" aria-labelledby="creative-preview-title">
  <form method="dialog"><button aria-label="Fechar prévia">Fechar ×</button></form>
  <h2 id="creative-preview-title">Prévia do criativo</h2>
@@ -83,6 +111,26 @@ const find=id=>document.getElementById(id);
 const board=find('board'), viewport=find('viewport'), inspector=find('inspector'), stage=find('stage');
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const nodeDialog=find('node-dialog');
+const reviewDialog=find('ai-review'), reviewContent=find('ai-review-content');
+find('ai-review-close').onclick=()=>reviewDialog.close();
+function openAIReview(title,content){
+ find('ai-review-title').textContent=title;
+ reviewContent.replaceChildren(content);
+ if(!reviewDialog.open)reviewDialog.showModal();
+}
+function generationLoading(button,label){
+ button.replaceChildren();
+ const spinner=document.createElement('span');
+ spinner.className='ai-spinner';spinner.setAttribute('aria-hidden','true');
+ const loading=document.createElement('span');
+ loading.className='ai-loading';loading.setAttribute('role','status');
+ loading.append(spinner,document.createTextNode(label));
+ button.append(loading);
+ button.disabled=true;
+}
+find('save-ad-draft').onclick=async()=>{
+ if(await persist(false))notice('Rascunho do anúncio salvo no AtendHub.');
+};
 const feedPreview=find('ad-feed-preview');
 let refreshFeedPreview;
 nodeDialog.addEventListener('close',()=>feedPreview.querySelector('video')?.pause());
@@ -588,18 +636,24 @@ function imageGenerationSettings(node,goToText){
  const container=find('ad-images');
  if(!canEdit)return;
  container.insertAdjacentHTML('beforeend',
-  '<p class="muted">Cada geração cria quatro artes com o direcionamento e as referências de identidade visual deste cliente.</p>'+
-  '<div class="image-generation-options">'+
-  '<label>Proporção<select><option>4:5</option><option>1:1</option><option>9:16</option></select></label></div>'+
-  '<div class="image-generation-actions"><button type="button" class="primary">Gerar 4 imagens</button><button type="button">Variar selecionadas</button><button type="button">Vincular selecionadas</button></div>'+
-  '<p class="muted" role="status"></p><div class="image-generation-grid"></div>');
+  '<div class="image-generation-options"><label>Proporção<select><option>4:5</option><option>1:1</option><option>9:16</option></select></label></div>'+
+  '<div class="image-generation-actions"><button type="button" class="primary" data-generate-images>Gerar 4 artes</button><button type="button" data-open-gallery>Ver galeria</button></div>'+
+  '<p class="muted" role="status"></p><div data-linked-art></div>');
  const ratio=container.querySelector('select');
- const [generate,vary,apply]=container.querySelectorAll('button');
- const status=container.querySelector('[role=status]'),grid=container.querySelector('.image-generation-grid');
+ const generate=container.querySelector('[data-generate-images]'), open=container.querySelector('[data-open-gallery]');
+ const status=container.querySelector('[role=status]');
+ const gallery=document.createElement('div');
+ gallery.innerHTML='<div class="ai-review-body"><p role="status" class="muted"></p><div class="image-generation-grid"></div></div>'+
+  '<div class="ai-review-footer"><button type="button">Gerar mais 4 artes</button><button type="button">Variar selecionadas</button><button type="button" class="primary">Vincular a este anúncio</button></div>';
+ const [regenerate,vary,apply]=gallery.querySelectorAll('button');
+ const grid=gallery.querySelector('.image-generation-grid'), galleryStatus=gallery.querySelector('[role=status]');
+ function showGallery(){openAIReview('Galeria de artes',gallery);}
+ function setStatus(message){status.textContent=message;galleryStatus.textContent=message;}
+ open.onclick=showGallery;
  const state=generatedImages.get(node.id)||{
   images:[...new Set(imageSlots.map(key=>node.values[key]).filter(Boolean))],
   selected:new Set(imageSlots.map(key=>node.values[key]).filter(Boolean)),
-  created:new Set(),busy:false,
+  created:new Set(),adNames:new Map(),busy:false,
  };
  generatedImages.set(node.id,state);
  const renamePath=(from,to)=>{
@@ -617,11 +671,11 @@ function imageGenerationSettings(node,goToText){
  const linkSelected=async()=>{
   const temporary=[...state.selected].filter(isGenerated);
   if(temporary.length){
-   state.busy=true;status.textContent='Guardando as artes escolhidas…';redraw();
+   state.busy=true;setStatus('Guardando as artes escolhidas…');redraw();
    try{
     for(const image of await promote(temporary)){renamePath(image.from,image.path);mediaUrls.set(image.path,image.url);}
    }catch(error){
-    status.textContent=error.message||'Não foi possível guardar as artes escolhidas.';
+    setStatus(error.message||'Não foi possível guardar as artes escolhidas.');
     return false;
    }finally{state.busy=false;redraw();}
   }
@@ -633,30 +687,34 @@ function imageGenerationSettings(node,goToText){
   return true;
  };
  const createAdFrom=async path=>{
-  state.busy=true;status.textContent='Criando anúncio…';redraw();
+  state.busy=true;setStatus('Criando anúncio…');redraw();
   try{
    const image=isGenerated(path)?(await promote([path]))[0]:{from:path,path,url:mediaUrls.get(path)};
    renamePath(image.from,image.path);mediaUrls.set(image.path,image.url);
    const values=Object.fromEntries(Object.entries(node.values).filter(([key])=>!attachmentKeys.includes(key)&&key!=='Nome do criativo'));
-   const copy=add('ad',node.lane,node.x,node.y+260,{...values,Formato:'Imagem',creativeImage:image.path});
+   let y=node.y+150;
+   while(nodes.some(item=>Math.abs(item.x-node.x)<220&&Math.abs(item.y-y)<145))y+=150;
+   const copy=add('ad',node.lane,node.x,y,{...values,Formato:'Imagem',creativeImage:image.path});
    for(const link of links.filter(item=>item.a===node.id||item.b===node.id)){
     links.push({...link,a:link.a===node.id?copy.id:link.a,b:link.b===node.id?copy.id:link.b});
    }
    state.created.add(image.path);
+   state.adNames.set(image.path,adName(copy));
+   setStatus(adName(copy)+' criado no mapa.');
    paintBoard();
    notice('Anúncio criado. Salve o planejamento para manter os vínculos.');
-  }catch(error){status.textContent=error.message||'Não foi possível criar o anúncio.';}
+  }catch(error){setStatus(error.message||'Não foi possível criar o anúncio.');}
   finally{state.busy=false;redraw();}
  };
  const downloadImage=async path=>{
-  status.textContent='Preparando o download…';
+  setStatus('Preparando o download…');
   try{
    const {url}=await creativeRequest({kind:'download',path});
    const link=document.createElement('a');
    link.href=url;link.download=path.split('/').pop();
    link.click();
-   status.textContent='';
-  }catch(error){status.textContent=error.message||'Não foi possível baixar a imagem.';}
+   setStatus('');
+  }catch(error){setStatus(error.message||'Não foi possível baixar a imagem.');}
  };
  const redraw=()=>{
   grid.replaceChildren();
@@ -676,7 +734,7 @@ function imageGenerationSettings(node,goToText){
    magnify.onclick=()=>openImagePreview(url,title);
    const created=state.created.has(path);
    create.type='button';create.disabled=state.busy||created;
-   create.textContent=created?'Anúncio criado':'Criar anúncio';
+   create.textContent=created?(state.adNames.get(path)||'Anúncio')+' criado':'Criar outro anúncio';
    create.onclick=()=>void createAdFrom(path);
    const download=document.createElement('button');
    download.type='button';download.textContent='Baixar imagem';
@@ -684,14 +742,20 @@ function imageGenerationSettings(node,goToText){
    actions.append(magnify,create,download);
    card.append(label,actions);grid.append(card);
   }
-  generate.textContent=state.images.length?'Gerar mais 4 imagens':'Gerar 4 imagens';
-  generate.disabled=state.busy;vary.disabled=state.busy||!state.selected.size;
+  generate.hidden=state.images.length>0;
+  open.hidden=state.images.length===0;
+  generate.disabled=regenerate.disabled=state.busy;
+  vary.disabled=state.busy||!state.selected.size;
+  container.querySelector('[data-linked-art]').innerHTML=creativeMedia(node,'document');
   apply.disabled=state.busy||!state.selected.size;
  };
- const request=async variations=>{
+ const request=async (variations,button)=>{
+  if(state.busy)return;
   const brief=node.values['Direcionamento do criativo']?.trim();
   if(!brief){status.textContent='Preencha o direcionamento na etapa Texto.';goToText();notice('Preencha o direcionamento do criativo antes de gerar imagens.');return;}
-  state.busy=true;status.textContent='Gerando imagens no n8n…';redraw();
+  state.busy=true;setStatus('');redraw();
+  const normalLabel=button.textContent;
+  generationLoading(button,'Gerando artes com IA…');
   try{
    const {images}=await creativeRequest({kind:'generate-images'},{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -701,9 +765,10 @@ function imageGenerationSettings(node,goToText){
    const stale=dropUnused();
    for(const image of images){mediaUrls.set(image.path,image.url);state.images.push(image.path);}
    if(stale.length)discard(stale).catch(()=>null);
-   status.textContent='Selecione até quatro imagens para vincular ao anúncio.';
-  }catch(error){status.textContent=error.message||'A geração de imagens falhou.';}
-  finally{state.busy=false;redraw();}
+   setStatus('Escolha as artes que deseja aproveitar.');
+   if(container.isConnected&&!container.closest('.ad-step-panel').hidden&&nodeDialog.open&&!reviewDialog.open)showGallery();
+  }catch(error){setStatus(error.message||'A geração de artes falhou.');}
+  finally{button.textContent=normalLabel;state.busy=false;redraw();}
  };
  const finishEditing=async()=>{
   if(state.busy)return;
@@ -714,9 +779,10 @@ function imageGenerationSettings(node,goToText){
   if(stale.length)await discard(stale).catch(()=>null);
  };
  closeImageEditor=finishEditing;
- generate.onclick=()=>void request([]);
- vary.onclick=()=>void request([...state.selected]);
- apply.onclick=async()=>{if(await linkSelected())settings();};
+ generate.onclick=()=>void request([],generate);
+ regenerate.onclick=()=>void request([],regenerate);
+ vary.onclick=()=>void request([...state.selected],vary);
+ apply.onclick=async()=>{if(await linkSelected()){reviewDialog.close();settings();}};
  redraw();
 }
 function animationSettings(node, goToMedia){
@@ -740,7 +806,8 @@ function animationSettings(node, goToMedia){
   animation.querySelector('input').value=node.values['Título']||'';
   button.onclick=async()=>{
    const path=node.values.creativeImage;
-   button.disabled=true;status.textContent='Renderizando no n8n…';
+   const label=button.textContent;
+   status.textContent='';generationLoading(button,'Gerando vídeo com IA…');
    try{
     const {variants}=await creativeRequest({kind:'animate'},{
      method:'POST',headers:{'Content-Type':'application/json'},
@@ -767,7 +834,7 @@ function animationSettings(node, goToMedia){
     }
     status.textContent='Escolha uma opção para vincular ao anúncio.';
    }catch(error){status.textContent=error.message||'Não foi possível gerar as animações.';}
-   finally{button.disabled=false;}
+   finally{button.textContent=label;button.disabled=false;}
   };
   container.append(animation);
  }
@@ -779,71 +846,134 @@ const adSteps=[
  ['Geração','Crie imagens com a identidade visual do cliente ou anime a arte escolhida.'],
  ['Rastreamento','Revise o Pixel e copie os parâmetros da URL.'],
 ];
+const textGenerationResults=new Map();
 function creativeTextSettings(node,panel){
  if(!canEdit)return;
  const brief=panel.querySelector('[data-ad-field="Direcionamento do criativo"]');
  const caption=panel.querySelector('[data-ad-field="Legenda"]');
- brief.closest('label').insertAdjacentHTML('afterend',
-  '<button type="button" data-generate-brief>Gerar direcionamentos</button><div data-brief-options></div>');
- caption.closest('label').insertAdjacentHTML('afterend',
-  '<button type="button" data-generate-caption>Gerar legenda</button><div data-caption-option></div>');
- const briefButton=panel.querySelector('[data-generate-brief]');
- const captionButton=panel.querySelector('[data-generate-caption]');
- const status=document.createElement('p');
- status.className='muted';status.setAttribute('role','status');
- panel.append(status);
-
- function showOption(container,field,text,title,action){
-  const option=document.createElement('div');
-  option.className='ad-step-empty';
-  const heading=document.createElement('strong'), content=document.createElement('p'), choose=document.createElement('button');
-  heading.textContent=title;
-  content.textContent=text;content.style.whiteSpace='pre-wrap';
-  choose.type='button';choose.textContent=action;
-  choose.onclick=()=>{
-   field.value=text;
-   field.dispatchEvent(new Event('input',{bubbles:true}));
-   for(const button of container.querySelectorAll('button'))button.removeAttribute('aria-pressed');
-   choose.setAttribute('aria-pressed','true');
-   status.textContent='Texto aplicado. Você pode editá-lo antes de salvar o rascunho.';
+ const state=textGenerationResults.get(node.id)||{};
+ textGenerationResults.set(node.id,state);
+ const actions=[
+  { kind:'generate-brief',field:brief,label:'Gerar direcionamentos',loading:'Gerando direcionamentos com IA…' },
+  { kind:'generate-caption',field:caption,label:'Gerar legenda',loading:'Gerando legenda com IA…' },
+ ];
+ const controls=actions.map(action=>{
+  const row=document.createElement('div');
+  row.className='image-generation-actions';
+  const button=document.createElement('button'), reopen=document.createElement('button');
+  const status=document.createElement('p');
+  button.type=reopen.type='button';
+  button.textContent=action.label;reopen.textContent='Ver resultado';
+  reopen.hidden=!state[action.kind];
+  status.className='muted';status.setAttribute('role','status');
+  row.append(button,reopen);
+  action.field.closest('label').classList.add('ad-text-field');
+  action.field.closest('label').after(row,status);
+  return {...action,button,reopen,status};
+ });
+ function showResult(control){
+  const result=state[control.kind];
+  const isBrief=control.field===brief;
+  const wrapper=document.createElement('div'), body=document.createElement('div'), footer=document.createElement('div');
+  body.className='ai-review-body ai-review-grid'+(isBrief?' briefs':'');
+  footer.className='ai-review-footer';
+  const confirm=document.createElement('button'), cancel=document.createElement('button');
+  confirm.type=cancel.type='button';confirm.className='primary';
+  confirm.textContent=isBrief?'Usar direcionamento':'Usar legenda';
+  cancel.textContent='Cancelar';cancel.onclick=()=>reviewDialog.close();
+  let selectedOption=isBrief?null:result.caption, offset=0;
+  confirm.disabled=isBrief;
+  confirm.onclick=()=>{
+   control.field.value=selectedOption;
+   control.field.dispatchEvent(new Event('input',{bubbles:true}));
+   reviewDialog.close();
+   control.field.focus();
+   control.status.textContent='Texto aplicado.';
   };
-  option.append(heading,content,choose);container.append(option);
+  function card(title,text){
+   const element=document.createElement('article'), heading=document.createElement('h3'), content=document.createElement('p');
+   heading.textContent=title;content.textContent=text;
+   element.className='ai-review-card';element.append(heading,content);
+   return element;
+  }
+  if(isBrief){
+   const pager=document.createElement('div'), previous=document.createElement('button'), next=document.createElement('button'), counter=document.createElement('span');
+   pager.className='ai-pager';
+   previous.type=next.type='button';previous.textContent='Voltar opções';next.textContent='Mais opções';
+   previous.onclick=()=>{offset=0;renderPage();};
+   next.onclick=()=>{offset=3;renderPage();};
+   pager.append(previous,counter,next);footer.append(pager);
+   function renderPage(){
+    body.replaceChildren();
+    const visible=result.suggestions.slice(offset,offset+3);
+    counter.textContent=(offset+1)+'–'+(offset+visible.length)+' de '+result.suggestions.length;
+    previous.disabled=offset===0;next.disabled=offset+3>=result.suggestions.length;
+    for(const suggestion of visible){
+     const lines=suggestion.text.split('\n');
+     const copy=lines.find(line=>/^\s*(?:\*\*)?texto na pe[çc]a/i.test(line));
+     const element=card(suggestion.title,lines.filter(line=>line!==copy).join('\n'));
+     if(copy){
+      const headline=document.createElement('p');
+      headline.className='ad-copy';headline.textContent=copy.replace(/^.*?:\s*/,'').replace(/^\*\*\s*/,'');
+      element.querySelector('h3').after(headline);
+     }
+     const choose=document.createElement('button');
+     choose.type='button';choose.textContent='Selecionar opção';
+     choose.setAttribute('aria-pressed',String(selectedOption===suggestion.text));
+     element.setAttribute('aria-pressed',String(selectedOption===suggestion.text));
+     choose.onclick=()=>{
+      selectedOption=suggestion.text;
+      confirm.disabled=false;
+      for(const item of body.querySelectorAll('[aria-pressed]'))item.setAttribute('aria-pressed','false');
+      choose.setAttribute('aria-pressed','true');element.setAttribute('aria-pressed','true');
+     };
+     element.append(choose);body.append(element);
+    }
+   }
+   renderPage();
+  }else{
+   if(caption.value.trim())body.append(card('Legenda atual',caption.value));
+   body.append(card('Sugestão',result.caption));
+  }
+  footer.append(cancel,confirm);wrapper.append(body,footer);
+  openAIReview(isBrief?'Escolher direcionamento':'Revisar legenda',wrapper);
  }
- async function request(kind){
+ async function request(control){
   const text=brief.value.trim();
   if(!text||text.length>4000){
-   status.textContent='Preencha o direcionamento com até 4.000 caracteres.';
+   control.status.textContent='Preencha o direcionamento com até 4.000 caracteres.';
    brief.focus();return;
   }
-  briefButton.disabled=true;captionButton.disabled=true;
-  status.textContent='Salvando o rascunho antes de gerar…';
+  if(state.busy)return;
+  state.busy=control.kind;
+  state.updateControls();
+  control.status.textContent='';
   try{
    if(!await persist(false))throw new Error('O rascunho não foi salvo. Confira a mensagem no mapa e tente de novo.');
    if(!panel.isConnected||!nodeDialog.open)return;
-   status.textContent='Gerando sugestões no n8n…';
-   const result=await creativeRequest({kind},{
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({adId:node.id,text}),
-   });
+   state[control.kind]=await generatedRequest(control.kind,{adId:node.id,text});
    if(!panel.isConnected||!nodeDialog.open)return;
-   if(kind==='generate-brief'){
-    const container=panel.querySelector('[data-brief-options]');
-    container.replaceChildren();
-    for(const suggestion of result.suggestions){
-     showOption(container,brief,suggestion.text,suggestion.title,'Usar direcionamento');
-    }
-    status.textContent='Escolha um dos cinco direcionamentos.';
-   }else{
-    const container=panel.querySelector('[data-caption-option]');
-    container.replaceChildren();
-    showOption(container,caption,result.caption,'Sugestão de legenda','Usar legenda');
-    status.textContent='Revise a legenda antes de aplicar.';
-   }
-  }catch(error){status.textContent=error.message||'Não foi possível gerar o texto.';}
-  finally{briefButton.disabled=false;captionButton.disabled=false;}
+   control.reopen.hidden=false;
+   if(!panel.hidden&&!reviewDialog.open)showResult(control);
+  }catch(error){control.status.textContent=error.message||'Não foi possível gerar o texto.';}
+  finally{
+   state.busy=undefined;
+   state.updateControls();
+  }
  }
- briefButton.onclick=()=>void request('generate-brief');
- captionButton.onclick=()=>void request('generate-caption');
+ state.updateControls=()=>{
+  for(const control of controls){
+   control.button.textContent=control.label;
+   control.button.disabled=Boolean(state.busy);
+   control.reopen.hidden=!state[control.kind];
+   if(state.busy===control.kind)generationLoading(control.button,control.loading);
+  }
+ };
+ state.updateControls();
+ for(const control of controls){
+  control.button.onclick=()=>void request(control);
+  control.reopen.onclick=()=>showResult(control);
+ }
 }
 function setupAdFeedPreview(node,goToMedia){
  const ctaField=inspector.querySelector('[data-ad-field="Botão de chamada para ação"]');
@@ -860,16 +990,13 @@ function setupAdFeedPreview(node,goToMedia){
 
  const media=feedPreview.querySelector('.ad-feed-media');
  const caption=feedPreview.querySelector('.ad-feed-caption');
- const cta=ctaField.cloneNode(true);
- cta.removeAttribute('data-ad-field');
+ const cta=ctaField;
+ const previousLabel=cta.closest('label');
  cta.setAttribute('aria-label','Botão de chamada para ação da prévia');
  cta.options[0].textContent=canEdit?'Escolher botão':'Sem botão';
  cta.disabled=!canEdit;
- cta.onchange=()=>{
-  ctaField.value=cta.value;
-  ctaField.dispatchEvent(new Event('input',{bubbles:true}));
- };
  feedPreview.querySelector('.ad-feed-action').append(cta);
+ previousLabel.remove();
 
  let lastUrl,lastKind;
  refreshFeedPreview=()=>{
@@ -904,6 +1031,18 @@ function setupAdFeedPreview(node,goToMedia){
  refreshFeedPreview();
 }
 function adSettings(node){
+ find('save-ad-draft').hidden=!canEdit;
+ const previewToggle=find('toggle-ad-preview');
+ previewToggle.hidden=false;
+ previewToggle.onclick=()=>{
+  const open=feedPreview.classList.toggle('mobile-preview-open');
+  previewToggle.setAttribute('aria-expanded',String(open));
+  previewToggle.textContent=open?'Ocultar prévia':'Ver prévia';
+  if(open)feedPreview.scrollIntoView({block:'start'});
+ };
+ const dialogLabel=find('ad-dialog-label');
+ dialogLabel.hidden=false;
+ dialogLabel.textContent=adName(node)+' · '+stages[node.lane];
  const v=node.values;
  const select=(field,items)=>'<label>'+field+'<select data-ad-field="'+field+'"><option value="">Selecionar</option>'+items.map(item=>'<option>'+escape(item)+'</option>').join('')+'</select></label>';
  const area=field=>'<label>'+field+'<textarea data-ad-field="'+field+'"></textarea></label>';
@@ -961,6 +1100,7 @@ function adSettings(node){
  const refresh=()=>{
   const video=v.Formato==='Vídeo';
   find('ad-name').value=adName(node);
+  dialogLabel.textContent=adName(node)+' · '+stages[node.lane];
   find('video-production').hidden=!video;
   find('video-brief').hidden=!v['Criar vídeo'];
   paintBoard();
@@ -989,6 +1129,13 @@ function settings(){
  refreshFeedPreview=undefined;
  feedPreview.hidden=true;
  feedPreview.replaceChildren();
+ feedPreview.classList.remove('mobile-preview-open');
+ const previewToggle=find('toggle-ad-preview');
+ previewToggle.hidden=true;
+ previewToggle.textContent='Ver prévia';
+ previewToggle.setAttribute('aria-expanded','false');
+ find('save-ad-draft').hidden=true;
+ find('ad-dialog-label').hidden=true;
  const n=nodes.find(item=>item.id===selected);
  if(!n){inspector.innerHTML='<h2>Configurações do nó</h2><p class="muted">Selecione um card para editar.</p>';return;}
  nodeDialog.classList.toggle('ad-editor',n.type==='ad');
