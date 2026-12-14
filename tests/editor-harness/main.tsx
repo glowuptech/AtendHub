@@ -368,10 +368,8 @@ window.fetch = async (input, init) => {
             ? connections.at(-1)
             : connections.find((c: { id: string }) => url.endsWith(c.id));
         const connected = body.action === "confirm";
-        if (connected) {
-          current.status = "connected";
-          localStorage.setItem("test-whatsapp", JSON.stringify(connections));
-        }
+        current.status = connected ? "connected" : "awaiting_confirmation";
+        localStorage.setItem("test-whatsapp", JSON.stringify(connections));
         return Response.json({
           ok: true,
           connectionId: current.id,

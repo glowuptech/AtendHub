@@ -75,3 +75,19 @@ test("retorno da criação mostra QR, expira e permite renovar antes de confirma
     page.getByRole("img", { name: "QR Code para conectar o WhatsApp" }),
   ).toHaveCount(0);
 });
+
+test("solicita novo QR para uma instância que ainda consta como conectada", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("test-whatsapp", JSON.stringify([{
+    id: "00000000-0000-4000-8000-000000000001",
+    instance_name: "consulta-recepcao",
+    phone: "5516999994444",
+    status: "connected",
+  }])));
+  await page.goto("/tests/editor-harness/index.html?whatsapp&qr");
+  const card = page.locator("article").filter({ hasText: "consulta-recepcao" });
+  await expect(card.getByText("Conectado", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Reconectar WhatsApp" }).click();
+  await expect(card.getByRole("img", { name: "QR Code para conectar o WhatsApp" })).toBeVisible();
+  await expect(card.getByText("Aguardando conexão", { exact: true })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "consulta-recepcao" })).toBeVisible();
+});
