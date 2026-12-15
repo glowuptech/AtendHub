@@ -18,6 +18,7 @@ import { ClientDomainSettings } from "@/features/client-domains/settings";
 import { Diagnosis } from "@/features/onboarding/Diagnosis";
 import { BrandReferences } from "@/features/onboarding/BrandReferences";
 import { Interview } from "@/features/onboarding/Interview";
+import { ClientLinkPageEditor } from "@/features/client-links/editor";
 import { KnowledgeBase } from "./knowledge-base";
 export { Clients } from "./directory";
 export function ClientProfile({
@@ -68,6 +69,7 @@ export function ClientProfile({
           "Base de conhecimento",
           "Leads",
           "Formulários",
+          "Links da bio",
           "Agendamento externo",
           "Acessos",
           "Domínio público",
@@ -118,6 +120,8 @@ export function ClientProfile({
         <ClientLeads clientId={id} />
       ) : tab === "Formulários" ? (
         <FormsList id={id} />
+      ) : tab === "Links da bio" ? (
+        <ClientLinkPageEditor key={id} clientId={id} />
       ) : tab === "Agendamento externo" ? (
         <ExternalScheduling key={id} clientId={id} />
       ) : tab === "Acessos" ? (
