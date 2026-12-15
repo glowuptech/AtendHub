@@ -1,7 +1,8 @@
 .editor { color: var(--foreground, #282338); }
 .editorHeader, .panelHeader, .itemTop { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .8rem; }
 .editorHeader { margin-bottom: 1rem; }
-.editorHeader h2, .editorHeader p, .panel h3, .preview h3 { margin: 0; }
+.editorHeader h2, .editorHeader p, .editorHint { margin: 0; font-size: .85rem; color: #6a607a; }
+.panel h3, .preview h3 { margin: 0; }
 .editorHeader p { font-size: .85rem; color: #6a607a; margin-top: .25rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
 .editorLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 360px); gap: 1.2rem; align-items: start; }
@@ -16,7 +17,7 @@
 .itemTop > span { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 650; }
 .colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .colors label { display: flex; align-items: center; }
-.colors input { width: 36px; height: 32px; padding: 2px; }
+.panel .colors input[type="color"] { flex: 0 0 36px; width: 36px; height: 32px; padding: 3px; cursor: pointer; }
 .mediaFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .mediaField label { align-items: center; grid-template-columns: auto 1fr; }
 .mediaField input { grid-column: 1 / -1; }

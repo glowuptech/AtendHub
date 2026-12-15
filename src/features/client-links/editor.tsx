@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import useSWR from "swr";
 import { ArrowDown, ArrowUp, Copy, ExternalLink, ImagePlus, Link2, Plus, Trash2, Type } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,10 @@ export function ClientLinkPageEditor({ clientId }: { clientId: string }) {
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [problem, setProblem] = useState("");
+  const [focusItem, setFocusItem] = useState<string>();
+  useEffect(() => {
+    if (focusItem) document.getElementById(`link-title-${focusItem}`)?.focus();
+  }, [focusItem]);
   if (error) return <p role="alert">{error.message}</p>;
   if (!data) return <p role="status">Carregando página de links…</p>;
 
@@ -55,6 +59,7 @@ export function ClientLinkPageEditor({ clientId }: { clientId: string }) {
     const id = crypto.randomUUID();
     const item = type === "link" ? { type, id, label: "", url: "" } as const : { type, id, label: "" } as const;
     change({ items: [...page.items, item] });
+    setFocusItem(id);
   }
   async function save(action: "save" | "publish" | "unpublish") {
     setBusy(action);
@@ -125,24 +130,14 @@ export function ClientLinkPageEditor({ clientId }: { clientId: string }) {
       <div className={styles.editorLayout}>
         <fieldset disabled={!!busy} className={styles.editorFields}>
           <section className={styles.panel}>
-            <h3>Perfil</h3>
-            <label>Nome<input maxLength={100} value={page.name} onChange={e => change({ name: e.target.value })} /></label>
-            <label>Arroba<input maxLength={60} placeholder="@seuperfil" value={page.handle} onChange={e => change({ handle: e.target.value })} /></label>
-            <label>Descrição<textarea maxLength={450} rows={3} value={page.description} onChange={e => change({ description: e.target.value })} /></label>
-            <label>Endereço público
-              <span className={styles.slug}><span aria-hidden="true">/links/</span><input maxLength={63} value={page.slug}
-                onChange={e => change({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /></span>
-            </label>
-          </section>
-
-          <section className={styles.panel}>
             <div className={styles.panelHeader}>
               <h3>Botões e categorias</h3>
               <div className={styles.actions}>
-                <Button type="button" size="sm" variant="ghost" disabled={page.items.length >= 40} onClick={() => add("heading")}><Type size={15} />Categoria</Button>
-                <Button type="button" size="sm" variant="outline" disabled={page.items.length >= 40} onClick={() => add("link")}><Plus size={15} />Botão</Button>
+                <Button type="button" size="sm" variant="outline" disabled={page.items.length >= 40} onClick={() => add("heading")}><Type size={15} />Adicionar categoria</Button>
+                <Button type="button" size="sm" disabled={page.items.length >= 40} onClick={() => add("link")}><Plus size={15} />Adicionar botão com link</Button>
               </div>
             </div>
+            {!page.items.length && <p className={styles.editorHint}>Use Adicionar botão com link para incluir seu Instagram, WhatsApp ou outro endereço.</p>}
             {page.items.map((item, index) => (
               <div className={styles.item} key={item.id}>
                 <div className={styles.itemTop}>
@@ -153,10 +148,21 @@ export function ClientLinkPageEditor({ clientId }: { clientId: string }) {
                     <Button type="button" size="icon" variant="ghost" aria-label={`Remover item ${index + 1}`} onClick={() => change({ items: page.items.filter(row => row.id !== item.id) })}><Trash2 size={15} /></Button>
                   </div>
                 </div>
-                <label>Título<input maxLength={100} value={item.label} onChange={e => changeItem(item.id, { label: e.target.value })} /></label>
-                {item.type === "link" && <label>URL<input type="url" maxLength={2048} placeholder="https://…" value={item.url} onChange={e => changeItem(item.id, { url: e.target.value })} /></label>}
+                <label>Título<input id={`link-title-${item.id}`} maxLength={100} value={item.label} onChange={e => changeItem(item.id, { label: e.target.value })} /></label>
+                {item.type === "link" && <label>Link do botão (URL)<input type="url" maxLength={2048} placeholder="https://…" value={item.url} onChange={e => changeItem(item.id, { url: e.target.value })} /></label>}
               </div>
             ))}
+          </section>
+
+          <section className={styles.panel}>
+            <h3>Perfil</h3>
+            <label>Nome<input maxLength={100} value={page.name} onChange={e => change({ name: e.target.value })} /></label>
+            <label>Arroba<input maxLength={60} placeholder="@seuperfil" value={page.handle} onChange={e => change({ handle: e.target.value })} /></label>
+            <label>Descrição<textarea maxLength={450} rows={3} value={page.description} onChange={e => change({ description: e.target.value })} /></label>
+            <label>Endereço público
+              <span className={styles.slug}><span aria-hidden="true">/links/</span><input maxLength={63} value={page.slug}
+                onChange={e => change({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /></span>
+            </label>
           </section>
 
           <section className={styles.panel}>
