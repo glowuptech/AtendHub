@@ -287,10 +287,9 @@ export function WhatsappSettings() {
                 setEditPhone(formatPhone(c.phone));
               }}
             >
-              Atualizar conexão
+              Editar telefone
             </Button>
             {![
-              "connected",
               "delete_pending",
               "confirming",
               "updating",
@@ -306,7 +305,7 @@ export function WhatsappSettings() {
                   )
                 }
               >
-                Gerar novo QR Code
+                {c.status === "connected" ? "Reconectar WhatsApp" : "Gerar novo QR Code"}
               </Button>
             )}
             <Button
@@ -319,6 +318,7 @@ export function WhatsappSettings() {
                   `retry:${c.id}`,
                 )
               }
+              title="Repete uma solicitação pendente com o mesmo identificador"
             >
               Reenviar evento
             </Button>
