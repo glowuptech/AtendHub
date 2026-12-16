@@ -1,7 +1,8 @@
 "use client";
 import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { InboxConversation } from "../model";
+import useSWR from "swr";
+import { loadNotificationActivity } from "../services/notification-activity";
 import { newArrivals } from "../services/arrival";
 
 export function UnreadBadge({
@@ -37,11 +38,9 @@ function remember(key: string, on: boolean) {
   }
 }
 export function InboxAlerts({
-  conversations,
   unread,
   queue,
 }: {
-  conversations?: InboxConversation[];
   unread: number;
   queue?: {
     id: string;
@@ -49,13 +48,18 @@ export function InboxAlerts({
     queue_entered_at: string;
   }[];
 }) {
-  const previous = useRef<InboxConversation[] | undefined>(undefined);
+  const previous = useRef<Awaited<ReturnType<typeof loadNotificationActivity>>["conversations"] | undefined>(undefined);
   const previousQueue = useRef<Set<string> | undefined>(undefined);
   const [soundBlocked, setSoundBlocked] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const [sound, setSound] = useState(false);
   const [desktop, setDesktop] = useState(false);
   const [notice, setNotice] = useState("");
+  const { data: activity, error: monitoringError } = useSWR(
+    sound || desktop ? "atendhub-notification-activity" : null,
+    loadNotificationActivity,
+    { refreshInterval: 15000, refreshWhenHidden: true },
+  );
   useEffect(() => {
     setSound(preference(soundKey));
     setDesktop(
@@ -74,14 +78,17 @@ export function InboxAlerts({
     };
   }, [unread]);
   useEffect(() => {
-    const incoming = conversations
-      ? newArrivals(previous.current, conversations)
-      : [];
-    if (conversations) previous.current = conversations;
+    if ((!sound && !desktop) || !activity) {
+      previous.current = undefined;
+      previousQueue.current = undefined;
+      return;
+    }
+    const incoming = newArrivals(previous.current, activity.conversations);
+    previous.current = activity.conversations;
     let queued = false;
-    if (queue) {
+    {
       const entries = new Set(
-        queue.map((lead) =>
+        activity.queue.map((lead) =>
           JSON.stringify([
             lead.id,
             lead.stage_entered_at ?? lead.queue_entered_at,
@@ -106,22 +113,23 @@ export function InboxAlerts({
           );
         });
     }
-    if (!incoming.length) return;
+    if (!incoming.length && !queued) return;
     if (
       desktop &&
       "Notification" in window &&
       Notification.permission === "granted"
     ) {
       try {
-        const alert = new Notification("AtendHub · Nova mensagem no Inbox", {
-          body: "Abra o Inbox para consultar.",
-          tag: "atendhub-inbox",
+        const message = incoming[0];
+        const alert = new Notification(message ? "AtendHub · Nova mensagem" : "AtendHub · Lead novo na fila", {
+          body: message ? "Abra o Inbox para consultar." : "Abra a fila de atendimento para consultar.",
+          tag: message ? "atendhub-inbox" : "atendhub-queue",
           silent: true,
         });
         alert.onclick = () => {
           window.focus();
           window.location.assign(
-            "/app/inbox?leadId=" + encodeURIComponent(incoming[0].leadId),
+            message ? "/app/inbox?leadId=" + encodeURIComponent(message.leadId) : "/app/fila",
           );
           alert.close();
         };
@@ -129,7 +137,7 @@ export function InboxAlerts({
         setNotice("Este navegador não conseguiu exibir o aviso de mensagem.");
       }
     }
-  }, [conversations, queue, sound, desktop]);
+  }, [activity, sound, desktop]);
   async function testSound() {
     try {
       if (!audio.current) return;
@@ -185,7 +193,7 @@ export function InboxAlerts({
       <div className="fixed right-3 top-14 z-[60] grid gap-2.5 rounded-[0.7rem] border border-[var(--border-subtle)] bg-background p-3.5 text-foreground shadow-[0_0.5rem_1.5rem_#20243524] sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:w-[min(17rem,85vw)]">
         <strong>Notificações do Inbox e da fila</strong>
         <a className="cursor-pointer text-left" href="/app/fila">
-          Fila de atendimento · {queue?.length ?? 0} novos
+          Fila de atendimento · {activity?.queue.length ?? queue?.length ?? 0} novos
         </a>
         <a className="cursor-pointer text-left" href="/app/inbox">
           {unread
@@ -222,6 +230,8 @@ export function InboxAlerts({
             ? "Desativar avisos do navegador"
             : "Ativar avisos do navegador"}
         </button>
+        {monitoringError && <small role="alert">Monitoramento indisponível. A conexão será tentada novamente.</small>}
+        {sound && activity && !monitoringError && <small>Monitorando mensagens e leads novos.</small>}
         <small role="status">{notice}</small>
       </div>
       <audio ref={audio} preload="auto" src="/sounds/inbox.mp3" />

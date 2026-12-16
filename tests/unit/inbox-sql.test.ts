@@ -972,3 +972,32 @@ it("descarta na fila e desqualifica no Inbox com motivo, preservando o cadastro"
   expect(await count("atendhub_lead_events where lead_id='" + queued.leadId + "' and metadata->>'action'='discard'")).toBe(1);
   expect(await count("atendhub_inbox_conversations where id='" + assigned.conversationId + "' and status='closed'")).toBe(1);
 });
+
+it("usa o cadastro de formulário com nono dígito ao receber o primeiro WhatsApp sem ele", async () => {
+  await admin();
+  await db.exec(await readFile("supabase/migrations/20261214010400_atendhub_inbox_reuse_mobile_alias_history.sql", "utf8"));
+  const lead = id(99930);
+  await db.query(
+    "insert into atendhub_leads(id,organization_id,client_id,name,phone,source,capture_status) values($1,$2,$3,'Cadastro pelo formulário','+5531997200042','Formulário de teste','completed')",
+    [lead, ORG, CLIENT_A],
+  );
+  const before = await count("atendhub_leads");
+  const message = await ingest({ jid: "553197200042@s.whatsapp.net", pmid: "form-lead-mobile-alias" });
+  expect(message).toMatchObject({ ok: true, leadId: lead, leadCreated: false });
+  expect(await count("atendhub_leads")).toBe(before);
+  const { rows } = await db.query("select source,phone,capture_status from atendhub_leads where id=$1", [lead]);
+  expect(rows[0]).toEqual({ source: "Formulário de teste", phone: "+5531997200042", capture_status: "completed" });
+});
+
+it("reaproveita o histórico encerrado com o nono dígito mesmo após editar o telefone do CRM", async () => {
+  const initial = await ingest({ jid: "5531997200043@s.whatsapp.net", pmid: "mobile-alias-old-history" });
+  await db.query("update atendhub_leads set phone='+5531988880043',owner_id=$1,stage='in_progress' where id=$2", [USER_OWNER, initial.leadId]);
+  await as(USER_OWNER);
+  await db.query("select atendhub_inbox_change_episode($1,'close')", [initial.conversationId]);
+  const reply = await ingest({
+    jid: "553197200043@s.whatsapp.net", pmid: "mobile-alias-old-reply", ts: new Date().toISOString(),
+  });
+  expect(reply).toMatchObject({ ok: true, leadId: initial.leadId, conversationId: initial.conversationId, leadCreated: false });
+  const { rows } = await db.query("select status,phone from atendhub_inbox_conversations where id=$1", [initial.conversationId]);
+  expect(rows[0]).toEqual({ status: "open", phone: "553197200043" });
+});
