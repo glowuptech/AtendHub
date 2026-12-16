@@ -33,6 +33,18 @@ async function handler(request: Request, context: Context) {
   if (!parsed.success)
     return fail("Revise o nome, endereço, Pixel e links HTTPS.", 400);
   const { id, revision, draft, action } = parsed.data;
+  if (
+    draft.sections.some((s) =>
+      s.columns
+        .flat()
+        .some(
+          (b) =>
+            b.design?.font?.includes("/") &&
+            !b.design.font.startsWith(session.clientId + "/"),
+        ),
+    )
+  )
+    return fail("Selecione uma fonte deste cliente.", 400);
   if (action === "publish") {
     const blocks = draft.sections.flatMap((s) => s.columns.flat());
     if (!blocks.some((b) => b.type === "h1" && b.text.trim()))

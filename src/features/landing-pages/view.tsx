@@ -1,3 +1,4 @@
+import { fontInfo } from "./fonts";
 import type { CSSProperties, ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
 import type { PageData, Block } from "./model";
@@ -6,6 +7,7 @@ import styles from "./page.module.css";
 function Content({ block: b, preview }: { block: Block; preview: boolean }) {
   const d = b.design;
   const style: CSSProperties | undefined = d && {
+    fontFamily: d.font ? fontInfo(d.font)?.family : undefined,
     fontSize: d.size,
     color: d.ink,
     backgroundColor: d.fill,
@@ -89,6 +91,20 @@ export function LandingView({
   ) => ReactNode;
   renderColumnTools?: (section: number, column: number) => ReactNode;
 }) {
+  const families = new Set(
+    page.sections
+      .flatMap((s) => s.columns.flat())
+      .map((b) => b.design?.font)
+      .filter((f): f is string => !!f),
+  );
+  const faces = Array.from(families)
+    .map((k) => fontInfo(k))
+    .filter((f) => !!f)
+    .map(
+      (f) =>
+        `@font-face{font-family:"${f.family}";src:url("${f.url}");font-display:swap;${f.variable ? "font-weight:100 900;" : ""}}`,
+    )
+    .join("\n");
   return (
     <div
       className={styles.landing}
@@ -99,6 +115,7 @@ export function LandingView({
         } as CSSProperties
       }
     >
+      {faces && <style>{faces}</style>}
       {page.sections.map((s, sectionIndex) => (
         <section
           key={s.id}

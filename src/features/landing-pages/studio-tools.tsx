@@ -1,4 +1,5 @@
 "use client";
+import { FontPicker } from "./font-picker";
 import { useState } from "react";
 import {
   Heading1,
@@ -78,11 +79,13 @@ export function Library({ insert }: { insert: (type: Block["type"]) => void }) {
 }
 export function Inspector({
   block: b,
+  clientId,
   change,
   duplicate,
   remove,
 }: {
   block: Block;
+  clientId: string;
   change: (patch: Partial<Block>) => void;
   duplicate: () => void;
   remove: () => void;
@@ -162,6 +165,15 @@ export function Inspector({
         </>
       ) : (
         <>
+          {["h1", "h2", "h3", "text", "list", "price", "button"].includes(
+            b.type,
+          ) && (
+            <FontPicker
+              clientId={clientId}
+              value={design.font}
+              onChange={(font) => apply({ font })}
+            />
+          )}
           {(
             [
               [

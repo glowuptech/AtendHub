@@ -353,6 +353,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           )}
           {tool === "element" && current && (
             <Inspector
+              clientId={clientId}
               key={current.id}
               block={current}
               change={(patch) =>

@@ -1,3 +1,4 @@
+import { knownFont } from "./fonts";
 import { z } from "zod";
 import { isPublicLink } from "@/features/client-links/model";
 import { slugPattern } from "@/features/client-domains/model";
@@ -35,6 +36,7 @@ const block = z.object({
   type: z.enum(types),
   design: z
     .object({
+      font: z.string().max(180).refine(knownFont).optional(),
       size: z.number().int().min(10).max(120).optional(),
       ink: color.optional(),
       fill: color.optional(),
