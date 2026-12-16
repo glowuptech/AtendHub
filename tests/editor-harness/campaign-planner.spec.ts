@@ -22,6 +22,7 @@ test("planejador visual carrega o mapa, adiciona um nó e alterna para a estrat�
         frame.contentWindow?.postMessage(
           {
             client,
+            plan: { id: "00000000-0000-4000-8000-000000000902" },
             canEdit: true,
             accounts: [{ id: "act_12", name: "Conta teste" }],
             forms: [],
@@ -39,6 +40,7 @@ test("planejador visual carrega o mapa, adiciona um nó e alterna para a estrat�
 
   await planner.locator("#library [data-type]").first().click();
   await expect(planner.locator("[data-node]")).toHaveCount(1);
+  await planner.getByRole("button", { name: "Fechar configurações" }).click();
 
   const surfaceBeforeZoom = await planner.locator("#surface").getAttribute("style");
   await planner.locator("#more").click();
