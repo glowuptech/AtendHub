@@ -895,6 +895,7 @@ it("transfere responsável e WhatsApp sem mover o histórico nem reabrir a conve
   await admin();
   await db.exec("create table atendhub_team_client_access(team_member_id uuid, organization_id uuid, client_id uuid)");
   await db.exec(await readFile("supabase/migrations/20261214010000_atendhub_inbox_transfer.sql", "utf8"));
+  await db.exec(await readFile("supabase/migrations/20261214010400_atendhub_inbox_reuse_mobile_alias_history.sql", "utf8"));
   await db.query("update atendhub_whatsapp_connections set status='connected' where id=$1", [CONN_A2]);
   const jid = "5511987654987@s.whatsapp.net";
   const original = await ingest({ jid, pmid: "transfer-original" });
@@ -975,7 +976,6 @@ it("descarta na fila e desqualifica no Inbox com motivo, preservando o cadastro"
 
 it("usa o cadastro de formulário com nono dígito ao receber o primeiro WhatsApp sem ele", async () => {
   await admin();
-  await db.exec(await readFile("supabase/migrations/20261214010400_atendhub_inbox_reuse_mobile_alias_history.sql", "utf8"));
   const lead = id(99930);
   await db.query(
     "insert into atendhub_leads(id,organization_id,client_id,name,phone,source,capture_status) values($1,$2,$3,'Cadastro pelo formulário','+5531997200042','Formulário de teste','completed')",

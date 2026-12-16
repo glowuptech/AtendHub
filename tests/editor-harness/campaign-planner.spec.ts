@@ -42,6 +42,12 @@ test("planejador visual carrega o mapa, adiciona um nó e alterna para a estrat�
   await expect(planner.locator("[data-node]")).toHaveCount(1);
   await planner.getByRole("button", { name: "Fechar configurações" }).click();
 
+  await planner.locator('#library [data-type="ad"]').click();
+  await planner.getByRole("button", { name: /Texto$/ }).click();
+  await expect(planner.getByRole("button", { name: "Gerar direcionamentos", exact: true })).toHaveCount(1);
+  await expect(planner.getByRole("button", { name: "Gerar legenda", exact: true })).toHaveCount(1);
+  await planner.getByRole("button", { name: "Fechar configurações" }).click();
+
   const surfaceBeforeZoom = await planner.locator("#surface").getAttribute("style");
   await planner.locator("#more").click();
   await expect(planner.locator("#surface")).not.toHaveAttribute("style", surfaceBeforeZoom ?? "");
