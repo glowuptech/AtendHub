@@ -1,0 +1,167 @@
+import { z } from "zod";
+import { isPublicLink } from "@/features/client-links/model";
+import { slugPattern } from "@/features/client-domains/model";
+import { profileFonts } from "@/lib/profile-fonts";
+
+export const names = {
+  h1: "Título H1",
+  h2: "Título H2",
+  h3: "Título H3",
+  text: "Texto",
+  image: "Imagem",
+  video: "Vídeo",
+  button: "Botão",
+  list: "Lista",
+  price: "Preço",
+  divider: "Divisor",
+  spacer: "Espaçamento",
+};
+const types = [
+  "h1",
+  "h2",
+  "h3",
+  "text",
+  "image",
+  "video",
+  "button",
+  "list",
+  "price",
+  "divider",
+  "spacer",
+] as const;
+const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+const block = z.object({
+  id: z.uuid(),
+  type: z.enum(types),
+  text: z.string().max(5000),
+  url: z
+    .string()
+    .max(2048)
+    .refine((v) => !v || isPublicLink(v)),
+  event: z.enum(["", "Contact", "InitiateCheckout", "ViewContent"]),
+});
+const section = z.object({
+  padding: z.number().int().min(0).max(160).default(56),
+  width: z.number().int().min(320).max(1600).default(1100),
+  reverseMobile: z.boolean().default(false),
+  align: z.enum(["left", "center", "right"]).default("left"),
+  id: z.uuid(),
+  layout: z.enum(["1", "1 1", "3 2", "1 1 1"]),
+  background: color,
+  color,
+  columns: z.array(z.array(block).max(40)).min(1).max(3),
+});
+export const schema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    slug: z.string().regex(slugPattern),
+    description: z.string().max(300),
+    pixel: z.string().regex(/^\d{5,24}$|^$/),
+    indexable: z.boolean(),
+    font: z.enum(profileFonts),
+    accent: color,
+    sections: z.array(section).max(40),
+  })
+  .refine((p) =>
+    p.sections.every((s) => s.columns.length === s.layout.split(" ").length),
+  );
+export type PageData = z.infer<typeof schema>;
+export type Section = z.infer<typeof section>;
+export type Block = z.infer<typeof block>;
+export type Entry = {
+  id: string;
+  revision: number;
+  published_slug: string | null;
+  draft: PageData;
+};
+export function element(type: Block["type"], text = ""): Block {
+  return { id: crypto.randomUUID(), type, text, url: "", event: "" };
+}
+export function newSection(): Section {
+  return {
+    id: crypto.randomUUID(),
+    padding: 56,
+    width: 1100,
+    reverseMobile: false,
+    align: "left",
+    layout: "1",
+    background: "#ffffff",
+    color: "#18313c",
+    columns: [[]],
+  };
+}
+export const templates = [
+  "Em branco",
+  "Serviço",
+  "Oferta",
+  "Confirmação",
+] as const;
+export function initial(template: string): Entry {
+  const id = crypto.randomUUID();
+  const section = newSection();
+  const title =
+    template === "Oferta"
+      ? "Uma análise para sua clínica"
+      : template === "Confirmação"
+        ? "Recebemos sua solicitação"
+        : "Conheça nosso atendimento";
+  section.background = "#17313c";
+  section.color = "#fffaf1";
+  section.columns = [
+    [
+      element("h1", title),
+      element(
+        "text",
+        template === "Oferta"
+          ? "Reserve uma análise individual e receba recomendações para sua equipe."
+          : template === "Confirmação"
+            ? "Fale com nossa equipe para acompanhar os próximos passos."
+            : "Veja como funciona o atendimento e entre em contato com nossa equipe.",
+      ),
+    ],
+  ];
+  const action = newSection();
+  action.background = "#f4f1eb";
+  action.columns = [
+    [
+      ...(template === "Oferta"
+        ? [
+            element("price", "R$ 199"),
+            element("list", "Análise individual\nPlano de ação"),
+          ]
+        : []),
+      element(
+        "button",
+        template === "Oferta" ? "Quero contratar" : "Falar com a equipe",
+      ),
+    ],
+  ];
+  if (template === "Oferta") {
+    action.layout = "3 2";
+    action.columns = [
+      [
+        element("h2", "O que está incluído"),
+        element(
+          "list",
+          "Análise individual\nRevisão do atendimento\nPlano de ação para sua equipe",
+        ),
+      ],
+      [element("price", "R$ 199"), element("button", "Quero contratar")],
+    ];
+  }
+  return {
+    id,
+    revision: 0,
+    published_slug: null,
+    draft: {
+      name: "Nova landing page",
+      slug: "pagina-" + id.slice(0, 8),
+      description: "",
+      pixel: "",
+      indexable: true,
+      font: "system",
+      accent: "#365d5a",
+      sections: template === "Em branco" ? [newSection()] : [section, action],
+    },
+  };
+}
