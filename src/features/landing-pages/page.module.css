@@ -203,3 +203,196 @@
   color: inherit;
   font-family: inherit;
 }
+.workspace {
+  gap: 0;
+  grid-template-columns: minmax(240px, 290px) minmax(0, 1fr);
+  border: 1px solid #d4dbe0;
+  border-radius: 14px;
+  overflow: clip;
+  background: #edf1f2;
+}
+.workspace .panel,
+.workspace .canvas {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  min-width: 0;
+}
+.workspace .panel {
+  align-self: stretch;
+  align-content: start;
+  border-right: 1px solid #d4dbe0;
+  gap: 16px;
+  padding: 16px;
+}
+.workspace .canvas {
+  background: #edf1f2;
+  position: static;
+  padding: 14px 20px;
+}
+.toolnav,
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #eff3f3;
+  border-radius: 9px;
+}
+.toolnav button,
+.tabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+}
+.toolnav button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.toolnav button[aria-pressed="true"],
+.tabs button[aria-pressed="true"] {
+  background: white;
+  color: #18594e;
+  box-shadow: 0 1px 4px #213e3925;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tiles button {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  text-align: left;
+  padding: 12px;
+  border-color: #dbe3e2;
+  cursor: grab;
+}
+.tiles button svg {
+  color: #31776c;
+}
+.tiles button:hover,
+.tiles button:focus-visible {
+  border-color: #31776c;
+  background: #eff9f6;
+}
+.widget {
+  min-width: 0;
+  max-width: 100%;
+  cursor: grab;
+  position: relative;
+}
+.widget:has(hr),
+.widget:has(img),
+.widget:has(video) {
+  width: 100%;
+}
+.widget > * {
+  margin: 0;
+}
+.widget:hover,
+.widget:focus-visible,
+.widget[data-selected="true"] {
+  outline: 2px solid #37a890;
+  outline-offset: 4px;
+}
+.studio .dropzone {
+  justify-self: stretch;
+  border: 1px dashed currentColor;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  opacity: 0.76;
+}
+.studio .dropzone[data-target="true"] {
+  border-style: solid;
+}
+.screen {
+  background: white;
+  border-color: #c7d1d2;
+  box-shadow: 0 4px 16px #243b4214;
+}
+.layouts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 16px 0 2px;
+}
+.layouts strong {
+  font-size: 12px;
+}
+.layouts button {
+  font-size: 11px;
+  display: grid;
+  gap: 4px;
+  min-width: 65px;
+}
+.layouts button span {
+  gap: 2px;
+}
+.layouts i {
+  height: 12px;
+  background: #c0d2cf;
+  border-radius: 2px;
+}
+.canvas .toolbar button,
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 850px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .workspace .panel {
+    border-right: 0;
+  }
+  .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  }
+  .workspace .canvas {
+    padding: 10px;
+  }
+}
+.widget .cta {
+  display: inline-block;
+}
+.landing section {
+  position: relative;
+}
+.studio .sectionHandle {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: white;
+  color: #28564d;
+  opacity: 0.85;
+}
+.presets {
+  display: grid;
+  gap: 5px;
+}
+.presets button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+}
+.presets button svg:last-child {
+  margin-left: auto;
+}

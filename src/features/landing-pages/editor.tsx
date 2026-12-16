@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import useSWR from "swr";
 import { useClientOrigin } from "@/features/client-domains/settings";
 import { profileFonts } from "@/lib/profile-fonts";
@@ -9,11 +9,26 @@ import {
   names,
   newSection,
   templates,
+  presetSection,
+  sectionPresets,
   type Block,
   type Entry,
   type PageData,
   type Section,
 } from "./model";
+import { Library, Inspector, widgetMime, blockMime } from "./studio-tools";
+import {
+  LayoutGrid,
+  Layers,
+  Settings2,
+  Plus,
+  Undo2,
+  Redo2,
+  Monitor,
+  Smartphone,
+  Eye,
+  Pencil,
+} from "lucide-react";
 import { LandingView } from "./view";
 import styles from "./page.module.css";
 
@@ -33,16 +48,32 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     [notice, notify] = useState(""),
     [mobile, setMobile] = useState(false);
   const [template, setTemplate] = useState("Serviço");
+  const [tool, setTool] = useState<
+    "library" | "structure" | "page" | "element"
+  >("library");
+  const [selected, setSelected] = useState("");
+  const [target, setTarget] = useState({ section: 0, column: 0 });
+  const [clean, setClean] = useState(false);
+  const past = useRef<PageData[]>([]),
+    future = useRef<PageData[]>([]);
   const page = entry?.draft;
   function open(e: Entry) {
     setEntry(e);
+    setSelected("");
+    setTool("library");
+    setClean(false);
+    setTarget({ section: 0, column: 0 });
+    past.current = [];
+    future.current = [];
     setDirty(!e.revision);
     notify("");
   }
   function edit(fn: (p: PageData) => void) {
-    if (!entry) return;
+    if (!entry || busy) return;
     const draft = structuredClone(entry.draft);
     fn(draft);
+    past.current = [...past.current.slice(-39), entry.draft];
+    future.current = [];
     setEntry({ ...entry, draft });
     setDirty(true);
     notify("");
@@ -144,6 +175,74 @@ export function LandingEditor({ clientId }: { clientId: string }) {
         )}
       </section>
     );
+  const current = page.sections
+    .flatMap((s) => s.columns.flat())
+    .find((b) => b.id === selected);
+  function history(back: boolean) {
+    if (!entry || busy) return;
+    const from = back ? past : future,
+      to = back ? future : past;
+    const draft = from.current.pop();
+    if (!draft) return;
+    to.current.push(entry.draft);
+    setEntry({ ...entry, draft });
+    setDirty(true);
+    notify("");
+  }
+  function pick(id: string, section: number, column: number) {
+    setSelected(id);
+    setTarget({ section, column });
+    setTool("element");
+  }
+  function place(
+    section: number,
+    column: number,
+    index: number,
+    type?: Block["type"],
+    moveId?: string,
+  ) {
+    if (busy) return;
+    edit((p) => {
+      if (!p.sections.length) p.sections.push(newSection());
+      const si = Math.min(section, p.sections.length - 1),
+        ci = Math.min(column, p.sections[si].columns.length - 1);
+      const dest = p.sections[si].columns[ci];
+      let block: Block | undefined;
+      if (type) block = element(type, names[type]);
+      else
+        for (const sec of p.sections)
+          for (const col of sec.columns) {
+            const old = col.findIndex((b) => b.id === moveId);
+            if (old >= 0) {
+              if (col === dest && old < index) index--;
+              [block] = col.splice(old, 1);
+            }
+          }
+      if (block) {
+        dest.splice(index, 0, block);
+        pick(block.id, si, ci);
+      }
+    });
+  }
+  function drop(e: React.DragEvent, si: number, ci: number, index: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    const type = e.dataTransfer.getData(widgetMime) as Block["type"];
+    if (Object.hasOwn(names, type)) place(si, ci, index, type);
+    else if (e.dataTransfer.getData(blockMime))
+      place(si, ci, index, undefined, e.dataTransfer.getData(blockMime));
+  }
+  function addLayout(layout: Section["layout"]) {
+    edit((p) => {
+      const section = newSection();
+      section.layout = layout;
+      section.columns = layout.split(" ").map(() => []);
+      p.sections.push(section);
+      setTarget({ section: p.sections.length - 1, column: 0 });
+      setSelected("");
+      setTool("library");
+    });
+  }
   function moveSection(from: number, to: number) {
     edit((p) => {
       const [s] = p.sections.splice(from, 1);
@@ -194,379 +293,544 @@ export function LandingEditor({ clientId }: { clientId: string }) {
       </span>
       <div className={styles.workspace}>
         <fieldset disabled={busy} className={styles.panel}>
-          <details>
-            <summary>Página, estilo e SEO</summary>
+          <nav aria-label="Ferramentas do editor" className={styles.toolnav}>
             {(
               [
-                ["name", "Nome e título da página"],
-                ["slug", "Endereço /lp/"],
-                ["description", "Descrição para busca"],
-                ["pixel", "ID do Meta Pixel"],
+                ["library", "Elementos", LayoutGrid],
+                ["structure", "Estrutura", Layers],
+                ["page", "Página", Settings2],
               ] as const
-            ).map(([k, l]) => (
-              <label key={k}>
-                {l}
-                <input
-                  value={page[k]}
-                  onChange={(e) =>
-                    edit((p) => {
-                      p[k] = e.target.value;
-                    })
-                  }
-                />
-              </label>
+            ).map(([key, title, Icon]) => (
+              <button
+                key={key}
+                aria-pressed={tool === key}
+                onClick={() => setTool(key)}
+              >
+                <Icon size={17} />
+                {title}
+              </button>
             ))}
-            <label>
-              Fonte
-              <select
-                value={page.font}
-                onChange={(e) =>
-                  edit((p) => {
-                    p.font = e.target.value as PageData["font"];
-                  })
-                }
-              >
-                {profileFonts.map((f) => (
-                  <option key={f} value={f}>
-                    {f === "system" ? "Sistema" : f}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Cor dos botões
-              <input
-                type="color"
-                value={page.accent}
-                onChange={(e) =>
-                  edit((p) => {
-                    p.accent = e.target.value;
-                  })
+          </nav>
+          {tool === "library" && (
+            <>
+              <Library
+                insert={(type) =>
+                  place(
+                    target.section,
+                    target.column,
+                    Number.MAX_SAFE_INTEGER,
+                    type,
+                  )
                 }
               />
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={page.indexable}
-                onChange={(e) =>
-                  edit((p) => {
-                    p.indexable = e.target.checked;
-                  })
-                }
-              />
-              Permitir indexação
-            </label>
-            {entry.published_slug && (
-              <button onClick={() => save("unpublish")}>Retirar do ar</button>
-            )}
-          </details>
-          <h3>Seções</h3>
-          {page.sections.map((s, i) => (
-            <details
-              key={s.id}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                const id = e.dataTransfer.getData(
-                  "application/x-landing-section",
-                );
-                const from = page.sections.findIndex((v) => v.id === id);
-                if (from >= 0) moveSection(from, i);
-              }}
-            >
-              <summary
-                draggable
-                onDragStart={(e) =>
-                  e.dataTransfer.setData("application/x-landing-section", s.id)
-                }
-              >
-                Seção {i + 1} · {s.columns.length}{" "}
-                {s.columns.length === 1 ? "coluna" : "colunas"}
-              </summary>
-              <div className={styles.actions}>
-                <button disabled={!i} onClick={() => moveSection(i, i - 1)}>
-                  Subir
-                </button>
-                <button
-                  disabled={i === page.sections.length - 1}
-                  onClick={() => moveSection(i, i + 1)}
-                >
-                  Descer
-                </button>
-                <button
-                  onClick={() =>
-                    edit((p) => {
-                      p.sections.splice(i, 1);
-                    })
-                  }
-                >
-                  Excluir seção
-                </button>
-              </div>
-              <label>
-                Divisão
-                <select
-                  value={s.layout}
-                  onChange={(e) =>
-                    edit((p) => {
-                      const section = p.sections[i];
-                      section.layout = e.target.value as Section["layout"];
-                      const n = section.layout.split(" ").length;
-                      const overflow = section.columns.splice(n).flat();
-                      section.columns[n - 1]?.push(...overflow);
-                      while (section.columns.length < n)
-                        section.columns.push([]);
-                    })
-                  }
-                >
-                  {[
-                    ["1", "Uma coluna"],
-                    ["1 1", "Duas iguais"],
-                    ["3 2", "60 / 40"],
-                    ["1 1 1", "Três iguais"],
-                  ].map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Alinhamento
-                <select
-                  value={s.align}
-                  onChange={(e) =>
-                    edit((p) => {
-                      p.sections[i].align = e.target.value as Section["align"];
-                    })
-                  }
-                >
-                  <option value="left">Esquerda</option>
-                  <option value="center">Centro</option>
-                  <option value="right">Direita</option>
-                </select>
-              </label>
-              <label>
-                Espaçamento vertical · {s.padding}px
-                <input
-                  type="range"
-                  min="0"
-                  max="160"
-                  value={s.padding}
-                  onChange={(e) =>
-                    edit((p) => {
-                      p.sections[i].padding = Number(e.target.value);
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Largura máxima · {s.width}px
-                <input
-                  type="range"
-                  min="320"
-                  max="1600"
-                  value={s.width}
-                  onChange={(e) =>
-                    edit((p) => {
-                      p.sections[i].width = Number(e.target.value);
-                    })
-                  }
-                />
-              </label>
-              {s.columns.length > 1 && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={s.reverseMobile}
-                    onChange={(e) =>
+              <h3>Seções prontas</h3>
+              <div className={styles.presets}>
+                {sectionPresets.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() =>
                       edit((p) => {
-                        p.sections[i].reverseMobile = e.target.checked;
+                        p.sections.push(presetSection(t));
+                        setTarget({
+                          section: p.sections.length - 1,
+                          column: 0,
+                        });
                       })
                     }
-                  />
-                  Inverter colunas no celular
-                </label>
-              )}
-              {(["background", "color"] as const).map((k) => (
-                <label key={k}>
-                  {k === "background" ? "Cor de fundo" : "Cor do texto"}
-                  <input
-                    type="color"
-                    value={s[k]}
-                    onChange={(e) =>
-                      edit((p) => {
-                        p.sections[i][k] = e.target.value;
-                      })
-                    }
-                  />
-                </label>
-              ))}
-              {s.columns.map((col, j) => (
-                <fieldset
-                  key={j}
-                  onDrop={(event) => {
-                    const id = event.dataTransfer.getData(
-                      "application/x-landing-element",
-                    );
-                    if (!id) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    edit((p) => {
-                      for (const section of p.sections) {
-                        for (const column of section.columns) {
-                          const at = column.findIndex((b) => b.id === id);
-                          if (at >= 0) {
-                            p.sections[i].columns[j].push(
-                              ...column.splice(at, 1),
-                            );
-                            return;
-                          }
-                        }
-                      }
-                    });
-                  }}
-                >
-                  <legend>Coluna {j + 1}</legend>
-                  {col.map((b, k) => {
-                    const update = (patch: Partial<Block>) =>
-                      edit((p) =>
-                        Object.assign(p.sections[i].columns[j][k], patch),
-                      );
-                    return (
-                      <details key={b.id} id={"lp-edit-" + b.id}>
-                        <summary
-                          draggable
-                          onDragStart={(e) =>
-                            e.dataTransfer.setData(
-                              "application/x-landing-element",
-                              b.id,
-                            )
-                          }
-                        >
-                          {names[b.type]} · {b.text.slice(0, 25)}
-                        </summary>
-                        {!["divider", "spacer"].includes(b.type) && (
-                          <label>
-                            {b.type === "image"
-                              ? "Texto alternativo"
-                              : b.type === "list"
-                                ? "Um item por linha"
-                                : "Conteúdo"}
-                            <textarea
-                              value={b.text}
-                              onChange={(e) => update({ text: e.target.value })}
-                            />
-                          </label>
-                        )}
-                        {["image", "button", "video"].includes(b.type) && (
-                          <label>
-                            URL HTTPS
-                            <input
-                              value={b.url}
-                              onChange={(e) => update({ url: e.target.value })}
-                            />
-                          </label>
-                        )}
-                        {b.type === "button" && (
-                          <label>
-                            Evento ao clicar
-                            <select
-                              value={b.event}
-                              onChange={(e) =>
-                                update({
-                                  event: e.target.value as Block["event"],
-                                })
-                              }
-                            >
-                              {[
-                                "",
-                                "Contact",
-                                "InitiateCheckout",
-                                "ViewContent",
-                              ].map((v) => (
-                                <option key={v} value={v}>
-                                  {v || "Sem evento"}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                        <div className={styles.actions}>
-                          <button
-                            disabled={!k}
-                            onClick={() =>
-                              edit((p) => {
-                                const a = p.sections[i].columns[j];
-                                a.splice(k - 1, 0, ...a.splice(k, 1));
-                              })
-                            }
-                          >
-                            Subir
-                          </button>
-                          <button
-                            disabled={k === col.length - 1}
-                            onClick={() =>
-                              edit((p) => {
-                                const a = p.sections[i].columns[j];
-                                a.splice(k + 1, 0, ...a.splice(k, 1));
-                              })
-                            }
-                          >
-                            Descer
-                          </button>
-                          <button
-                            onClick={() =>
-                              edit((p) => {
-                                p.sections[i].columns[j].splice(k, 1);
-                              })
-                            }
-                          >
-                            Excluir elemento
-                          </button>
-                        </div>
-                      </details>
-                    );
-                  })}
-                  <select
-                    aria-label={"Adicionar elemento à coluna " + (j + 1)}
-                    value=""
-                    onChange={(e) => {
-                      const t = e.target.value as Block["type"];
-                      edit((p) => {
-                        p.sections[i].columns[j].push(element(t, names[t]));
-                      });
-                    }}
                   >
-                    <option value="" disabled>
-                      + Adicionar elemento
-                    </option>
-                    {Object.entries(names).map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
+                    <Layers size={15} />
+                    {t}
+                    <Plus size={14} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {tool === "element" && !current && (
+            <button onClick={() => setTool("library")}>
+              Voltar aos elementos
+            </button>
+          )}
+          {tool === "element" && current && (
+            <Inspector
+              key={current.id}
+              block={current}
+              change={(patch) =>
+                edit((p) => {
+                  const b = p.sections
+                    .flatMap((s) => s.columns.flat())
+                    .find((b) => b.id === selected);
+                  if (b) Object.assign(b, patch);
+                })
+              }
+              duplicate={() =>
+                edit((p) => {
+                  for (const sec of p.sections)
+                    for (const col of sec.columns) {
+                      const at = col.findIndex((b) => b.id === selected);
+                      if (at >= 0) {
+                        const copy = { ...col[at], id: crypto.randomUUID() };
+                        col.splice(at + 1, 0, copy);
+                        setSelected(copy.id);
+                        return;
+                      }
+                    }
+                })
+              }
+              remove={() =>
+                edit((p) => {
+                  for (const sec of p.sections)
+                    sec.columns = sec.columns.map((col) =>
+                      col.filter((b) => b.id !== selected),
+                    );
+                  setTool("library");
+                  setSelected("");
+                })
+              }
+            />
+          )}
+          {tool === "page" && (
+            <>
+              <details open>
+                <summary>Página, estilo e SEO</summary>
+                {(
+                  [
+                    ["name", "Nome e título da página"],
+                    ["slug", "Endereço /lp/"],
+                    ["description", "Descrição para busca"],
+                    ["pixel", "ID do Meta Pixel"],
+                  ] as const
+                ).map(([k, l]) => (
+                  <label key={k}>
+                    {l}
+                    <input
+                      value={page[k]}
+                      onChange={(e) =>
+                        edit((p) => {
+                          p[k] = e.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <label>
+                  Fonte
+                  <select
+                    value={page.font}
+                    onChange={(e) =>
+                      edit((p) => {
+                        p.font = e.target.value as PageData["font"];
+                      })
+                    }
+                  >
+                    {profileFonts.map((f) => (
+                      <option key={f} value={f}>
+                        {f === "system" ? "Sistema" : f}
                       </option>
                     ))}
                   </select>
-                </fieldset>
+                </label>
+                <label>
+                  Cor dos botões
+                  <input
+                    type="color"
+                    value={page.accent}
+                    onChange={(e) =>
+                      edit((p) => {
+                        p.accent = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={page.indexable}
+                    onChange={(e) =>
+                      edit((p) => {
+                        p.indexable = e.target.checked;
+                      })
+                    }
+                  />
+                  Permitir indexação
+                </label>
+                {entry.published_slug && (
+                  <button onClick={() => save("unpublish")}>
+                    Retirar do ar
+                  </button>
+                )}
+              </details>
+            </>
+          )}
+          {tool === "structure" && (
+            <>
+              <h3>Seções</h3>
+              {page.sections.map((s, i) => (
+                <details
+                  key={s.id}
+                  id={"lp-section-" + s.id}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    const id = e.dataTransfer.getData(
+                      "application/x-landing-section",
+                    );
+                    const from = page.sections.findIndex((v) => v.id === id);
+                    if (from >= 0) moveSection(from, i);
+                  }}
+                >
+                  <summary
+                    draggable
+                    onDragStart={(e) =>
+                      e.dataTransfer.setData(
+                        "application/x-landing-section",
+                        s.id,
+                      )
+                    }
+                  >
+                    Seção {i + 1} · {s.columns.length}{" "}
+                    {s.columns.length === 1 ? "coluna" : "colunas"}
+                  </summary>
+                  <div className={styles.actions}>
+                    <button disabled={!i} onClick={() => moveSection(i, i - 1)}>
+                      Subir
+                    </button>
+                    <button
+                      disabled={i === page.sections.length - 1}
+                      onClick={() => moveSection(i, i + 1)}
+                    >
+                      Descer
+                    </button>
+                    <button
+                      onClick={() =>
+                        edit((p) => {
+                          p.sections.splice(i, 1);
+                        })
+                      }
+                    >
+                      Excluir seção
+                    </button>
+                  </div>
+                  <label>
+                    Divisão
+                    <select
+                      value={s.layout}
+                      onChange={(e) =>
+                        edit((p) => {
+                          const section = p.sections[i];
+                          section.layout = e.target.value as Section["layout"];
+                          const n = section.layout.split(" ").length;
+                          const overflow = section.columns.splice(n).flat();
+                          section.columns[n - 1]?.push(...overflow);
+                          while (section.columns.length < n)
+                            section.columns.push([]);
+                        })
+                      }
+                    >
+                      {[
+                        ["1", "Uma coluna"],
+                        ["1 1", "Duas iguais"],
+                        ["3 2", "60 / 40"],
+                        ["1 1 1", "Três iguais"],
+                      ].map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Alinhamento
+                    <select
+                      value={s.align}
+                      onChange={(e) =>
+                        edit((p) => {
+                          p.sections[i].align = e.target
+                            .value as Section["align"];
+                        })
+                      }
+                    >
+                      <option value="left">Esquerda</option>
+                      <option value="center">Centro</option>
+                      <option value="right">Direita</option>
+                    </select>
+                  </label>
+                  <label>
+                    Espaçamento vertical · {s.padding}px
+                    <input
+                      type="range"
+                      min="0"
+                      max="160"
+                      value={s.padding}
+                      onChange={(e) =>
+                        edit((p) => {
+                          p.sections[i].padding = Number(e.target.value);
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Largura máxima · {s.width}px
+                    <input
+                      type="range"
+                      min="320"
+                      max="1600"
+                      value={s.width}
+                      onChange={(e) =>
+                        edit((p) => {
+                          p.sections[i].width = Number(e.target.value);
+                        })
+                      }
+                    />
+                  </label>
+                  {s.columns.length > 1 && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={s.reverseMobile}
+                        onChange={(e) =>
+                          edit((p) => {
+                            p.sections[i].reverseMobile = e.target.checked;
+                          })
+                        }
+                      />
+                      Inverter colunas no celular
+                    </label>
+                  )}
+                  <label>
+                    Imagem de fundo (URL HTTPS)
+                    <input
+                      value={s.photo ?? ""}
+                      onChange={(e) =>
+                        edit((p) => {
+                          p.sections[i].photo = e.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                  {s.photo && (
+                    <label>
+                      Escurecer imagem · {s.shade ?? 35}%
+                      <input
+                        type="range"
+                        min="0"
+                        max="90"
+                        value={s.shade ?? 35}
+                        onChange={(e) =>
+                          edit((p) => {
+                            p.sections[i].shade = Number(e.target.value);
+                          })
+                        }
+                      />
+                    </label>
+                  )}
+                  {(["background", "color"] as const).map((k) => (
+                    <label key={k}>
+                      {k === "background" ? "Cor de fundo" : "Cor do texto"}
+                      <input
+                        type="color"
+                        value={s[k]}
+                        onChange={(e) =>
+                          edit((p) => {
+                            p.sections[i][k] = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                  {s.columns.map((col, j) => (
+                    <fieldset
+                      key={j}
+                      onDrop={(event) => {
+                        const id = event.dataTransfer.getData(
+                          "application/x-landing-element",
+                        );
+                        if (!id) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        edit((p) => {
+                          for (const section of p.sections) {
+                            for (const column of section.columns) {
+                              const at = column.findIndex((b) => b.id === id);
+                              if (at >= 0) {
+                                p.sections[i].columns[j].push(
+                                  ...column.splice(at, 1),
+                                );
+                                return;
+                              }
+                            }
+                          }
+                        });
+                      }}
+                    >
+                      <legend>Coluna {j + 1}</legend>
+                      {col.map((b, k) => {
+                        const update = (patch: Partial<Block>) =>
+                          edit((p) =>
+                            Object.assign(p.sections[i].columns[j][k], patch),
+                          );
+                        return (
+                          <details key={b.id} id={"lp-edit-" + b.id}>
+                            <summary
+                              draggable
+                              onDragStart={(e) =>
+                                e.dataTransfer.setData(
+                                  "application/x-landing-element",
+                                  b.id,
+                                )
+                              }
+                            >
+                              {names[b.type]} · {b.text.slice(0, 25)}
+                            </summary>
+                            {!["divider", "spacer"].includes(b.type) && (
+                              <label>
+                                {b.type === "image"
+                                  ? "Texto alternativo"
+                                  : b.type === "list"
+                                    ? "Um item por linha"
+                                    : "Conteúdo"}
+                                <textarea
+                                  value={b.text}
+                                  onChange={(e) =>
+                                    update({ text: e.target.value })
+                                  }
+                                />
+                              </label>
+                            )}
+                            {["image", "button", "video"].includes(b.type) && (
+                              <label>
+                                URL HTTPS
+                                <input
+                                  value={b.url}
+                                  onChange={(e) =>
+                                    update({ url: e.target.value })
+                                  }
+                                />
+                              </label>
+                            )}
+                            {b.type === "button" && (
+                              <label>
+                                Evento ao clicar
+                                <select
+                                  value={b.event}
+                                  onChange={(e) =>
+                                    update({
+                                      event: e.target.value as Block["event"],
+                                    })
+                                  }
+                                >
+                                  {[
+                                    "",
+                                    "Contact",
+                                    "InitiateCheckout",
+                                    "ViewContent",
+                                  ].map((v) => (
+                                    <option key={v} value={v}>
+                                      {v || "Sem evento"}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
+                            <div className={styles.actions}>
+                              <button
+                                disabled={!k}
+                                onClick={() =>
+                                  edit((p) => {
+                                    const a = p.sections[i].columns[j];
+                                    a.splice(k - 1, 0, ...a.splice(k, 1));
+                                  })
+                                }
+                              >
+                                Subir
+                              </button>
+                              <button
+                                disabled={k === col.length - 1}
+                                onClick={() =>
+                                  edit((p) => {
+                                    const a = p.sections[i].columns[j];
+                                    a.splice(k + 1, 0, ...a.splice(k, 1));
+                                  })
+                                }
+                              >
+                                Descer
+                              </button>
+                              <button
+                                onClick={() =>
+                                  edit((p) => {
+                                    p.sections[i].columns[j].splice(k, 1);
+                                  })
+                                }
+                              >
+                                Excluir elemento
+                              </button>
+                            </div>
+                          </details>
+                        );
+                      })}
+                      <select
+                        aria-label={"Adicionar elemento à coluna " + (j + 1)}
+                        value=""
+                        onChange={(e) => {
+                          const t = e.target.value as Block["type"];
+                          edit((p) => {
+                            p.sections[i].columns[j].push(element(t, names[t]));
+                          });
+                        }}
+                      >
+                        <option value="" disabled>
+                          + Adicionar elemento
+                        </option>
+                        {Object.entries(names).map(([v, l]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </fieldset>
+                  ))}
+                </details>
               ))}
-            </details>
-          ))}
-          <button
-            onClick={() =>
-              edit((p) => {
-                p.sections.push(newSection());
-              })
-            }
-          >
-            + Adicionar seção
-          </button>
+              <button
+                onClick={() =>
+                  edit((p) => {
+                    p.sections.push(newSection());
+                  })
+                }
+              >
+                + Adicionar seção
+              </button>
+            </>
+          )}
         </fieldset>
         <aside className={styles.canvas} aria-label="Prévia da landing page">
           <div className={styles.toolbar}>
-            <strong>Prévia</strong>
-            <button aria-pressed={mobile} onClick={() => setMobile(!mobile)}>
-              {mobile ? "Ver desktop" : "Ver celular"}
-            </button>
+            <strong>{clean ? "Prévia" : "Editor visual"}</strong>
+            <div className={styles.actions}>
+              <button
+                title="Desfazer"
+                aria-label="Desfazer"
+                disabled={!past.current.length || busy}
+                onClick={() => history(true)}
+              >
+                <Undo2 size={16} />
+              </button>
+              <button
+                title="Refazer"
+                aria-label="Refazer"
+                disabled={!future.current.length || busy}
+                onClick={() => history(false)}
+              >
+                <Redo2 size={16} />
+              </button>
+              <button aria-pressed={clean} onClick={() => setClean(!clean)}>
+                {clean ? <Pencil size={15} /> : <Eye size={15} />}{" "}
+                {clean ? "Editar página" : "Visualizar"}
+              </button>
+              <button aria-pressed={mobile} onClick={() => setMobile(!mobile)}>
+                {mobile ? <Monitor size={15} /> : <Smartphone size={15} />}{" "}
+                {mobile ? "Ver desktop" : "Ver celular"}
+              </button>
+            </div>
           </div>
           <div
             className={styles.screen}
@@ -575,20 +839,119 @@ export function LandingEditor({ clientId }: { clientId: string }) {
             <LandingView
               page={page}
               preview
-              onSelect={(id) => {
-                const block = document.getElementById(
-                  "lp-edit-" + id,
-                ) as HTMLDetailsElement | null;
-                if (!block) return;
-                const parent = block.parentElement?.closest("details");
-                if (parent) parent.open = true;
-                block.open = true;
-                block
-                  .querySelector<HTMLElement>("textarea,input,button")
-                  ?.focus();
-              }}
+              renderSectionTools={
+                clean
+                  ? undefined
+                  : (index) => (
+                      <button
+                        className={styles.sectionHandle}
+                        onClick={() => {
+                          setTool("structure");
+                          requestAnimationFrame(() => {
+                            const panel = document.getElementById(
+                              "lp-section-" + page.sections[index].id,
+                            ) as HTMLDetailsElement | null;
+                            if (panel) {
+                              panel.open = true;
+                              panel.querySelector("summary")?.focus();
+                            }
+                          });
+                        }}
+                      >
+                        <Layers size={13} /> Seção {index + 1}
+                      </button>
+                    )
+              }
+              renderBlock={
+                clean
+                  ? undefined
+                  : (b, si, ci, at, content) => (
+                      <div
+                        key={b.id}
+                        className={styles.widget}
+                        data-selected={selected === b.id}
+                        draggable={!busy}
+                        onDragStart={(e) =>
+                          e.dataTransfer.setData(blockMime, b.id)
+                        }
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => drop(e, si, ci, at)}
+                        tabIndex={0}
+                        aria-label={"Editar " + names[b.type]}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") pick(b.id, si, ci);
+                        }}
+                        onClick={() => pick(b.id, si, ci)}
+                      >
+                        {content}
+                        {!b.url && ["image", "video"].includes(b.type) && (
+                          <span>{names[b.type]} · Adicionar URL</span>
+                        )}
+                      </div>
+                    )
+              }
+              renderColumnTools={
+                clean
+                  ? undefined
+                  : (si, ci) => (
+                      <button
+                        className={styles.dropzone}
+                        aria-label={`Adicionar à seção ${si + 1}, coluna ${ci + 1}`}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => drop(e, si, ci, Number.MAX_SAFE_INTEGER)}
+                        onClick={() => {
+                          setTarget({ section: si, column: ci });
+                          setSelected("");
+                          setTool("library");
+                        }}
+                        data-target={
+                          tool === "library" &&
+                          target.section === si &&
+                          target.column === ci
+                        }
+                      >
+                        <Plus size={14} /> Adicionar elemento
+                      </button>
+                    )
+              }
             />
           </div>
+          {!clean && (
+            <div className={styles.layouts}>
+              <strong>Adicionar seção</strong>
+              {(
+                [
+                  ["1", "Uma coluna"],
+                  ["1 1", "Duas colunas"],
+                  ["3 2", "60 / 40"],
+                  ["1 1 1", "Três colunas"],
+                ] as const
+              ).map(([layout, label]) => (
+                <button
+                  key={layout}
+                  disabled={busy}
+                  title={label}
+                  aria-label={"Adicionar seção · " + label}
+                  onClick={() => addLayout(layout)}
+                >
+                  <span
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: layout
+                        .split(" ")
+                        .map((n) => n + "fr")
+                        .join(" "),
+                    }}
+                  >
+                    {layout.split(" ").map((_, i) => (
+                      <i key={i} />
+                    ))}
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </aside>
       </div>
     </section>

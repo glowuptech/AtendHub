@@ -33,6 +33,16 @@ const color = z.string().regex(/^#[a-f0-9]{6}$/i);
 const block = z.object({
   id: z.uuid(),
   type: z.enum(types),
+  design: z
+    .object({
+      size: z.number().int().min(10).max(120).optional(),
+      ink: color.optional(),
+      fill: color.optional(),
+      padding: z.number().int().min(0).max(100).optional(),
+      radius: z.number().int().min(0).max(100).optional(),
+      weight: z.enum(["400", "500", "600", "700", "800"]).optional(),
+    })
+    .optional(),
   text: z.string().max(5000),
   url: z
     .string()
@@ -41,6 +51,12 @@ const block = z.object({
   event: z.enum(["", "Contact", "InitiateCheckout", "ViewContent"]),
 });
 const section = z.object({
+  photo: z
+    .string()
+    .max(2048)
+    .refine((v) => !v || isPublicLink(v))
+    .optional(),
+  shade: z.number().int().min(0).max(90).optional(),
   padding: z.number().int().min(0).max(160).default(56),
   width: z.number().int().min(320).max(1600).default(1100),
   reverseMobile: z.boolean().default(false),
@@ -164,4 +180,44 @@ export function initial(template: string): Entry {
       sections: template === "Em branco" ? [newSection()] : [section, action],
     },
   };
+}
+
+export const sectionPresets = [
+  "Benefícios",
+  "Oferta com preço",
+  "Chamada para ação",
+] as const;
+export function presetSection(
+  preset: (typeof sectionPresets)[number],
+): Section {
+  const s = newSection();
+  if (preset === "Benefícios") {
+    s.layout = "1 1 1";
+    s.background = "#f0f5f3";
+    s.columns = [
+      ["Atendimento individual", "Uma conversa dedicada às suas necessidades."],
+      ["Plano de ação", "Prioridades claras para os próximos passos."],
+      ["Acompanhamento", "Um canal para acompanhar sua evolução."],
+    ].map(([title, body]) => [element("h3", title), element("text", body)]);
+  } else if (preset === "Oferta com preço") {
+    s.layout = "3 2";
+    s.columns = [
+      [
+        element("h2", "Escolha sua oferta"),
+        element("list", "Análise individual\nOrientação personalizada"),
+      ],
+      [element("price", "R$ 199"), element("button", "Quero contratar")],
+    ];
+  } else {
+    s.background = "#17313c";
+    s.color = "#ffffff";
+    s.align = "center";
+    s.columns = [
+      [
+        element("h2", "Vamos conversar?"),
+        element("button", "Falar com a equipe"),
+      ],
+    ];
+  }
+  return s;
 }

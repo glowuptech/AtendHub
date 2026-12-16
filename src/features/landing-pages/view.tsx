@@ -1,19 +1,28 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
 import type { PageData, Block } from "./model";
 import styles from "./page.module.css";
 
 function Content({ block: b, preview }: { block: Block; preview: boolean }) {
+  const d = b.design;
+  const style: CSSProperties | undefined = d && {
+    fontSize: d.size,
+    color: d.ink,
+    backgroundColor: d.fill,
+    padding: d.padding,
+    borderRadius: d.radius,
+    fontWeight: d.weight,
+  };
   switch (b.type) {
     case "h1":
     case "h2":
     case "h3": {
       const Tag = b.type;
-      return <Tag>{b.text}</Tag>;
+      return <Tag style={style}>{b.text}</Tag>;
     }
     case "list":
       return (
-        <ul>
+        <ul style={style}>
           {b.text
             .split("\n")
             .filter(Boolean)
@@ -25,6 +34,7 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
     case "button":
       return (
         <a
+          style={style}
           className={styles.cta}
           href={preview ? undefined : b.url}
           data-lp-event={b.event}
@@ -33,29 +43,51 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
         </a>
       );
     case "image":
-      return b.url ? <img src={b.url} alt={b.text} loading="lazy" /> : null;
+      return b.url ? (
+        <img style={style} src={b.url} alt={b.text} loading="lazy" />
+      ) : null;
     case "video":
       return b.url ? (
-        <video src={b.url} controls preload="none" aria-label={b.text} />
+        <video
+          style={style}
+          src={b.url}
+          controls
+          preload="none"
+          aria-label={b.text}
+        />
       ) : null;
     case "price":
-      return <strong className={styles.price}>{b.text}</strong>;
+      return (
+        <strong style={style} className={styles.price}>
+          {b.text}
+        </strong>
+      );
     case "divider":
-      return <hr />;
+      return <hr style={style} />;
     case "spacer":
-      return <div style={{ height: 32 }} />;
+      return <div style={{ height: d?.size ?? 32, ...style }} />;
     default:
-      return <p>{b.text}</p>;
+      return <p style={style}>{b.text}</p>;
   }
 }
 export function LandingView({
   page,
   preview = false,
-  onSelect,
+  renderBlock,
+  renderSectionTools,
+  renderColumnTools,
 }: {
   page: PageData;
   preview?: boolean;
-  onSelect?: (id: string) => void;
+  renderSectionTools?: (i: number) => ReactNode;
+  renderBlock?: (
+    b: Block,
+    section: number,
+    column: number,
+    index: number,
+    content: ReactNode,
+  ) => ReactNode;
+  renderColumnTools?: (section: number, column: number) => ReactNode;
 }) {
   return (
     <div
@@ -67,12 +99,18 @@ export function LandingView({
         } as CSSProperties
       }
     >
-      {page.sections.map((s) => (
+      {page.sections.map((s, sectionIndex) => (
         <section
           key={s.id}
           style={
             {
-              background: s.background,
+              backgroundColor: s.background,
+              backgroundImage:
+                s.photo && /^https:\/\//i.test(s.photo)
+                  ? `linear-gradient(rgb(0 0 0 / ${s.shade ?? 35}%),rgb(0 0 0 / ${s.shade ?? 35}%)),url(${JSON.stringify(s.photo)})`
+                  : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
               color: s.color,
               paddingBlock: s.padding,
               textAlign: s.align,
@@ -82,6 +120,7 @@ export function LandingView({
             } as CSSProperties
           }
         >
+          {renderSectionTools?.(sectionIndex)}
           <div
             className={styles.row}
             data-reverse={s.reverseMobile}
@@ -97,19 +136,15 @@ export function LandingView({
           >
             {s.columns.map((col, i) => (
               <div className={styles.column} key={i}>
-                {col.map((b) =>
-                  preview ? (
-                    <div
-                      className={styles.editable}
-                      key={b.id}
-                      onClick={() => onSelect?.(b.id)}
-                    >
-                      <Content block={b} preview />
-                    </div>
-                  ) : (
-                    <Content key={b.id} block={b} preview={false} />
-                  ),
-                )}
+                {col.map((b, index) => {
+                  const content = (
+                    <Content key={b.id} block={b} preview={preview} />
+                  );
+                  return renderBlock
+                    ? renderBlock(b, sectionIndex, i, index, content)
+                    : content;
+                })}
+                {renderColumnTools?.(sectionIndex, i)}
               </div>
             ))}
           </div>
