@@ -297,6 +297,17 @@ export function Queue() {
                     )}
                     <div className="queue-card-actions">
                       <OpenLead id={l.id}>Abrir lead</OpenLead>
+                      {l.owner_id && (
+                        <DisqualifyLead
+                          leadId={l.id}
+                          name={l.name}
+                          action="disqualify"
+                          onDone={async () => {
+                            await mutateLeads();
+                            setMessage(`Lead ${l.name} desqualificado.`);
+                          }}
+                        />
+                      )}
                       <Button
                         variant="outline"
                         onClick={() => router.push(`/app/inbox?leadId=${l.id}`)}

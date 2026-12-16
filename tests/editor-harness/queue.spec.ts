@@ -15,6 +15,11 @@ test("assumir independe do calendário e atualiza responsável", async ({
   ).toBeVisible();
   await expect(page.getByText("Ana Atendente", { exact: true })).toBeVisible();
   await expect(button).toHaveCount(0);
+  await page.getByRole("button", { name: "Desqualificar lead", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Desqualificar lead" });
+  await expect(dialog.getByRole("button", { name: "Desqualificar lead" })).toBeDisabled();
+  await dialog.getByLabel("Motivo da desqualificação").fill("Fora do perfil");
+  await expect(dialog.getByRole("button", { name: "Desqualificar lead" })).toBeEnabled();
 });
 test("permissão negada é informada e permite nova tentativa", async ({
   page,
