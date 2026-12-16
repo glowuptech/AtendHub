@@ -101,6 +101,49 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     ),
   ).toBe(1);
   await picker.selectOption("Playfair Display");
+  const cta = preview.getByText("Quero contratar", { exact: true });
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Cima", exact: true })
+    .fill("14");
+  await expect(cta).toHaveCSS("padding", "14px");
+  await editor
+    .getByRole("button", { name: "Desvincular lados · Padding", exact: true })
+    .click();
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Direita", exact: true })
+    .fill("32");
+  await expect(cta).toHaveCSS("padding", "14px 32px 14px 14px");
+  await editor
+    .getByRole("spinbutton", { name: "Margem · Baixo", exact: true })
+    .fill("8");
+  await expect(cta).toHaveCSS("margin", "8px");
+  await editor
+    .getByRole("button", { name: "Desvincular lados · Margem", exact: true })
+    .click();
+  await editor
+    .getByRole("spinbutton", { name: "Margem · Esquerda", exact: true })
+    .fill("0");
+  await expect(cta).toHaveCSS("margin", "8px 8px 8px 0px");
+  await editor
+    .getByRole("button", { name: "Vincular lados · Margem", exact: true })
+    .click();
+  await expect(cta).toHaveCSS("margin", "8px");
+  await expect(cta).toHaveCSS("padding-right", "32px");
+  await editor
+    .getByRole("combobox", { name: "Texto dentro do botão" })
+    .selectOption("right");
+  await editor
+    .getByRole("combobox", { name: "Posição do botão na coluna" })
+    .selectOption("center");
+  await editor
+    .getByRole("spinbutton", { name: "Largura do botão (%)" })
+    .fill("85");
+  await expect(cta).toHaveCSS("text-align", "right");
+  await expect(cta.locator("../..")).toHaveCSS("justify-self", "center");
+  if (process.env.ALIGN_SHOT)
+    await editor.screenshot({ path: process.env.ALIGN_SHOT });
+  if (process.env.SPACING_SHOT)
+    await editor.screenshot({ path: process.env.SPACING_SHOT });
   if (process.env.FONT_SHOT)
     await editor.screenshot({ path: process.env.FONT_SHOT });
 
@@ -140,6 +183,37 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     editor.getByRole("heading", { name: "Plano de ação", exact: true }),
   ).toBeVisible();
   await editor.getByRole("button", { name: "Desfazer", exact: true }).click();
+  const actions = (n: number) =>
+    preview.getByRole("group", { name: "Ações da seção " + n, exact: true });
+  await actions(2).getByRole("button", { name: "Duplicar seção 2" }).click();
+  await expect(actions(3)).toBeVisible();
+  await actions(3).getByRole("button", { name: "Editar seção 3" }).click();
+  await expect(
+    editor
+      .locator('details[id^="lp-section-"][open]')
+      .getByText("Excluir seção", { exact: true })
+      .last(),
+  ).toBeVisible();
+  if (process.env.SECTION_SHOT)
+    await preview.screenshot({ path: process.env.SECTION_SHOT });
+  const remove = actions(3).getByRole("button", { name: "Excluir seção 3" });
+  page.once("dialog", async (d) => {
+    page.once("dialog", (next) => next.dismiss());
+    await d.accept();
+  });
+  await remove.click();
+  await expect(actions(3)).toBeVisible();
+  page.once("dialog", async (d) => {
+    page.once("dialog", (next) => next.accept());
+    await d.accept();
+  });
+  await remove.click();
+  await expect(actions(3)).toHaveCount(0);
+  await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
+  await expect(actions(2)).toHaveCount(0);
+  await editor
+    .getByRole("button", { name: "Editar página", exact: true })
+    .click();
   await editor.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(editor.getByRole("status")).toHaveText("Rascunho salvo.");
   await editor.getByRole("button", { name: "Publicar", exact: true }).click();
@@ -166,4 +240,45 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
       name: "Análise de atendimento para clínicas",
     }),
   ).toBeVisible();
+});
+
+test("edita uma subseção com divisões independentes e preserva seus elementos", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1540, height: 1050 });
+  await page.route("**/api/clients/*/landing-pages", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Em branco");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  await editor.getByRole("button", { name: "Bloco", exact: true }).click();
+  const settings = editor.locator('details[id^="lp-section-"][open]').last();
+  await settings.getByLabel("Divisão").selectOption("1 1 1 1");
+  await editor
+    .getByRole("button", { name: "Adicionar ao bloco 1, coluna 4" })
+    .click();
+  await editor.getByRole("button", { name: "Título H2", exact: true }).click();
+  await editor
+    .getByRole("textbox", { name: "Conteúdo", exact: true })
+    .fill("Conheça a equipe");
+  const preview = editor.getByRole("complementary");
+  await preview.getByRole("button", { name: "Bloco", exact: true }).click();
+  await settings.getByLabel("Divisão").selectOption("2 3");
+  await expect(
+    preview.getByRole("heading", { name: "Conheça a equipe" }),
+  ).toBeVisible();
+  if (process.env.BLOCK_SHOT)
+    await editor.screenshot({ path: process.env.BLOCK_SHOT });
+  await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
+  await expect(
+    preview.getByRole("heading", { name: "Conheça a equipe" }),
+  ).toBeVisible();
+  await expect(
+    preview.getByRole("button", { name: "Bloco", exact: true }),
+  ).toHaveCount(0);
 });

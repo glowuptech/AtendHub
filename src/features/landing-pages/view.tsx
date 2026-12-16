@@ -1,18 +1,29 @@
+import { resolveSpacing } from "./spacing";
 import { isPublicLink } from "@/features/client-links/model";
 import { fontInfo } from "./fonts";
 import type { CSSProperties, ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
-import type { PageData, Block } from "./model";
+import { allSections, type Section, type PageData, type Block } from "./model";
 import styles from "./page.module.css";
 
 function Content({ block: b, preview }: { block: Block; preview: boolean }) {
   const d = b.design;
+  const padding = resolveSpacing(d?.padding);
+  const margin = d?.margin;
   const style: CSSProperties | undefined = d && {
     fontFamily: d.font ? fontInfo(d.font)?.family : undefined,
     fontSize: d.size,
     color: d.ink,
     backgroundColor: d.fill,
-    padding: d.padding,
+    textAlign: d.textAlign,
+    paddingTop: padding.top,
+    paddingRight: padding.right,
+    paddingBottom: padding.bottom,
+    paddingLeft: padding.left,
+    marginTop: margin?.top,
+    marginRight: margin?.right,
+    marginBottom: margin?.bottom,
+    marginLeft: margin?.left,
     borderRadius: d.radius,
     fontWeight: d.weight,
   };
@@ -92,8 +103,9 @@ export function LandingView({
   ) => ReactNode;
   renderColumnTools?: (section: number, column: number) => ReactNode;
 }) {
+  const sections = allSections(page);
   const families = new Set(
-    page.sections
+    sections
       .flatMap((s) => s.columns.flat())
       .map((b) => b.design?.font)
       .filter((f): f is string => !!f),
@@ -106,6 +118,87 @@ export function LandingView({
         `@font-face{font-family:"${f.family}";src:url("${f.url}");font-display:swap;${f.variable ? "font-weight:100 900;" : ""}}`,
     )
     .join("\n");
+  function renderSection(s: Section, sectionIndex: number): ReactNode {
+    return (
+      <section
+        key={s.id}
+        style={
+          {
+            backgroundColor: s.background,
+            backgroundImage:
+              s.photo && /^https:\/\//i.test(s.photo)
+                ? `linear-gradient(rgb(0 0 0 / ${s.shade ?? 35}%),rgb(0 0 0 / ${s.shade ?? 35}%)),url(${JSON.stringify(s.photo)})`
+                : undefined,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            color: s.color,
+            paddingBlock: s.padding,
+            textAlign: s.align,
+            "--items": { left: "start", center: "center", right: "end" }[
+              s.align
+            ],
+          } as CSSProperties
+        }
+      >
+        {renderSectionTools?.(sectionIndex)}
+        <div
+          className={styles.row}
+          data-reverse={s.reverseMobile}
+          style={
+            {
+              maxWidth: s.width,
+              "--tracks": s.layout
+                .split(" ")
+                .map((n) => "minmax(0," + n + "fr)")
+                .join(" "),
+            } as CSSProperties
+          }
+        >
+          {s.columns.map((col, i) => (
+            <div className={styles.column} key={i}>
+              {col.map((b, index) => {
+                const content =
+                  b.type === "group" ? (
+                    renderSection(b.inner, sections.indexOf(b.inner))
+                  ) : (
+                    <Content key={b.id} block={b} preview={preview} />
+                  );
+                const rendered = renderBlock
+                  ? renderBlock(b, sectionIndex, i, index, content)
+                  : content;
+                const design = b.design;
+                if (
+                  !design?.textAlign &&
+                  !(
+                    b.type === "button" &&
+                    (design?.buttonPosition || design?.buttonWidth)
+                  )
+                )
+                  return rendered;
+                const button = b.type === "button";
+                return (
+                  <div
+                    key={b.id}
+                    className={styles.alignedBlock}
+                    style={{
+                      justifySelf: button ? design.buttonPosition : "stretch",
+                      width:
+                        button && design.buttonWidth
+                          ? `${design.buttonWidth}%`
+                          : undefined,
+                    }}
+                  >
+                    {rendered}
+                  </div>
+                );
+              })}
+              {renderColumnTools?.(sectionIndex, i)}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
   return (
     <div
       className={styles.landing}
@@ -117,57 +210,7 @@ export function LandingView({
       }
     >
       {faces && <style>{faces}</style>}
-      {page.sections.map((s, sectionIndex) => (
-        <section
-          key={s.id}
-          style={
-            {
-              backgroundColor: s.background,
-              backgroundImage:
-                s.photo && /^https:\/\//i.test(s.photo)
-                  ? `linear-gradient(rgb(0 0 0 / ${s.shade ?? 35}%),rgb(0 0 0 / ${s.shade ?? 35}%)),url(${JSON.stringify(s.photo)})`
-                  : undefined,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              color: s.color,
-              paddingBlock: s.padding,
-              textAlign: s.align,
-              "--items": { left: "start", center: "center", right: "end" }[
-                s.align
-              ],
-            } as CSSProperties
-          }
-        >
-          {renderSectionTools?.(sectionIndex)}
-          <div
-            className={styles.row}
-            data-reverse={s.reverseMobile}
-            style={
-              {
-                maxWidth: s.width,
-                "--tracks": s.layout
-                  .split(" ")
-                  .map((n) => "minmax(0," + n + "fr)")
-                  .join(" "),
-              } as CSSProperties
-            }
-          >
-            {s.columns.map((col, i) => (
-              <div className={styles.column} key={i}>
-                {col.map((b, index) => {
-                  const content = (
-                    <Content key={b.id} block={b} preview={preview} />
-                  );
-                  return renderBlock
-                    ? renderBlock(b, sectionIndex, i, index, content)
-                    : content;
-                })}
-                {renderColumnTools?.(sectionIndex, i)}
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+      {page.sections.map(renderSection)}
     </div>
   );
 }

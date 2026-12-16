@@ -1,7 +1,9 @@
 "use client";
+import { SpacingControl } from "./spacing-control";
 import { FontPicker } from "./font-picker";
 import { useState } from "react";
 import {
+  PanelsTopLeft,
   Heading1,
   Heading2,
   Heading3,
@@ -21,6 +23,7 @@ import styles from "./page.module.css";
 export const widgetMime = "application/x-landing-widget";
 export const blockMime = "application/x-landing-element";
 const icons = {
+  group: PanelsTopLeft,
   h1: Heading1,
   h2: Heading2,
   h3: Heading3,
@@ -33,19 +36,27 @@ const icons = {
   divider: Minus,
   spacer: Space,
 };
-export function Library({ insert }: { insert: (type: Block["type"]) => void }) {
+export function Library({
+  insert,
+  nested,
+}: {
+  nested: boolean;
+  insert: (type: Block["type"]) => void;
+}) {
   const [query, setQuery] = useState("");
-  const keys = (Object.keys(names) as Block["type"][]).filter((t) =>
-    names[t]
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .includes(
-        query
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase(),
-      ),
+  const keys = (Object.keys(names) as Block["type"][]).filter(
+    (t) =>
+      (!nested || t !== "group") &&
+      names[t]
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .includes(
+          query
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase(),
+        ),
   );
   return (
     <>
@@ -75,6 +86,40 @@ export function Library({ insert }: { insert: (type: Block["type"]) => void }) {
       </div>
       {!keys.length && <p>Nenhum elemento encontrado.</p>}
     </>
+  );
+}
+const alignments = [
+  ["left", "Esquerda"],
+  ["center", "Centro"],
+  ["right", "Direita"],
+] as const;
+type Alignment = (typeof alignments)[number][0];
+function AlignmentInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value?: Alignment;
+  onChange: (value?: Alignment) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        value={value ?? ""}
+        onChange={(e) =>
+          onChange(e.target.value ? (e.target.value as Alignment) : undefined)
+        }
+      >
+        <option value="">Herdar da seção</option>
+        {alignments.map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 export function Inspector({
@@ -174,6 +219,48 @@ export function Inspector({
               onChange={(font) => apply({ font })}
             />
           )}
+          {["h1", "h2", "h3", "text", "list", "price", "button"].includes(
+            b.type,
+          ) && (
+            <AlignmentInput
+              label={
+                b.type === "button"
+                  ? "Texto dentro do botão"
+                  : "Alinhamento do texto"
+              }
+              value={design.textAlign}
+              onChange={(textAlign) => apply({ textAlign })}
+            />
+          )}
+          {b.type === "button" && (
+            <>
+              <AlignmentInput
+                label="Posição do botão na coluna"
+                value={design.buttonPosition}
+                onChange={(buttonPosition) => apply({ buttonPosition })}
+              />
+              <label>
+                Largura do botão (%)
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  placeholder="Automática"
+                  value={design.buttonWidth ?? ""}
+                  onChange={(e) => {
+                    const width = e.target.valueAsNumber;
+                    if (!e.target.value) apply({ buttonWidth: undefined });
+                    else if (
+                      Number.isInteger(width) &&
+                      width >= 1 &&
+                      width <= 100
+                    )
+                      apply({ buttonWidth: width });
+                  }}
+                />
+              </label>
+            </>
+          )}
           {(
             [
               [
@@ -182,7 +269,7 @@ export function Inspector({
                 10,
                 120,
               ],
-              ["padding", "Espaçamento interno", 0, 100],
+
               ["radius", "Raio dos cantos", 0, 100],
             ] as const
           ).map(([key, label, min, max]) => (
@@ -205,6 +292,18 @@ export function Inspector({
               />
             </label>
           ))}
+          <SpacingControl
+            title="Padding"
+            min={0}
+            value={design.padding}
+            onChange={(padding) => apply({ padding })}
+          />
+          <SpacingControl
+            title="Margem"
+            min={-1000}
+            value={design.margin}
+            onChange={(margin) => apply({ margin })}
+          />
           <label>
             Peso da fonte
             <select

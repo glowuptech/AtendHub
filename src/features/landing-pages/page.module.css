@@ -396,3 +396,106 @@
 .presets button svg:last-child {
   margin-left: auto;
 }
+
+.panel .spacing {
+  min-width: 0;
+  padding: 8px;
+  margin: 0;
+  border: 1px solid #d7e0df;
+}
+.spacing legend {
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 4px;
+}
+.spacingRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
+  gap: 3px;
+  align-items: end;
+}
+.spacingRow label {
+  font-size: 10px;
+  text-align: center;
+  gap: 3px;
+}
+.spacingRow input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 1px;
+  text-align: center;
+  appearance: textfield;
+}
+.spacingRow input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.spacingRow button {
+  padding: 0;
+  height: 31px;
+  display: grid;
+  place-items: center;
+}
+.spacingRow button[aria-pressed="true"] {
+  background: #ddf1ea;
+  color: #24624e;
+}
+
+.alignedBlock,
+.alignedBlock > .widget {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  justify-items: stretch;
+}
+.alignedBlock .cta {
+  display: block;
+}
+.alignedBlock > :not(.widget) {
+  margin: 0;
+}
+
+.sectionQuickActions {
+  position: absolute;
+  inset: 2px 5px auto auto;
+  z-index: 1;
+  display: flex;
+  border: 1px solid #c8d8d4;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 4px #183a3020;
+}
+.sectionQuickActions button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #27594e;
+}
+.sectionQuickActions button + button {
+  border-left: 1px solid #e0e8e5;
+}
+.sectionQuickActions button:hover,
+.sectionQuickActions button:focus-visible {
+  background: #eaf5f0;
+}
+.sectionQuickActions button:last-child:hover,
+.sectionQuickActions button:last-child:focus-visible {
+  color: #9f3141;
+  background: #fff1f1;
+}
+
+.column > section,
+.widget:has(> section) {
+  width: 100%;
+  min-width: 0;
+}
+.column section {
+  container-type: inline-size;
+}
+.widget > section {
+  outline: 1px dashed #739b92;
+}
