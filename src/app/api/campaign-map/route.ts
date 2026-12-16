@@ -102,6 +102,80 @@ async function route(request: Request) {
     const prefix = `${auth.organizationId}/${client.data}/${planId.data}/`;
     const storage = admin.storage.from(creativeBucket);
     const validPath = (path: string) => path.startsWith(prefix) && creativePath.test(path.slice(prefix.length));
+    if (request.method === "POST" && (kind === "generate-brief" || kind === "generate-caption")) {
+      requireAdmin(auth);
+      const isBrief = kind === "generate-brief";
+      const input = z.object({
+        adId: z.uuid(),
+        text: z.string().trim().min(1).max(4000),
+      }).safeParse(await request.json().catch(() => null));
+      if (!input.success) return json({ error: "Preencha o direcionamento com até 4.000 caracteres." }, { status: 400 });
+
+      const [map, settings] = await Promise.all([
+        table.select("document,revision").match(scope).maybeSingle(),
+        admin.from("atendhub_webhook_settings").select("config").eq("organization_id", auth.organizationId).maybeSingle(),
+      ]);
+      if (map.error || settings.error) return json({ error: "Não foi possível consultar o mapa ou os Webhooks." }, { status: 503 });
+      const document = documentInput.safeParse(map.data?.document);
+      const ad = document.success && document.data.nodes.find(node => node.id === input.data.adId && node.type === "ad");
+      if (!document.success || !ad) return json({ error: "Salve o anúncio no rascunho antes de gerar o texto." }, { status: 409 });
+
+      const parents = (nodeId: string, type: "set" | "campaign") => {
+        const origins = new Set(document.data.links.filter(link => !link.orange && link.b === nodeId).map(link => link.a));
+        return document.data.nodes.filter(node => node.type === type && origins.has(node.id));
+      };
+      const sets = parents(ad.id, "set");
+      const campaigns = sets.length === 1 ? parents(sets[0].id, "campaign") : [];
+      if (campaigns.length !== 1) {
+        return json({ error: "Conecte o anúncio a um conjunto com uma única campanha antes de gerar o texto." }, { status: 409 });
+      }
+      const campaign = campaigns[0];
+      const stages = [
+        { code: "ATR", name: "Visibilidade" },
+        { code: "INT", name: "Interesse" },
+        { code: "DES", name: "Desejo" },
+        { code: "ACA", name: "Agendamento" },
+      ];
+      const webhook = destinationUrl(settings.data?.config?.[isBrief ? "creativeBriefGeneration" : "creativeCaptionGeneration"]);
+      if (!webhook) {
+        const name = isBrief ? "Geração de direcionamento de criativos" : "Geração de legenda de anúncios";
+        return json({ error: `Cadastre ${name} em Configurações → Webhooks.` }, { status: 503 });
+      }
+      const requestId = crypto.randomUUID();
+      try {
+        const response = await fetch(webhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
+          body: JSON.stringify({
+            requestId, schemaVersion: 1,
+            eventType: isBrief ? "creative.brief_generation.requested" : "creative.caption_generation.requested",
+            organizationId: auth.organizationId, clientId: client.data, planId: planId.data, adId: ad.id,
+            revision: map.data?.revision, campaignId: campaign.id, adSetId: sets[0].id,
+            stage: stages[campaign.lane],
+            strategy: campaign.values["Estratégia"] || "",
+            metaObjective: campaign.values["Objetivo Meta"] || "",
+            format: ad.values.Formato || "",
+            cta: ad.values["Botão de chamada para ação"] || ad.values.Botão || "",
+            ...(isBrief ? { idea: input.data.text, count: 5 } : { brief: input.data.text }),
+          }),
+          redirect: "error",
+          signal: AbortSignal.timeout(45_000),
+        });
+        if (!response.ok) return json({ error: `O n8n respondeu HTTP ${response.status} ao gerar o texto.` }, { status: 502 });
+        const result = await response.json().catch(() => null);
+        const schema = isBrief
+          ? z.object({ suggestions: z.array(z.object({
+              title: z.string().trim().min(1).max(120),
+              text: z.string().trim().min(1).max(4000),
+            })).length(5).refine(items => new Set(items.map(item => item.text.toLowerCase().replace(/\s+/g, " "))).size === 5) })
+          : z.object({ caption: z.string().trim().min(1).max(4000) });
+        const parsed = schema.safeParse(result);
+        if (!parsed.success) return json({ error: "O n8n não devolveu o texto no formato esperado." }, { status: 502 });
+        return json(parsed.data, { headers: { "Cache-Control": "private, no-store" } });
+      } catch {
+        return json({ error: "Não foi possível receber o texto do n8n. Confira a execução do workflow." }, { status: 502 });
+      }
+    }
     if (request.method === "POST" && kind === "generate-images") {
       requireAdmin(auth);
       const input = z.object({
