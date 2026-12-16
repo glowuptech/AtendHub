@@ -38,8 +38,19 @@ export function addMetrics(
   target.attended = (target.attended ?? 0) + (row.attended ?? 0);
   return target;
 }
-export const cpm = (m: Metrics) =>
-  m.impressions > 0 ? (m.spend / m.impressions) * 1000 : null;
+export const cpm = (m: { spend: number | null; impressions: number | null }) =>
+  m.spend != null && m.impressions != null && m.impressions > 0
+    ? (m.spend / m.impressions) * 1000
+    : null;
+export function stageResultCostLabel(stage: Stage | null | undefined) {
+  if (stage === "ATR") return "Custo por visita";
+  if (stage === "INT") return "Custo por visualização de 50%";
+  return "CPL";
+}
+export function stageResultCost(stage: Stage | null | undefined, metrics: Metrics) {
+  return cost(metrics.spend,
+    stage === "ATR" || stage === "INT" ? primaryResult(stage, metrics) : cadastrosOf(metrics));
+}
 export const cost = (spend: number, count: number | null) =>
   count && count > 0 ? spend / count : null;
 export function combinedMetaLeads(

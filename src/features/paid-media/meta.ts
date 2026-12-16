@@ -24,6 +24,8 @@ const actionSchema = z
     z.object({ action_type: z.string(), value: z.string().or(z.number()) }),
   )
   .optional();
+const profileVisitsField = "instagram_profile_visits";
+
 const insightSchema = z.object({
   date_start: z.iso.date(),
   campaign_id: identifiers.entity,
@@ -33,6 +35,7 @@ const insightSchema = z.object({
   spend: z.coerce.number().finite().nonnegative(),
   impressions: z.coerce.number().int().nonnegative(),
   actions: actionSchema,
+  [profileVisitsField]: z.union([z.string(), z.number()]).nullish(),
   video_thruplay_watched_actions: actionSchema,
   video_p50_watched_actions: actionSchema,
 });
@@ -57,6 +60,8 @@ export class MetaError extends Error {
     super(message);
   }
 }
+class UnsupportedProfileVisitsField extends MetaError {}
+
 const metaErrorNumber = z.number().int().positive().max(2147483647);
 const metaFailure = z.object({
   code: metaErrorNumber.optional(),
@@ -94,6 +99,13 @@ async function graph<T>(
     const detail = code
       ? ` (código Meta ${code}${subcode ? `/${subcode}` : ""})`
       : "";
+    if (
+      code === 100 &&
+      options.fields?.split(",").includes(profileVisitsField) &&
+      reason?.message?.includes(profileVisitsField) &&
+      /nonexisting|unknown|invalid|unsupported|not valid|not supported|not available/i.test(reason.message)
+    ) throw new UnsupportedProfileVisitsField("Campo de visitas ao perfil indisponível nesta consulta.");
+
     if (code === 190)
       throw new MetaError(
         `A Meta rejeitou a credencial${detail}. Ela pode estar inválida, expirada ou revogada.`,
@@ -554,6 +566,41 @@ function safeThumbnail(value: string | undefined) {
   }
 }
 
+function fetchDailyAdInsights(
+  access: MetaAccess,
+  account: string,
+  from: string,
+  to: string,
+  signal: AbortSignal,
+) {
+  const fields = "date_start,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,actions,video_thruplay_watched_actions,video_p50_watched_actions";
+  const request = (selectedFields: string) => pages(
+    access,
+    `${account}/insights`,
+    { time_range: JSON.stringify({ since: from, until: to }), time_increment: "1", level: "ad", fields: selectedFields },
+    insightSchema,
+    signal,
+  );
+  return request(`${fields},${profileVisitsField}`).catch(error => {
+    if (error instanceof UnsupportedProfileVisitsField) return request(fields);
+    throw error;
+  });
+}
+
+function readProfileVisits(row: z.infer<typeof insightSchema>) {
+  const actions = count(row.actions, [
+    "visit_instagram_profile",
+    "onsite_conversion.instagram_profile_visit",
+    "instagram_profile_visit",
+    "instagram_profile_visits",
+  ]);
+  if (actions != null) return actions;
+  const raw = row[profileVisitsField];
+  if (raw == null || raw === "") return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 export async function fetchMetaSnapshot(
   access: MetaAccess,
   account: string,
@@ -562,19 +609,7 @@ export async function fetchMetaSnapshot(
 ) {
   const signal = AbortSignal.timeout(42000);
   const [rows, creatives] = await Promise.all([
-    pages(
-      access,
-      `${account}/insights`,
-      {
-        time_range: JSON.stringify({ since: from, until: to }),
-        time_increment: "1",
-        level: "ad",
-        fields:
-          "date_start,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,actions,video_thruplay_watched_actions,video_p50_watched_actions",
-      },
-      insightSchema,
-      signal,
-    ),
+    fetchDailyAdInsights(access, account, from, to, signal),
     pages(
       access,
       `${account}/ads`,
@@ -616,11 +651,7 @@ export async function fetchMetaSnapshot(
               "onsite_conversion.messaging_conversation_started_7d",
             ])
           : null,
-      profile_visits: count(row.actions, [
-        "visit_instagram_profile",
-        "onsite_conversion.instagram_profile_visit",
-        "instagram_profile_visit",
-      ]),
+      profile_visits: readProfileVisits(row),
       video_half: count(row.video_p50_watched_actions, ["video_view"]),
       link_clicks: count(row.actions, ["link_click"]),
       thruplays: count(row.video_thruplay_watched_actions, [

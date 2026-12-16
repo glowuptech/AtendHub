@@ -348,3 +348,37 @@ it("separa cobrança pós-paga, crédito pré-pago e ausência de saldo",async()
   });
   expect(await readAccountFunds(access,"act_123")).toMatchObject({amountDue:null,available:null});
 });
+
+it("imports Instagram profile visits from a dedicated field without adding duplicate actions", async () => {
+  const base = {
+    date_start: "2026-12-06", campaign_id: "10", campaign_name: "[VIS] Campanha",
+    ad_name: "Criativo", spend: "10", impressions: "250",
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: URL) => Response.json({
+    data: url.pathname.endsWith("/insights") ? [
+      { ...base, ad_id: "21", instagram_profile_visits: "7" },
+      { ...base, ad_id: "22", instagram_profile_visits: "4", actions: [{ action_type: "visit_instagram_profile", value: "4" }] },
+      { ...base, ad_id: "23", instagram_profile_visits: "0" },
+    ] : [],
+  })));
+  const result = await fetchMetaSnapshot(access, "act_1", base.date_start, base.date_start);
+  expect(result.insights.map(row => row.profile_visits)).toEqual([7, 4, 0]);
+});
+
+it("keeps importing actions when Meta rejects the optional profile visits field", async () => {
+  const fetcher = vi.fn(async (url: URL) => {
+    if (!url.pathname.endsWith("/insights")) return Response.json({ data: [] });
+    if (url.searchParams.get("fields")?.includes("instagram_profile_visits")) {
+      return Response.json({ error: { code: 100, message: "Tried accessing nonexisting field (instagram_profile_visits)" } }, { status: 400 });
+    }
+    return Response.json({ data: [{
+      date_start: "2026-12-06", campaign_id: "10", campaign_name: "[VIS] Campanha",
+      ad_id: "21", ad_name: "Criativo", spend: "10", impressions: "250",
+      actions: [{ action_type: "instagram_profile_visits", value: "9" }],
+    }] });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const result = await fetchMetaSnapshot(access, "act_1", "2026-12-06", "2026-12-06");
+  expect(result.insights[0].profile_visits).toBe(9);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});

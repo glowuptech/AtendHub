@@ -26,6 +26,8 @@ import {
   combinedMetaLeads,
   cost,
   cpm,
+  stageResultCost,
+  stageResultCostLabel,
   emptyMetrics,
   percentage,
   primaryResult,
@@ -859,11 +861,13 @@ function Campaigns({
             "VIDA",
             "Gasto",
             "Impressões",
+            "CPM",
             "Alcance",
             "Cliques no link",
             "CTR",
 "Cadastros",
   "Qualificados",
+            "Custo por resultado",
             "Custo/qualificado",
           ]}
         >
@@ -886,6 +890,7 @@ function Campaigns({
                 <td>{c.stage ? stageLabels[c.stage] : "—"}</td>
                 <td>{money(m.spend, c.currency)}</td>
                 <td>{displayNumber(m.impressions)}</td>
+                <td>{money(cpm(m), c.currency)}</td>
                 <td>{displayNumber(reach.data?.[c.campaign_id] ?? null)}</td>
                 <td>{displayNumber(m.link_clicks ?? null)}</td>
                 <td>
@@ -897,6 +902,7 @@ function Campaigns({
                     data.attributionAvailable ? m.appointments : null,
                   )}
                 </td>
+                <td title={stageResultCostLabel(c.stage)}>{money(stageResultCost(c.stage, m), c.currency)}</td>
                 <td>
                   {money(
                     data.attributionAvailable
@@ -915,6 +921,7 @@ function Campaigns({
         <ReportDialog title={selected.name} close={() => setOpened("")}>
           <MetricDetails
             metrics={selected.metrics}
+            stage={selected.stage}
             currency={selected.currency}
             available={data.attributionAvailable}
           />
@@ -1018,19 +1025,35 @@ function MediaFilters({
     </div>
   );
 }
+function creativeResultCost(
+  stage: Stage | null | undefined,
+  asset: { type: string; metrics: { spend: number | null; leads: number | null } | null },
+  adMetrics?: Metrics,
+) {
+  if (stage === "ATR" || stage === "INT") {
+    return asset.type === "ad" && adMetrics ? stageResultCost(stage, adMetrics) : null;
+  }
+  return asset.metrics?.spend != null ? cost(asset.metrics.spend, asset.metrics.leads) : null;
+}
 function MetricDetails({
   metrics: m,
   currency,
   available,
+  stage,
+  asset,
 }: {
   metrics: Metrics;
   currency: string;
   available: boolean;
+  stage?: Stage | null;
+  asset?: Pick<CreativeAsset, "metrics"> & { type: string };
 }) {
   return (
     <Table headers={["Indicador", "Valor"]}>
       {[
         ["Investimento", money(m.spend, currency)],
+        ["CPM", money(asset ? (asset.metrics ? cpm(asset.metrics) : null) : cpm(m), currency)],
+        [stageResultCostLabel(stage), money(asset ? creativeResultCost(stage, asset, m) : stageResultCost(stage, m), currency)],
         ["Cadastros", displayNumber(cadastrosOf(m))],
         ["Leads atribuídos CRM", displayNumber(available ? m.crmLeads : null)],
         ["Agendamentos CRM", displayNumber(available ? m.appointments : null)],
@@ -1335,6 +1358,14 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
               <Table headers={["Indicador", "Valor"]}>
                 {[
                   ["Impressões", displayNumber(c.metrics?.impressions ?? null)],
+                  ["CPM", money(c.metrics ? cpm(c.metrics) : null, currency)],
+                  [
+                    stageResultCostLabel(campaign?.stage),
+                    money(
+                      creativeResultCost(campaign?.stage, c, m),
+                      currency,
+                    ),
+                  ],
                   ["Alcance", displayNumber(c.metrics?.reach ?? null)],
                   ["Cliques no link", displayNumber(c.metrics?.clicks ?? null)],
                   [
@@ -1378,6 +1409,8 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
           {adsById.has(selected.adId) && (
             <MetricDetails
               metrics={adsById.get(selected.adId)!.metrics}
+              asset={selected}
+              stage={campaigns.get(selected.campaignId)?.stage}
               currency={campaigns.get(selected.campaignId)?.currency ?? "BRL"}
               available={data.attributionAvailable}
             />
