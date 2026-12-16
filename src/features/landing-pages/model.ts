@@ -41,6 +41,9 @@ const block = z.object({
       size: z.number().int().min(10).max(120).optional(),
       ink: color.optional(),
       fill: color.optional(),
+      textAlign: z.enum(["left", "center", "right"]).optional(),
+      buttonPosition: z.enum(["left", "center", "right"]).optional(),
+      buttonWidth: z.number().int().min(1).max(100).optional(),
       padding: z
         .union([z.number().int().min(0).max(100), spacingSchema(0)])
         .optional(),

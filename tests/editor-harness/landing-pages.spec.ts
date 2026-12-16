@@ -129,6 +129,19 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     .click();
   await expect(cta).toHaveCSS("margin", "8px");
   await expect(cta).toHaveCSS("padding-right", "32px");
+  await editor
+    .getByRole("combobox", { name: "Texto dentro do botão" })
+    .selectOption("right");
+  await editor
+    .getByRole("combobox", { name: "Posição do botão na coluna" })
+    .selectOption("center");
+  await editor
+    .getByRole("spinbutton", { name: "Largura do botão (%)" })
+    .fill("85");
+  await expect(cta).toHaveCSS("text-align", "right");
+  await expect(cta.locator("../..")).toHaveCSS("justify-self", "center");
+  if (process.env.ALIGN_SHOT)
+    await editor.screenshot({ path: process.env.ALIGN_SHOT });
   if (process.env.SPACING_SHOT)
     await editor.screenshot({ path: process.env.SPACING_SHOT });
   if (process.env.FONT_SHOT)

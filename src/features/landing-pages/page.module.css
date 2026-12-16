@@ -439,3 +439,17 @@
   background: #ddf1ea;
   color: #24624e;
 }
+
+.alignedBlock,
+.alignedBlock > .widget {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  justify-items: stretch;
+}
+.alignedBlock .cta {
+  display: block;
+}
+.alignedBlock > :not(.widget) {
+  margin: 0;
+}

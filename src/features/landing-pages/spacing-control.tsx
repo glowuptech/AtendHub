@@ -23,7 +23,9 @@ export function SpacingControl({
   const label = box.linked ? "Desvincular lados" : "Vincular lados";
   return (
     <fieldset className={styles.spacing}>
-      <legend>{title} (px)</legend>
+      <legend>
+        {title === "Padding" ? "Espaçamento interno (padding)" : title} · px
+      </legend>
       <div className={styles.spacingRow}>
         {sides.map((side) => (
           <label key={side}>

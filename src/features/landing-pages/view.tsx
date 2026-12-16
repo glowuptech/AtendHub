@@ -15,6 +15,7 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
     fontSize: d.size,
     color: d.ink,
     backgroundColor: d.fill,
+    textAlign: d.textAlign,
     paddingTop: padding.top,
     paddingRight: padding.right,
     paddingBottom: padding.bottom,
@@ -168,9 +169,34 @@ export function LandingView({
                   const content = (
                     <Content key={b.id} block={b} preview={preview} />
                   );
-                  return renderBlock
+                  const rendered = renderBlock
                     ? renderBlock(b, sectionIndex, i, index, content)
                     : content;
+                  const design = b.design;
+                  if (
+                    !design?.textAlign &&
+                    !(
+                      b.type === "button" &&
+                      (design?.buttonPosition || design?.buttonWidth)
+                    )
+                  )
+                    return rendered;
+                  const button = b.type === "button";
+                  return (
+                    <div
+                      key={b.id}
+                      className={styles.alignedBlock}
+                      style={{
+                        justifySelf: button ? design.buttonPosition : "stretch",
+                        width:
+                          button && design.buttonWidth
+                            ? `${design.buttonWidth}%`
+                            : undefined,
+                      }}
+                    >
+                      {rendered}
+                    </div>
+                  );
                 })}
                 {renderColumnTools?.(sectionIndex, i)}
               </div>

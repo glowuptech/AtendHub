@@ -78,6 +78,40 @@ export function Library({ insert }: { insert: (type: Block["type"]) => void }) {
     </>
   );
 }
+const alignments = [
+  ["left", "Esquerda"],
+  ["center", "Centro"],
+  ["right", "Direita"],
+] as const;
+type Alignment = (typeof alignments)[number][0];
+function AlignmentInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value?: Alignment;
+  onChange: (value?: Alignment) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        value={value ?? ""}
+        onChange={(e) =>
+          onChange(e.target.value ? (e.target.value as Alignment) : undefined)
+        }
+      >
+        <option value="">Herdar da seção</option>
+        {alignments.map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 export function Inspector({
   block: b,
   clientId,
@@ -174,6 +208,48 @@ export function Inspector({
               value={design.font}
               onChange={(font) => apply({ font })}
             />
+          )}
+          {["h1", "h2", "h3", "text", "list", "price", "button"].includes(
+            b.type,
+          ) && (
+            <AlignmentInput
+              label={
+                b.type === "button"
+                  ? "Texto dentro do botão"
+                  : "Alinhamento do texto"
+              }
+              value={design.textAlign}
+              onChange={(textAlign) => apply({ textAlign })}
+            />
+          )}
+          {b.type === "button" && (
+            <>
+              <AlignmentInput
+                label="Posição do botão na coluna"
+                value={design.buttonPosition}
+                onChange={(buttonPosition) => apply({ buttonPosition })}
+              />
+              <label>
+                Largura do botão (%)
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  placeholder="Automática"
+                  value={design.buttonWidth ?? ""}
+                  onChange={(e) => {
+                    const width = e.target.valueAsNumber;
+                    if (!e.target.value) apply({ buttonWidth: undefined });
+                    else if (
+                      Number.isInteger(width) &&
+                      width >= 1 &&
+                      width <= 100
+                    )
+                      apply({ buttonWidth: width });
+                  }}
+                />
+              </label>
+            </>
           )}
           {(
             [
