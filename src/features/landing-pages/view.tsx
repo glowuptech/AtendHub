@@ -1,23 +1,30 @@
+import { responsiveStyles } from "./responsive";
 import { resolveSpacing } from "./spacing";
 import { isPublicLink } from "@/features/client-links/model";
 import { fontInfo } from "./fonts";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
-import { allSections, type Section, type PageData, type Block } from "./model";
+import {
+  mobileDesign,
+  allSections,
+  type Section,
+  type PageData,
+  type Block,
+} from "./model";
 import styles from "./page.module.css";
 
-function Content({ block: b, preview }: { block: Block; preview: boolean }) {
-  const d = b.design;
+function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
   const padding = resolveSpacing(d?.padding);
   const margin = d?.margin;
-  const style: CSSProperties | undefined = d && {
-    fontFamily: d.font ? fontInfo(d.font)?.family : undefined,
-    fontSize: d.size,
-    letterSpacing: d.letterSpacing,
-    lineHeight: d.lineHeight,
-    color: d.ink,
-    backgroundColor: d.fill,
-    textAlign: d.textAlign,
+  return {
+    height: type === "spacer" ? (d?.size ?? 32) : undefined,
+    fontFamily: d?.font ? fontInfo(d?.font)?.family : undefined,
+    fontSize: d?.size,
+    letterSpacing: d?.letterSpacing,
+    lineHeight: d?.lineHeight,
+    color: d?.ink,
+    backgroundColor: d?.fill,
+    textAlign: d?.textAlign,
     paddingTop: padding.top,
     paddingRight: padding.right,
     paddingBottom: padding.bottom,
@@ -26,24 +33,35 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
     marginRight: margin?.right,
     marginBottom: margin?.bottom,
     marginLeft: margin?.left,
-    borderRadius: d.radius,
-    fontWeight: d.weight,
+    borderRadius: d?.radius,
+    fontWeight: d?.weight,
   };
+}
+function content(b: Block, preview: boolean, rules: string[]) {
+  const base = elementStyle(b.design, b.type);
+  const mobile = elementStyle(mobileDesign(b), b.type);
+  const attrs = responsiveStyles(b.id, base, mobile, rules);
+  const listAttrs = responsiveStyles(
+    b.id + "-li",
+    { lineHeight: base.lineHeight },
+    { lineHeight: mobile.lineHeight },
+    rules,
+  );
   switch (b.type) {
     case "h1":
     case "h2":
     case "h3": {
       const Tag = b.type;
-      return <Tag style={style}>{b.text}</Tag>;
+      return <Tag {...attrs}>{b.text}</Tag>;
     }
     case "list":
       return (
-        <ul style={style}>
+        <ul {...attrs}>
           {b.text
             .split("\n")
             .filter(Boolean)
             .map((line, i) => (
-              <li key={i} style={{ lineHeight: d?.lineHeight }}>
+              <li key={i} {...listAttrs}>
                 {line}
               </li>
             ))}
@@ -52,7 +70,7 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
     case "button":
       return (
         <a
-          style={style}
+          {...attrs}
           className={styles.cta}
           href={preview ? undefined : b.url}
           data-lp-event={b.event}
@@ -62,12 +80,12 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
       );
     case "image":
       return isPublicLink(b.url) ? (
-        <img style={style} src={b.url} alt={b.text} loading="lazy" />
+        <img {...attrs} src={b.url} alt={b.text} loading="lazy" />
       ) : null;
     case "video":
       return isPublicLink(b.url) ? (
         <video
-          style={style}
+          {...attrs}
           src={b.url}
           controls
           preload="none"
@@ -76,26 +94,28 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
       ) : null;
     case "price":
       return (
-        <strong style={style} className={styles.price}>
+        <strong {...attrs} className={styles.price}>
           {b.text}
         </strong>
       );
     case "divider":
-      return <hr style={style} />;
+      return <hr {...attrs} />;
     case "spacer":
-      return <div style={{ height: d?.size ?? 32, ...style }} />;
+      return <div {...attrs} />;
     default:
-      return <p style={style}>{b.text}</p>;
+      return <p {...attrs}>{b.text}</p>;
   }
 }
 export function LandingView({
   page,
+  mobile,
   preview = false,
   renderBlock,
   renderSectionTools,
   renderColumnTools,
 }: {
   page: PageData;
+  mobile?: boolean;
   preview?: boolean;
   renderSectionTools?: (i: number) => ReactNode;
   renderBlock?: (
@@ -111,7 +131,7 @@ export function LandingView({
   const families = new Set(
     sections
       .flatMap((s) => s.columns.flat())
-      .map((b) => b.design?.font)
+      .flatMap((b) => [b.design?.font, b.mobileDesign?.font])
       .filter((f): f is string => !!f),
   );
   const faces = Array.from(families)
@@ -122,42 +142,69 @@ export function LandingView({
         `@font-face{font-family:"${f.family}";src:url("${f.url}");font-display:swap;${f.variable ? "font-weight:100 900;" : ""}}`,
     )
     .join("\n");
+  const rules: string[] = [];
+  const desktopRules: string[] = [];
   function renderSection(s: Section, sectionIndex: number): ReactNode {
+    const small = { ...s, ...s.mobileStyle };
+    const sectionStyle = (v: Section) =>
+      ({
+        backgroundColor: v.background,
+        backgroundImage:
+          v.photo && /^https:\/\//i.test(v.photo)
+            ? `linear-gradient(rgb(0 0 0 / ${v.shade ?? 35}%),rgb(0 0 0 / ${v.shade ?? 35}%)),url(${JSON.stringify(v.photo)})`
+            : "none",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        color: v.color,
+        paddingBlock: v.padding,
+        textAlign: v.align,
+        "--items": { left: "start", center: "center", right: "end" }[v.align],
+      }) as CSSProperties;
+    const sectionAttrs = responsiveStyles(
+      s.id,
+      sectionStyle(s),
+      sectionStyle(small),
+      rules,
+    );
+    if (s.hideDesktop)
+      desktopRules.push(
+        `:is([data-visibility="${s.id}"],[data-lp-widget]:has(>[data-visibility="${s.id}"])){display:none!important}`,
+      );
+    if (s.hideMobile)
+      rules.push(
+        `:is([data-visibility="${s.id}"],[data-lp-widget]:has(>[data-visibility="${s.id}"])){display:none!important}`,
+      );
+    const tracks = (layout: string) =>
+      layout
+        .split(" ")
+        .map((n) => "minmax(0," + n + "fr)")
+        .join(" ");
+    const rowStyle = {
+      maxWidth: s.width,
+      "--tracks": tracks(s.layout),
+    } as CSSProperties;
+    const rowMobile: CSSProperties = { maxWidth: small.width };
+    if (s.mobileStyle?.layout || s.mobileStyle?.reverseMobile !== undefined) {
+      rowMobile.display =
+        small.reverseMobile &&
+        (!s.mobileStyle?.layout || s.mobileStyle.layout === "1")
+          ? "flex"
+          : "grid";
+      rowMobile.flexDirection = "column-reverse";
+      rowMobile.gridTemplateColumns = tracks(s.mobileStyle?.layout ?? "1");
+    }
     return (
       <section
         data-lp-section={renderSectionTools ? s.id : undefined}
+        data-visibility={s.id}
         key={s.id}
-        style={
-          {
-            backgroundColor: s.background,
-            backgroundImage:
-              s.photo && /^https:\/\//i.test(s.photo)
-                ? `linear-gradient(rgb(0 0 0 / ${s.shade ?? 35}%),rgb(0 0 0 / ${s.shade ?? 35}%)),url(${JSON.stringify(s.photo)})`
-                : undefined,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            color: s.color,
-            paddingBlock: s.padding,
-            textAlign: s.align,
-            "--items": { left: "start", center: "center", right: "end" }[
-              s.align
-            ],
-          } as CSSProperties
-        }
+        {...sectionAttrs}
       >
         {renderSectionTools?.(sectionIndex)}
         <div
           className={styles.row}
           data-reverse={s.reverseMobile}
-          style={
-            {
-              maxWidth: s.width,
-              "--tracks": s.layout
-                .split(" ")
-                .map((n) => "minmax(0," + n + "fr)")
-                .join(" "),
-            } as CSSProperties
-          }
+          {...responsiveStyles(s.id + "-row", rowStyle, rowMobile, rules)}
         >
           {s.columns.map((col, i) => (
             <div
@@ -166,36 +213,53 @@ export function LandingView({
               key={i}
             >
               {col.map((b, index) => {
-                const content =
-                  b.type === "group" ? (
-                    renderSection(b.inner, sections.indexOf(b.inner))
-                  ) : (
-                    <Content key={b.id} block={b} preview={preview} />
-                  );
+                const node =
+                  b.type === "group"
+                    ? renderSection(b.inner, sections.indexOf(b.inner))
+                    : content(b, preview, rules);
                 const rendered = renderBlock
-                  ? renderBlock(b, sectionIndex, i, index, content)
-                  : content;
+                  ? renderBlock(b, sectionIndex, i, index, node)
+                  : node;
                 const design = b.design;
                 if (
+                  !b.mobileDesign?.textAlign &&
                   !design?.textAlign &&
                   !(
                     b.type === "button" &&
-                    (design?.buttonPosition || design?.buttonWidth)
+                    (design?.buttonPosition ||
+                      design?.buttonWidth ||
+                      b.mobileDesign?.buttonPosition ||
+                      b.mobileDesign?.buttonWidth)
                   )
                 )
-                  return rendered;
+                  return <Fragment key={b.id}>{rendered}</Fragment>;
                 const button = b.type === "button";
                 return (
                   <div
                     key={b.id}
                     className={styles.alignedBlock}
-                    style={{
-                      justifySelf: button ? design.buttonPosition : "stretch",
-                      width:
-                        button && design.buttonWidth
-                          ? `${design.buttonWidth}%`
+                    {...responsiveStyles(
+                      b.id + "-align",
+                      {
+                        justifySelf: button
+                          ? design?.buttonPosition
+                          : "stretch",
+                        width:
+                          button && design?.buttonWidth
+                            ? design.buttonWidth + "%"
+                            : undefined,
+                      },
+                      {
+                        justifySelf: button
+                          ? b.mobileDesign?.buttonPosition
                           : undefined,
-                    }}
+                        width:
+                          button && b.mobileDesign?.buttonWidth
+                            ? b.mobileDesign.buttonWidth + "%"
+                            : undefined,
+                      },
+                      rules,
+                    )}
                   >
                     {rendered}
                   </div>
@@ -208,18 +272,29 @@ export function LandingView({
       </section>
     );
   }
+  const theme = responsiveStyles(
+    "theme",
+    {
+      "--accent": page.accent,
+      fontFamily: profileFontFamily(page.font),
+    } as CSSProperties,
+    {
+      "--accent": page.mobileTheme?.accent,
+      fontFamily: page.mobileTheme?.font
+        ? profileFontFamily(page.mobileTheme.font)
+        : undefined,
+    } as CSSProperties,
+    rules,
+  );
+  const nodes = page.sections.map(renderSection);
+  const css = preview
+    ? (mobile ? rules : desktopRules).join("")
+    : `@media(max-width:600px){${rules.join("")}}@media(width > 600px){${desktopRules.join("")}}`;
   return (
-    <div
-      className={styles.landing}
-      style={
-        {
-          "--accent": page.accent,
-          fontFamily: profileFontFamily(page.font),
-        } as CSSProperties
-      }
-    >
+    <div className={styles.landing} {...theme}>
       {faces && <style>{faces}</style>}
-      {page.sections.map(renderSection)}
+      {css && <style>{css}</style>}
+      {nodes}
     </div>
   );
 }

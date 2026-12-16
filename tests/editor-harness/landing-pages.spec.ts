@@ -445,3 +445,72 @@ test("rolar o painel até o fim mantém a seção na mesma posição", async ({
   if (process.env.SCROLL_SHOT)
     await page.screenshot({ path: process.env.SCROLL_SHOT });
 });
+
+test("o celular herda estilos por propriedade e respeita a visibilidade após publicar", async ({
+  page,
+}) => {
+  let saved: Entry | undefined;
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.route("**/api/clients/*/landing-pages", (r) => {
+    if (r.request().method() === "GET")
+      return r.fulfill({ json: saved ? [saved] : [] });
+    const { draft, id } = r.request().postDataJSON();
+    saved = { draft, id, revision: 1, published_slug: draft.slug };
+    return r.fulfill({ json: saved });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Oferta");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const canvas = editor.getByRole("complementary");
+  const heading = canvas.getByRole("heading", { level: 1 });
+  await heading.click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  const size = editor.getByRole("spinbutton", {
+    name: "Tamanho da fonte (px)",
+    exact: true,
+  });
+  await size.fill("44");
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await expect(heading).toHaveCSS("font-size", "44px");
+  await size.fill("24");
+  await expect(heading).toHaveCSS("font-size", "24px");
+  if (process.env.RESPONSIVE_SHOT)
+    await page.screenshot({ path: process.env.RESPONSIVE_SHOT });
+  await editor
+    .getByRole("button", { name: "Herdar do desktop: Tamanho", exact: true })
+    .click();
+  await expect(heading).toHaveCSS("font-size", "44px");
+  await size.fill("26");
+  await editor.getByRole("button", { name: "Ver desktop" }).click();
+  await size.fill("52");
+  await expect(heading).toHaveCSS("font-size", "52px");
+  await canvas
+    .getByRole("button", { name: "Editar seção 2", exact: true })
+    .click();
+  await editor
+    .locator('details[id^="lp-section-"][open]')
+    .last()
+    .getByLabel("Ocultar no desktop")
+    .check();
+  await expect(canvas.getByText("Quero contratar")).toBeHidden();
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await expect(canvas.getByText("Quero contratar")).toBeVisible();
+  await expect(heading).toHaveCSS("font-size", "26px");
+  await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(editor.getByRole("status")).toHaveText("Página publicada.");
+  await page.evaluate(
+    (p) => sessionStorage.setItem("published-landing", JSON.stringify(p)),
+    saved!.draft,
+  );
+  await page.goto("/tests/editor-harness/index.html?public-landing");
+  const publicHeading = page.getByRole("heading", { level: 1 });
+  await expect(publicHeading).toHaveCSS("font-size", "52px");
+  await expect(page.getByText("Quero contratar")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(publicHeading).toHaveCSS("font-size", "26px");
+  await expect(page.getByText("Quero contratar")).toBeVisible();
+});

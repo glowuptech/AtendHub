@@ -1,5 +1,7 @@
 "use client";
+import { resolveSpacing, sides } from "./spacing";
 import { SpacingControl } from "./spacing-control";
+import { deviceMark, DeviceSettings } from "./responsive";
 import { ImageField, type UploadImage } from "./image-field";
 import { FontPicker } from "./font-picker";
 import { useState } from "react";
@@ -19,7 +21,7 @@ import {
   Copy,
   Trash2,
 } from "lucide-react";
-import { names, type Block } from "./model";
+import { mobileDesign, names, type Block } from "./model";
 import styles from "./page.module.css";
 export const widgetMime = "application/x-landing-widget";
 export const blockMime = "application/x-landing-element";
@@ -96,17 +98,22 @@ const alignments = [
 ] as const;
 type Alignment = (typeof alignments)[number][0];
 function AlignmentInput({
+  mark,
   label,
   value,
   onChange,
 }: {
+  mark?: React.ReactNode;
   label: string;
   value?: Alignment;
   onChange: (value?: Alignment) => void;
 }) {
   return (
     <label>
-      {label}
+      <span>
+        {label}
+        {mark}
+      </span>
       <select
         value={value ?? ""}
         onChange={(e) =>
@@ -124,6 +131,7 @@ function AlignmentInput({
   );
 }
 export function Inspector({
+  mobile,
   uploadImage,
   block: b,
   clientId,
@@ -131,6 +139,7 @@ export function Inspector({
   duplicate,
   remove,
 }: {
+  mobile: boolean;
   uploadImage: UploadImage;
   block: Block;
   clientId: string;
@@ -139,9 +148,29 @@ export function Inspector({
   remove: () => void;
 }) {
   const [tab, setTab] = useState("Conteúdo");
-  const design = b.design ?? {};
-  const apply = (patch: Partial<NonNullable<Block["design"]>>) =>
-    change({ design: { ...design, ...patch } });
+  const design = mobile ? mobileDesign(b) : (b.design ?? {});
+  const key = mobile ? "mobileDesign" : "design";
+  const mark = (prop: keyof typeof design) =>
+    deviceMark(mobile, b.mobileDesign?.[prop]);
+  const apply = (patch: Partial<NonNullable<Block["design"]>>) => {
+    const next = { ...b[key], ...patch };
+    if (mobile)
+      for (const prop of ["padding", "margin"] as const) {
+        const box = patch[prop];
+        if (!box || typeof box !== "object" || box.linked) continue;
+        const previous = resolveSpacing(design[prop]);
+        const saved = resolveSpacing(b.mobileDesign?.[prop]);
+        const delta = { ...saved, linked: false };
+        for (const side of sides) {
+          if (box[side] !== previous[side]) delta[side] = box[side];
+          if (delta[side] === undefined) delete delta[side];
+        }
+        next[prop] = delta;
+      }
+    for (const k of Object.keys(next) as (keyof typeof next)[])
+      if (next[k] === undefined) delete next[k];
+    change({ [key]: next });
+  };
   return (
     <>
       <h3>{names[b.type]}</h3>
@@ -154,6 +183,12 @@ export function Inspector({
       </div>
       {tab === "Conteúdo" ? (
         <>
+          {mobile && (
+            <small>
+              O conteúdo é compartilhado. Na aba Estilo, os ajustes valem para o
+              celular.
+            </small>
+          )}
           {["h1", "h2", "h3"].includes(b.type) && (
             <label>
               Nível do título
@@ -221,11 +256,17 @@ export function Inspector({
         </>
       ) : (
         <>
+          <DeviceSettings
+            mobile={mobile}
+            values={b.mobileDesign}
+            reset={(k) => apply({ [k]: undefined })}
+          />
           {["h1", "h2", "h3", "text", "list", "price", "button"].includes(
             b.type,
           ) && (
             <>
               <FontPicker
+                mark={mark("font")}
                 clientId={clientId}
                 value={design.font}
                 onChange={(font) => apply({ font })}
@@ -261,7 +302,10 @@ export function Inspector({
                   <div key={key} className={styles.typeSlider}>
                     <label>
                       <span>
-                        {label}
+                        <span>
+                          {label}
+                          {mark(key)}
+                        </span>
                         <small>{display}</small>
                       </span>
                       <input
@@ -292,6 +336,7 @@ export function Inspector({
                 );
               })}
               <AlignmentInput
+                mark={mark("textAlign")}
                 label={
                   b.type === "button"
                     ? "Texto dentro do botão"
@@ -305,12 +350,13 @@ export function Inspector({
           {b.type === "button" && (
             <>
               <AlignmentInput
+                mark={mark("buttonPosition")}
                 label="Posição do botão na coluna"
                 value={design.buttonPosition}
                 onChange={(buttonPosition) => apply({ buttonPosition })}
               />
               <label>
-                Largura do botão (%)
+                <span>Largura do botão (%){mark("buttonWidth")}</span>
                 <input
                   type="number"
                   min={1}
@@ -344,7 +390,9 @@ export function Inspector({
             ] as const
           ).map(([key, label, min, max]) => (
             <label key={key}>
-              {label} (px)
+              <span>
+                {label} (px){mark(key)}
+              </span>
               <input
                 type="number"
                 value={design[key] ?? ""}
@@ -363,19 +411,21 @@ export function Inspector({
             </label>
           ))}
           <SpacingControl
+            mark={mark("padding")}
             title="Padding"
             min={0}
             value={design.padding}
             onChange={(padding) => apply({ padding })}
           />
           <SpacingControl
+            mark={mark("margin")}
             title="Margem"
             min={-1000}
             value={design.margin}
             onChange={(margin) => apply({ margin })}
           />
           <label>
-            Peso da fonte
+            <span>Peso da fonte{mark("weight")}</span>
             <select
               value={design.weight ?? ""}
               onChange={(e) =>
@@ -398,7 +448,10 @@ export function Inspector({
             ] as const
           ).map(([key, label]) => (
             <label key={key}>
-              {label}
+              <span>
+                {label}
+                {mark(key)}
+              </span>
               <input
                 type="color"
                 value={design[key] ?? (key === "ink" ? "#202633" : "#ffffff")}
@@ -406,8 +459,10 @@ export function Inspector({
               />
             </label>
           ))}
-          <button onClick={() => change({ design: undefined })}>
-            Restaurar estilo da seção
+          <button onClick={() => change({ [key]: undefined })}>
+            {mobile
+              ? "Herdar todo o estilo do desktop"
+              : "Restaurar estilo da seção"}
           </button>
         </>
       )}

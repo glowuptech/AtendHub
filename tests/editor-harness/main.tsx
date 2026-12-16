@@ -1,3 +1,4 @@
+import { LandingView } from "../../src/features/landing-pages/view";
 import "@/features/paid-media/workspace.css";
 import { PaidMediaWorkspace } from "@/features/paid-media/workspace";
 import { ClientProfile } from "@/features/clients/components/clients";
@@ -519,6 +520,8 @@ createRoot(document.getElementById("root")!).render(
       </>
     ) : new URLSearchParams(location.search).has("veredit") ? (
       <Clients />
+    ) : new URLSearchParams(location.search).has("public-landing") ? (
+      <LandingView page={JSON.parse(sessionStorage.getItem("published-landing")!)} />
     ) : new URLSearchParams(location.search).has("client-profile") ? (
       <ClientProfile id={clients[0].id} />
     ) : new URLSearchParams(location.search).has("paid-media") ? (

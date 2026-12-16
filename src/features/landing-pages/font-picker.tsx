@@ -9,10 +9,12 @@ async function list(url: string): Promise<string[]> {
   return response.json();
 }
 export function FontPicker({
+  mark,
   clientId,
   value,
   onChange,
 }: {
+  mark?: React.ReactNode;
   clientId: string;
   value?: string;
   onChange: (value?: string) => void;
@@ -53,7 +55,7 @@ export function FontPicker({
   return (
     <>
       <label>
-        Fonte do elemento
+        <span>Fonte do elemento{mark}</span>
         <select
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value || undefined)}

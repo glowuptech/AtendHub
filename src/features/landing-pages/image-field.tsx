@@ -6,11 +6,13 @@ export type UploadImage = (
 ) => Promise<void>;
 
 export function ImageField({
+  mark,
   label,
   value,
   change,
   upload,
 }: {
+  mark?: React.ReactNode;
   label: string;
   value?: string;
   change: (url: string) => void;
@@ -19,7 +21,10 @@ export function ImageField({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id}>{label} · JPG, PNG ou WebP até 4 MB</label>
+      <label htmlFor={id}>
+        {label}
+        {mark} · JPG, PNG ou WebP até 4 MB
+      </label>
       {value && (
         <img
           src={value}

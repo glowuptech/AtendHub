@@ -9,6 +9,7 @@ import {
 import { Copy, ClipboardPaste, Paintbrush } from "lucide-react";
 import {
   allSections,
+  mobileDesign,
   cloneSection,
   names,
   type Block,
@@ -49,7 +50,7 @@ function container(source: Source) {
   if (source.kind === "section") return source.value;
   if (source.value.type === "group") return source.value.inner;
 }
-function pasteStyle(source: Source, target: Source) {
+function pasteStyle(source: Source, target: Source, mobile: boolean) {
   const from = container(source),
     to = container(target);
   if (from && to) {
@@ -62,8 +63,9 @@ function pasteStyle(source: Source, target: Source) {
       width,
       align,
       reverseMobile,
-    } = from;
-    Object.assign(to, {
+    } = mobile ? { ...from, ...from.mobileStyle } : from;
+    const dest = mobile ? (to.mobileStyle ??= {}) : to;
+    Object.assign(dest, {
       background,
       color,
       photo,
@@ -74,10 +76,13 @@ function pasteStyle(source: Source, target: Source) {
       reverseMobile,
     });
   } else if (source.kind === "element" && target.kind === "element") {
-    target.value.design = structuredClone(source.value.design);
+    if (mobile)
+      target.value.mobileDesign = structuredClone(mobileDesign(source.value));
+    else target.value.design = structuredClone(source.value.design);
   }
 }
 export function CanvasClipboard({
+  mobile,
   page,
   enabled,
   edit,
@@ -85,6 +90,7 @@ export function CanvasClipboard({
 }: {
   page: PageData;
   enabled: boolean;
+  mobile: boolean;
   edit: (fn: (p: PageData) => void) => void;
   children: ReactNode;
 }) {
@@ -150,7 +156,7 @@ export function CanvasClipboard({
     edit((p) => {
       const dest = locate(p, menu.target);
       if (!dest) return;
-      if (style) pasteStyle(clipboard, dest.source);
+      if (style) pasteStyle(clipboard, dest.source, mobile);
       else if (clipboard.kind === "section")
         p.sections.splice(
           p.sections.indexOf(dest.root) + 1,
