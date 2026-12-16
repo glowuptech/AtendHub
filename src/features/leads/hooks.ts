@@ -1,6 +1,8 @@
 import useSWR from "swr";
 
 export type PersistedLead = {
+  disqualified_at?: string | null;
+  disqualification_reason?: string | null;
   id: string;
   organization_id: string;
   client_id: string;
@@ -79,9 +81,10 @@ export function useLead(leadId: string) {
   >(`/api/leads/${leadId}`, fetcher, { revalidateOnFocus: false });
 }
 
-type LeadFilters = { clientId?: string | null; search?: string; stage?: string; formId?: string; purpose?: string; campaign?: string };
+type LeadFilters = { queue?: boolean; clientId?: string | null; search?: string; stage?: string; formId?: string; purpose?: string; campaign?: string };
 export function leadQuery(params: LeadFilters) {
   const query = new URLSearchParams();
+  if (params.queue) query.set("scope", "queue");
   for (const key of ["clientId", "search", "stage", "formId", "purpose", "campaign"] as const) {
     const value = params[key];
     if (value && value !== "all") query.set(key, value);

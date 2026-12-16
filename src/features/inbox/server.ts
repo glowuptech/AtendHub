@@ -42,6 +42,8 @@ function mapSendError(error: RpcError) {
       "Você não tem permissão para enviar nesta conversa.",
       403,
     );
+  if (text.includes("LEAD_DISQUALIFIED"))
+    return new InboxError("Este lead foi desqualificado. O envio está indisponível.", 409);
   if (text.includes("TRANSFER_CLOSED"))
     return new InboxError("Este atendimento foi transferido. Envie pela conversa do novo número.", 409);
   if (text.includes("CONNECTION_NOT_READY"))
@@ -89,8 +91,9 @@ export async function listConversations(
 ): Promise<InboxConversation[]> {
   const query = (columns: string) => auth.supabase
     .from("atendhub_inbox_conversations")
-    .select(columns)
+    .select(columns + ",active_lead:atendhub_leads!atendhub_inbox_conversations_lead_scope_fkey!inner(id)")
     .eq("organization_id", auth.organizationId)
+    .is("active_lead.disqualified_at", null)
     .order("last_message_at", { ascending: false, nullsFirst: false })
     .limit(300)
     .overrideTypes<ConversationRow[], { merge: false }>();

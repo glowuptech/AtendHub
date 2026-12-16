@@ -1,4 +1,5 @@
 "use client";
+import { DisqualifyLead } from "@/features/leads/components/disqualify-lead";
 import { OpenLead } from "@/features/leads/components/open-lead";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -42,7 +43,7 @@ export function Queue() {
     data: persistedLeads = [],
     error: leadsError,
     mutate: mutateLeads,
-  } = useLeads({}, 120000);
+  } = useLeads({ queue: true }, 120000);
   const [now, setNow] = useState<number | null>(null),
     [message, setMessage] = useState(""),
     [claimingId, setClaimingId] = useState<string | null>(null),
@@ -243,6 +244,12 @@ export function Queue() {
                             ? "Assumindo…"
                             : "Assumir atendimento"}
                         </Button>
+                        {!l.owner_id && (
+                          <DisqualifyLead leadId={l.id} name={l.name} action="discard" onDone={async () => {
+                            await mutateLeads();
+                            setMessage(`Lead ${l.name} descartado.`);
+                          }} />
+                        )}
                       </>
                     ) : (
                       <>
@@ -290,6 +297,17 @@ export function Queue() {
                     )}
                     <div className="queue-card-actions">
                       <OpenLead id={l.id}>Abrir lead</OpenLead>
+                      {l.owner_id && (
+                        <DisqualifyLead
+                          leadId={l.id}
+                          name={l.name}
+                          action="disqualify"
+                          onDone={async () => {
+                            await mutateLeads();
+                            setMessage(`Lead ${l.name} desqualificado.`);
+                          }}
+                        />
+                      )}
                       <Button
                         variant="outline"
                         onClick={() => router.push(`/app/inbox?leadId=${l.id}`)}

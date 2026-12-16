@@ -56,7 +56,7 @@ const createLeadSchema = z
   });
 
 const select =
-  "id, organization_id, client_id, professional_id, contact_id, name, phone, email, source, capture_status, stage, owner_id, form_id, form_purpose, form_campaign_id, form_version_id, origin_submission_id, field_values, notes, next_action, idempotency_key, original_captured_at, queue_entered_at, stage_entered_at, created_by_id, created_at, updated_at, assigned_at, claimed_at, first_response_at, client:atendhub_clients!atendhub_leads_client_id_fkey(id,name,operation_id), professional:atendhub_professionals!atendhub_leads_professional_id_fkey(id,name)";
+  "id, organization_id, client_id, professional_id, contact_id, disqualified_at, disqualification_reason, name, phone, email, source, capture_status, stage, owner_id, form_id, form_purpose, form_campaign_id, form_version_id, origin_submission_id, field_values, notes, next_action, idempotency_key, original_captured_at, queue_entered_at, stage_entered_at, created_by_id, created_at, updated_at, assigned_at, claimed_at, first_response_at, client:atendhub_clients!atendhub_leads_client_id_fkey(id,name,operation_id), professional:atendhub_professionals!atendhub_leads_professional_id_fkey(id,name)";
 
 export async function GET(request: Request) {
   const auth = await sessionOrganizationContext();
@@ -68,6 +68,7 @@ export async function GET(request: Request) {
       .select("id,stage,stage_entered_at,queue_entered_at")
       .eq("organization_id", auth.organizationId)
       .eq("stage", "new")
+      .is("disqualified_at", null)
       .order("created_at", { ascending: false });
     if (error) return apiError(error, 500);
     return NextResponse.json(data ?? [], { headers: { "Cache-Control": "private, no-store" } });
@@ -78,6 +79,7 @@ export async function GET(request: Request) {
       .select(columns)
       .eq("organization_id", auth.organizationId)
       .order("created_at", { ascending: false });
+    if (url.searchParams.get("scope") === "queue") query.is("disqualified_at", null);
     const clientId = url.searchParams.get("clientId");
     const stage = url.searchParams.get("stage");
     const form = url.searchParams.get("formId");
@@ -88,7 +90,8 @@ export async function GET(request: Request) {
     if (campaign) query.eq("form_campaign_id", campaign);
     const search = url.searchParams.get("search")?.trim();
     if (clientId) query.eq("client_id", clientId);
-    if (stage && stage !== "all") query.eq("stage", stage);
+    if (stage === "disqualified") query.not("disqualified_at", "is", null);
+    else if (stage && stage !== "all") query.eq("stage", stage);
     if (search)
       query.or(
         `name.ilike.%${search}%,phone.ilike.%${search}%,email.ilike.%${search}%`,

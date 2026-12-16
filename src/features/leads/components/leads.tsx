@@ -88,6 +88,7 @@ export function Leads() {
           Estágio
           <select value={stage} onChange={(e) => setStage(e.target.value)}>
             <option value="all">Todos</option>
+            <option value="disqualified">Desqualificados</option>
             {Object.entries(stageLabels).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
