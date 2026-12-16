@@ -442,7 +442,7 @@ window.fetch = async (input, init) => {
           ]
         : [queueLead()],
     );
-  if (/^\/api\/clients\/[^/]+\/(?:links|landing-pages|landing-fonts)$/.test(url)) return original(input, init);
+  if (/^\/api\/clients\/[^/]+\/(?:links|landing-pages|landing-fonts|landing-images)$/.test(url)) return original(input, init);
   if (url === "/api/clients" && new URLSearchParams(location.search).has("veredit")) {
     const existing = JSON.parse(localStorage.getItem("test-veredit-clients") ?? "[]");
     if (init?.method === "POST") {

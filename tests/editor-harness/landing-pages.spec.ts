@@ -344,3 +344,58 @@ test("edita uma subseção com divisões independentes e preserva seus elementos
     preview.getByRole("button", { name: "Bloco", exact: true }),
   ).toHaveCount(0);
 });
+
+test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", async ({
+  page,
+}) => {
+  const pixels = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1kAAAAASUVORK5CYII=",
+    "base64",
+  );
+  let uploads = 0;
+  const urls = [
+    "https://storage.example.test/elemento.png",
+    "https://storage.example.test/fundo.png",
+  ];
+  await page.route("https://storage.example.test/**", (route) =>
+    route.fulfill({ body: pixels, contentType: "image/png" }),
+  );
+  await page.route("**/landing-images", (route) =>
+    route.fulfill({ json: { url: urls[uploads++] } }),
+  );
+  await page.route("**/landing-pages", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    const record = route.request().postDataJSON();
+    const group = record.draft.sections[0].columns[0][0];
+    expect(group.inner.photo).toBe(urls[1]);
+    expect(group.inner.columns[0][0].url).toBe(urls[0]);
+    return route.fulfill({ json: { ...record, revision: 1 } });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Em branco");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  await editor.getByRole("button", { name: "Bloco", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Adicionar ao bloco 1, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Imagem", exact: true }).click();
+  const file = { name: "foto.png", mimeType: "image/png", buffer: pixels };
+  await editor.getByLabel(/^Imagem do elemento/).setInputFiles(file);
+  const preview = editor.getByRole("complementary");
+  await expect(preview.locator("img")).toHaveAttribute("src", urls[0]);
+  if (process.env.IMAGE_UPLOAD_SHOT)
+    await page.screenshot({ path: process.env.IMAGE_UPLOAD_SHOT });
+  await preview.getByRole("button", { name: "Bloco", exact: true }).click();
+  const panel = editor.locator('details[id^="lp-section-"][open]').last();
+  await panel.getByLabel(/^Imagem de fundo/).setInputFiles(file);
+  await expect(preview.locator("section section")).toHaveCSS(
+    "background-image",
+    /fundo.png/,
+  );
+  await editor.getByRole("button", { name: "Salvar rascunho" }).click();
+  await expect(editor.getByRole("status")).toHaveText("Rascunho salvo.");
+});

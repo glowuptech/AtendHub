@@ -1,5 +1,6 @@
 "use client";
 import { SpacingControl } from "./spacing-control";
+import { ImageField, type UploadImage } from "./image-field";
 import { FontPicker } from "./font-picker";
 import { useState } from "react";
 import {
@@ -123,12 +124,14 @@ function AlignmentInput({
   );
 }
 export function Inspector({
+  uploadImage,
   block: b,
   clientId,
   change,
   duplicate,
   remove,
 }: {
+  uploadImage: UploadImage;
   block: Block;
   clientId: string;
   change: (patch: Partial<Block>) => void;
@@ -181,7 +184,15 @@ export function Inspector({
               />
             </label>
           )}
-          {["image", "video", "button"].includes(b.type) && (
+          {b.type === "image" && (
+            <ImageField
+              label="Imagem do elemento"
+              value={b.url}
+              upload={uploadImage}
+              change={(url) => change({ url })}
+            />
+          )}
+          {["video", "button"].includes(b.type) && (
             <label>
               URL HTTPS
               <input

@@ -34,6 +34,7 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { ImageField, type UploadImage } from "./image-field";
 import { CanvasClipboard } from "./canvas-clipboard";
 import { LandingView } from "./view";
 import styles from "./page.module.css";
@@ -50,9 +51,11 @@ export function LandingEditor({ clientId }: { clientId: string }) {
   const origin = useClientOrigin(clientId);
   const [entry, setEntry] = useState<Entry | null>(null),
     [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
+    [saving, setBusy] = useState(false),
+    [uploading, setUploading] = useState(false),
     [notice, notify] = useState(""),
     [mobile, setMobile] = useState(false);
+  const busy = saving || uploading;
   const [template, setTemplate] = useState("Serviço");
   const [tool, setTool] = useState<
     "library" | "structure" | "page" | "element"
@@ -84,6 +87,36 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     setDirty(true);
     notify("");
   }
+  const uploadImage: UploadImage = async (file, apply) => {
+    if (busy) return;
+    if (file.size > 4 * 1024 * 1024) {
+      notify("A imagem deve ter até 4 MB.");
+      return;
+    }
+    setUploading(true);
+    notify("");
+    try {
+      const form = new FormData();
+      form.set("image", file);
+      const response = await fetch(
+        "/api/clients/" + clientId + "/landing-images",
+        { method: "POST", body: form },
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.url)
+        throw new Error(
+          body?.error || "Não foi possível enviar a imagem. Tente novamente.",
+        );
+      apply(body.url);
+      notify("Imagem adicionada. Salve as alterações.");
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Falha ao enviar a imagem.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
   async function save(action: string) {
     if (!entry || busy) return;
     setBusy(true);
@@ -381,9 +414,11 @@ export function LandingEditor({ clientId }: { clientId: string }) {
         </div>
       </header>
       <span role="status">
-        {busy
-          ? "Salvando…"
-          : notice || (dirty ? "Alterações pendentes" : "Versão salva")}
+        {uploading
+          ? "Enviando imagem…"
+          : saving
+            ? "Salvando…"
+            : notice || (dirty ? "Alterações pendentes" : "Versão salva")}
       </span>
       <div className={styles.workspace}>
         <fieldset disabled={busy} className={styles.panel}>
@@ -451,6 +486,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           )}
           {tool === "element" && current && (
             <Inspector
+              uploadImage={uploadImage}
               clientId={clientId}
               key={current.id}
               block={current}
@@ -695,17 +731,16 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       Inverter colunas no celular
                     </label>
                   )}
-                  <label>
-                    Imagem de fundo (URL HTTPS)
-                    <input
-                      value={s.photo ?? ""}
-                      onChange={(e) =>
-                        edit((p) => {
-                          allSections(p)[i].photo = e.target.value;
-                        })
-                      }
-                    />
-                  </label>
+                  <ImageField
+                    label="Imagem de fundo"
+                    value={s.photo}
+                    upload={uploadImage}
+                    change={(url) =>
+                      edit((p) => {
+                        allSections(p)[i].photo = url;
+                      })
+                    }
+                  />
                   {s.photo && (
                     <label>
                       Escurecer imagem · {s.shade ?? 35}%
@@ -788,7 +823,15 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                 />
                               </label>
                             )}
-                            {["image", "button", "video"].includes(b.type) && (
+                            {b.type === "image" && (
+                              <ImageField
+                                label="Imagem do elemento"
+                                value={b.url}
+                                upload={uploadImage}
+                                change={(url) => update({ url })}
+                              />
+                            )}
+                            {["button", "video"].includes(b.type) && (
                               <label>
                                 URL HTTPS
                                 <input
@@ -1046,7 +1089,12 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         >
                           {content}
                           {!b.url && ["image", "video"].includes(b.type) && (
-                            <span>{names[b.type]} · Adicionar URL</span>
+                            <span>
+                              {names[b.type]} ·{" "}
+                              {b.type === "image"
+                                ? "Enviar imagem"
+                                : "Adicionar URL"}
+                            </span>
                           )}
                         </div>
                       )
