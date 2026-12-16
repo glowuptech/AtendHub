@@ -39,6 +39,8 @@ const leaf = z.object({
   design: z
     .object({
       font: z.string().max(180).refine(knownFont).optional(),
+      letterSpacing: z.number().min(-2).max(12).optional(),
+      lineHeight: z.number().min(0.8).max(3).optional(),
       size: z.number().int().min(10).max(120).optional(),
       ink: color.optional(),
       fill: color.optional(),

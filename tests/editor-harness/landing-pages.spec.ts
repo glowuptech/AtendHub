@@ -69,6 +69,49 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     "font-family",
     /Playfair/,
   );
+  const letters = editor.getByRole("slider", {
+    name: "Espaçamento entre letras",
+  });
+  const lines = editor.getByRole("slider", {
+    name: "Espaçamento entre linhas",
+  });
+  await letters.fill("2");
+  await lines.fill("1.8");
+  const caption = preview.getByText("Quero contratar", { exact: true });
+  await expect(caption).toHaveCSS("letter-spacing", "2px");
+  expect(
+    await caption.evaluate(
+      (el) =>
+        parseFloat(getComputedStyle(el).lineHeight) /
+        parseFloat(getComputedStyle(el).fontSize),
+    ),
+  ).toBeCloseTo(1.8);
+  if (process.env.TYPE_SHOT)
+    await editor.screenshot({ path: process.env.TYPE_SHOT });
+  await editor
+    .getByRole("button", {
+      name: "Restaurar padrão de espaçamento entre letras",
+    })
+    .click();
+  await expect(caption).toHaveCSS("letter-spacing", "normal");
+  await caption.click({ button: "right" });
+  await editor.getByRole("menuitem", { name: "Copiar", exact: true }).click();
+  const heading = preview.getByRole("heading", { level: 1 });
+  await heading.click({ button: "right" });
+  if (process.env.MENU_SHOT)
+    await page.screenshot({ path: process.env.MENU_SHOT });
+  await editor.getByRole("menuitem", { name: "Colar estilo" }).click();
+  await expect(heading).toHaveText("Análise de atendimento para clínicas");
+  await expect(heading).toHaveCSS("font-family", /lp-Playfair Display/);
+  await editor.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(heading).not.toHaveCSS("font-family", /lp-Playfair Display/);
+  await preview
+    .getByRole("button", { name: "Adicionar à seção 1, coluna 1" })
+    .click({ button: "right" });
+  await editor.getByRole("menuitem", { name: "Colar", exact: true }).click();
+  await expect(caption).toHaveCount(2);
+  await editor.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(caption).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   expect(
     await page.evaluate(() =>
@@ -272,6 +315,25 @@ test("edita uma subseção com divisões independentes e preserva seus elementos
   await expect(
     preview.getByRole("heading", { name: "Conheça a equipe" }),
   ).toBeVisible();
+  for (const handle of ["Bloco", "Seção 1"]) {
+    await preview
+      .getByRole("button", { name: handle, exact: true })
+      .click({ button: "right" });
+    await editor.getByRole("menuitem", { name: "Copiar", exact: true }).click();
+    await preview
+      .getByRole("button", { name: "Adicionar à seção 1, coluna 1" })
+      .click({ button: "right" });
+    await editor
+      .getByRole("menuitem", {
+        name: handle === "Bloco" ? "Colar" : "Colar seção abaixo",
+        exact: true,
+      })
+      .click();
+    await expect(
+      preview.getByRole("heading", { name: "Conheça a equipe" }),
+    ).toHaveCount(2);
+    await editor.getByRole("button", { name: "Desfazer", exact: true }).click();
+  }
   if (process.env.BLOCK_SHOT)
     await editor.screenshot({ path: process.env.BLOCK_SHOT });
   await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
