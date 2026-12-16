@@ -1,14 +1,17 @@
 "use client";
 import { useState } from "react";
+import { DisqualifyLead } from "@/features/leads/components/disqualify-lead";
 import { Button } from "@/components/ui/button";
 import type { AssignedInboxLead } from "../assigned-model";
 export function StartConversation({
   lead,
   onStarted,
   onBack,
+  onDisqualified,
 }: {
   lead: AssignedInboxLead;
   onBack: () => void;
+  onDisqualified: () => Promise<void>;
   onStarted: (id: string) => void | Promise<void>;
 }) {
   const ready = lead.connections.filter((c) => c.status === "connected");
@@ -31,6 +34,7 @@ export function StartConversation({
         {lead.clientName} · {lead.phone || "Telefone não informado"}
       </p>
       <p>Atendimento atribuído a você. Nenhuma mensagem foi trocada ainda.</p>
+      <DisqualifyLead leadId={lead.id} name={lead.name} action="disqualify" onDone={onDisqualified} />
       {!lead.phone && (
         <p role="alert">Cadastre o telefone do lead para iniciar o contato.</p>
       )}

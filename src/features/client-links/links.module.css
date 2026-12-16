@@ -39,7 +39,7 @@
 .handle { font-size: .9rem; opacity: .85; overflow-wrap: anywhere; }
 .description { max-width: 38ch; margin: .35rem 0 0; font-size: .95rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profileLinks { display: grid; gap: .65rem; margin-top: 1.65rem; }
-.profileLinks h2 { margin: .55rem 0 0; padding-inline: .15rem; color: inherit; font-size: .86rem; font-weight: 700; overflow-wrap: anywhere; }
+.profileLinks h2 { margin: .55rem 0 0; padding-inline: .15rem; color: var(--category-text); font-size: .86rem; font-weight: 700; overflow-wrap: anywhere; }
 .profileLink { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .65rem; min-height: 50px; padding: .8rem 1rem .8rem 1.2rem; border-radius: var(--link-radius); color: var(--link-text); background: var(--link-background); font-size: .95rem; font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
 a.profileLink:hover { filter: brightness(1.1); }
 a.profileLink:focus-visible { outline: 2px solid var(--page-text); outline-offset: 3px; }

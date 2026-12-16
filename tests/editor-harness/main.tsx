@@ -8,6 +8,7 @@ import { ExternalScheduling } from "@/features/clients/components/external-sched
 import { Clients } from "@/features/clients/components/directory";
 import { ClientAccesses } from "@/features/clients/components/client-accesses";
 import { WhatsappSettings } from "@/features/whatsapp/settings";
+import { InboxAlerts } from "@/features/inbox/components/inbox-alerts";
 import { Inbox } from "@/features/inbox/components/inbox";
 import { SystemDashboard } from "@/features/system-dashboard/dashboard";
 import {
@@ -368,10 +369,8 @@ window.fetch = async (input, init) => {
             ? connections.at(-1)
             : connections.find((c: { id: string }) => url.endsWith(c.id));
         const connected = body.action === "confirm";
-        if (connected) {
-          current.status = "connected";
-          localStorage.setItem("test-whatsapp", JSON.stringify(connections));
-        }
+        current.status = connected ? "connected" : "awaiting_confirmation";
+        localStorage.setItem("test-whatsapp", JSON.stringify(connections));
         return Response.json({
           ok: true,
           connectionId: current.id,
@@ -528,6 +527,8 @@ createRoot(document.getElementById("root")!).render(
       <CampaignPlanning />
     ) : new URLSearchParams(location.search).has("confirmations") ? (
       <ConfirmationsList clientId={clients[0].id} />
+    ) : new URLSearchParams(location.search).has("notification-sound") ? (
+      <InboxAlerts unread={0} />
     ) : new URLSearchParams(location.search).has("inbox") ? (
       <Inbox />
     ) : new URLSearchParams(location.search).has("whatsapp") ? (

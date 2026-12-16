@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { profileFontFamily } from "@/lib/profile-fonts";
 import { isPublicLink, type LinkPage, type LinkPageMedia } from "./model";
 import styles from "./links.module.css";
 
@@ -11,6 +12,8 @@ export function LinkPageView({ page, media, preview = false }: {
   const style = {
     "--page-background": page.background,
     "--page-text": page.text,
+    "--category-text": page.categoryText ?? page.text,
+    fontFamily: page.font === "system" ? undefined : profileFontFamily(page.font),
     "--link-background": page.button,
     "--link-text": page.buttonText,
     "--link-radius": { pill: "999px", rounded: "14px", square: "0px" }[page.shape],

@@ -14,10 +14,37 @@ export function PublicForm({
 }: {
   form: FormDefinition & { clinicName: string };
 }) {
-  const idempotencyKey = useRef<string | null>(null);
+  const attempt = useRef<{ key: string; started: number; sequence: number } | null>(null);
+  const conversionKey = useRef<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string>();
   const version = form.versions[0];
   const { tracking } = settingsOf(version.settings);
+  const storageKey = `atendhub:form-attempt:${form.id}:${version.id}`;
+  function getAttempt() {
+    if (attempt.current) return attempt.current;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      if (Id.safeParse(saved?.key).success && Number.isFinite(saved?.started)
+        && Date.now() - saved.started < 24 * 60 * 60 * 1000
+        && Number.isInteger(saved?.sequence) && saved.sequence >= 0 && saved.sequence < 2147483647) {
+        attempt.current = { key: saved.key, started: saved.started, sequence: saved.sequence };
+        return attempt.current;
+      }
+    } catch {
+      // Storage can be disabled by the browser.
+    }
+    attempt.current = { key: crypto.randomUUID(), started: Date.now(), sequence: 0 };
+    saveAttempt(attempt.current);
+    return attempt.current;
+  }
+  function saveAttempt(value: { key: string; started: number; sequence: number }) {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* Keep the in-memory attempt. */ }
+  }
+  function clearAttempt(key: string) {
+    try {
+      if (JSON.parse(sessionStorage.getItem(storageKey) ?? "null")?.key === key) sessionStorage.removeItem(storageKey);
+    } catch { /* Nothing to clear. */ }
+  }
   const viewedSession = useRef("");
   const trackedActions = useRef(new Set<string>());
   const click = useRef<string | undefined>(undefined);
@@ -44,12 +71,14 @@ export function PublicForm({
   };
   const capture: WizardCapture = {
     progress: () => null,
-    checkpoint: async (name, phone, sequence) => {
-      idempotencyKey.current ??= crypto.randomUUID();
+    checkpoint: async (name, phone) => {
+      const current = getAttempt();
+      current.sequence += 1;
+      saveAttempt(current);
       const response = await fetch(endpoint, {method: "POST", keepalive: true,
         headers: {"Content-Type":"application/json"}, body: JSON.stringify({
-          eventType: "contactCheckpoint", idempotencyKey: idempotencyKey.current,
-          versionId: version.id, name, phone, sequence,
+          eventType: "contactCheckpoint", idempotencyKey: current.key,
+          versionId: version.id, name, phone, sequence: current.sequence,
         })});
       return response.ok;
     },
@@ -66,8 +95,8 @@ export function PublicForm({
       if (!action || !pixelEnabled()) return;
       if (tracking.trackStageUrls)
         trackFormPixel(tracking.pixelId, "EtapaFormulario", true);
-      if (stage === "concluido" && tracking.lead)
-        trackFormPixel(tracking.pixelId, "Lead", false, idempotencyKey.current ?? undefined);
+      if (stage === "concluido" && tracking.lead && conversionKey.current)
+        trackFormPixel(tracking.pixelId, "Lead", false, conversionKey.current);
       const name = stepEvent || tracking.buttonEvents?.[action];
       if (
         !name ||
@@ -94,7 +123,7 @@ export function PublicForm({
       );
     },
     capture: async (input) => {
-      idempotencyKey.current ??= crypto.randomUUID();
+      const current = getAttempt();
       const query = new URLSearchParams(window.location.search);
       const campaign = query.get("meta_campaign_id");
       const ad = query.get("meta_ad_id");
@@ -103,7 +132,7 @@ export function PublicForm({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           ...input, click:click.current,
-          idempotencyKey: idempotencyKey.current,
+          idempotencyKey: current.key,
           ...(campaign && { campaign, ad }),
         }),
       });
@@ -119,7 +148,12 @@ export function PublicForm({
             "Não foi possível confirmar o cadastro. Tente novamente.",
         );
       }
-      if (input.complete && typeof result.downloadUrl === "string") setDownloadUrl(result.downloadUrl);
+      if (input.complete) {
+        conversionKey.current = result.conversionKey === undefined ? current.key
+          : Id.safeParse(result.conversionKey).success ? result.conversionKey : null;
+        clearAttempt(current.key);
+        if (typeof result.downloadUrl === "string") setDownloadUrl(result.downloadUrl);
+      }
       return result.leadId;
     },
   };

@@ -895,6 +895,7 @@ it("transfere responsável e WhatsApp sem mover o histórico nem reabrir a conve
   await admin();
   await db.exec("create table atendhub_team_client_access(team_member_id uuid, organization_id uuid, client_id uuid)");
   await db.exec(await readFile("supabase/migrations/20261214010000_atendhub_inbox_transfer.sql", "utf8"));
+  await db.exec(await readFile("supabase/migrations/20261214010400_atendhub_inbox_reuse_mobile_alias_history.sql", "utf8"));
   await db.query("update atendhub_whatsapp_connections set status='connected' where id=$1", [CONN_A2]);
   const jid = "5511987654987@s.whatsapp.net";
   const original = await ingest({ jid, pmid: "transfer-original" });
@@ -946,4 +947,57 @@ it("permite trocar o número de um atendimento encerrado e reabri-lo no mesmo le
   await db.query("select atendhub_inbox_change_episode($1,'resume')", [next]);
   await admin();
   expect(await state()).toMatchObject({ status: "open", connection_id: CONN_A2, lead_id: original.leadId, stage: "in_progress" });
+});
+
+it("descarta na fila e desqualifica no Inbox com motivo, preservando o cadastro", async () => {
+  await admin();
+  await db.exec(await readFile("supabase/migrations/20261214010300_atendhub_lead_disqualification.sql", "utf8"));
+  const queued = await ingest({ jid: "5511987654989@s.whatsapp.net", pmid: "discard-new" });
+  await as(USER_OWNER);
+  const action = "select atendhub_disqualify_lead($1,$2,$3,$4)";
+  await db.query(action, [ORG, queued.leadId, "discard", null]);
+  await db.query(action, [ORG, queued.leadId, "discard", null]);
+  const assigned = await ingest({ jid: "5511987654990@s.whatsapp.net", pmid: "disqualify-assigned" });
+  await db.query("update atendhub_leads set owner_id=$1,stage='in_progress' where id=$2", [USER_OWNER, assigned.leadId]);
+  await as(USER_OTHER);
+  await expect(db.query(action, [ORG, assigned.leadId, "disqualify", "Sem perfil"])).rejects.toThrow();
+  await as(USER_OWNER);
+  await expect(db.query(action, [ORG, assigned.leadId, "discard", null])).rejects.toThrow("LEAD_ALREADY_ASSIGNED");
+  await expect(db.query(action, [ORG, assigned.leadId, "disqualify", " "])).rejects.toThrow("DISQUALIFICATION_INVALID");
+  await db.query("select atendhub_inbox_change_episode($1,'close')", [assigned.conversationId]);
+  await db.query(action, [ORG, assigned.leadId, "disqualify", "Sem perfil"]);
+  await expect(db.query("select atendhub_inbox_request_send($1,$2,'Mensagem')", [assigned.conversationId, id(99922)])).rejects.toThrow("LEAD_DISQUALIFIED");
+  await ingest({ jid: "5511987654990@s.whatsapp.net", pmid: "disqualify-reply", ts: new Date().toISOString() });
+  const result = await db.query("select stage,owner_id,disqualification_reason,disqualified_at is not null as marked from atendhub_leads where id=$1", [assigned.leadId]);
+  expect(result.rows[0]).toEqual({ stage: "lost", owner_id: USER_OWNER, disqualification_reason: "Sem perfil", marked: true });
+  expect(await count("atendhub_lead_events where lead_id='" + queued.leadId + "' and metadata->>'action'='discard'")).toBe(1);
+  expect(await count("atendhub_inbox_conversations where id='" + assigned.conversationId + "' and status='closed'")).toBe(1);
+});
+
+it("usa o cadastro de formulário com nono dígito ao receber o primeiro WhatsApp sem ele", async () => {
+  await admin();
+  const lead = id(99930);
+  await db.query(
+    "insert into atendhub_leads(id,organization_id,client_id,name,phone,source,capture_status) values($1,$2,$3,'Cadastro pelo formulário','+5531997200042','Formulário de teste','completed')",
+    [lead, ORG, CLIENT_A],
+  );
+  const before = await count("atendhub_leads");
+  const message = await ingest({ jid: "553197200042@s.whatsapp.net", pmid: "form-lead-mobile-alias" });
+  expect(message).toMatchObject({ ok: true, leadId: lead, leadCreated: false });
+  expect(await count("atendhub_leads")).toBe(before);
+  const { rows } = await db.query("select source,phone,capture_status from atendhub_leads where id=$1", [lead]);
+  expect(rows[0]).toEqual({ source: "Formulário de teste", phone: "+5531997200042", capture_status: "completed" });
+});
+
+it("reaproveita o histórico encerrado com o nono dígito mesmo após editar o telefone do CRM", async () => {
+  const initial = await ingest({ jid: "5531997200043@s.whatsapp.net", pmid: "mobile-alias-old-history" });
+  await db.query("update atendhub_leads set phone='+5531988880043',owner_id=$1,stage='in_progress' where id=$2", [USER_OWNER, initial.leadId]);
+  await as(USER_OWNER);
+  await db.query("select atendhub_inbox_change_episode($1,'close')", [initial.conversationId]);
+  const reply = await ingest({
+    jid: "553197200043@s.whatsapp.net", pmid: "mobile-alias-old-reply", ts: new Date().toISOString(),
+  });
+  expect(reply).toMatchObject({ ok: true, leadId: initial.leadId, conversationId: initial.conversationId, leadCreated: false });
+  const { rows } = await db.query("select status,phone from atendhub_inbox_conversations where id=$1", [initial.conversationId]);
+  expect(rows[0]).toEqual({ status: "open", phone: "553197200043" });
 });

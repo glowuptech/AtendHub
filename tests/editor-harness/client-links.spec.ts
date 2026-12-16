@@ -31,9 +31,17 @@ test("edit and publish a client's page with categories, links and a live preview
   await editor.getByLabel("Título", { exact: true }).last().fill("Agendar consulta");
   await editor.getByLabel("Link do botão (URL)", { exact: true }).fill("https://example.com/agenda");
   await editor.getByLabel("Formato dos botões").selectOption("square");
+  await editor.getByRole("combobox", { name: "Fonte", exact: true }).selectOption("Georgia");
+  const categoryColor = editor.getByLabel("Texto das categorias");
+  await categoryColor.fill("#8a2760");
   const preview = editor.getByRole("complementary", { name: "Prévia da página de links" });
   await expect(preview.getByText("@clinicaexemplo")).toBeVisible();
-  await expect(preview.getByRole("heading", { name: "Atendimento" })).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Atendimento" })).toHaveCSS("color", "rgb(138, 39, 96)");
+  await expect(preview.getByRole("heading", { name: "Clínica Exemplo" })).toHaveCSS("color", "rgb(36, 33, 44)");
+  await expect(preview.getByText("Agendar consulta")).toHaveCSS("font-family", "Georgia, serif");
+  await editor.getByRole("button", { name: "Usar a cor da página" }).click();
+  await expect(preview.getByRole("heading", { name: "Atendimento" })).toHaveCSS("color", "rgb(36, 33, 44)");
+  await categoryColor.fill("#8a2760");
   await expect(preview.getByText("Agendar consulta")).toBeVisible();
 
   await editor.getByRole("button", { name: "Salvar rascunho" }).click();
@@ -43,5 +51,7 @@ test("edit and publish a client's page with categories, links and a live preview
   await expect(editor.getByRole("link", { name: "Abrir página" })).toHaveAttribute("href", /\/links\/clinica-exemplo$/);
   expect(actions).toEqual(["save", "publish"]);
   expect(state.draft.shape).toBe("square");
+  expect(state.draft.font).toBe("Georgia");
+  expect(state.draft.categoryText).toBe("#8a2760");
   if (process.env.ATENDHUB_LINKS_SCREENSHOT) await editor.screenshot({ path: process.env.ATENDHUB_LINKS_SCREENSHOT });
 });

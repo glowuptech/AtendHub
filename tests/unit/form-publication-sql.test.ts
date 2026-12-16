@@ -152,3 +152,41 @@ it("salva com a sessão authenticated sem escrita direta e limita o fluxo admini
     await expect(call(true,args)).rejects.toMatchObject({code:"42501"});
   } finally {await db.exec("reset role");}
 });
+
+it("consolida checkpoints, abandonos e conclusão no mesmo cadastro", async () => {
+  await db.exec(`
+    alter table atendhub_leads add column created_by_id uuid;
+    alter table atendhub_leads add column created_at timestamptz not null default now();
+    alter table atendhub_leads add column updated_at timestamptz;
+    create unique index on atendhub_leads(form_id,idempotency_key) where idempotency_key is not null;
+  `);
+  const recovery = readFileSync("supabase/migrations/20261127070000_recover_incomplete_form_leads.sql", "utf8")
+    .split("\n").filter(line => !line.includes("pg_cron") && !line.includes("cron.schedule")).join("\n");
+  await db.exec(recovery);
+  await db.exec(readFileSync("supabase/migrations/20261214010500_atendhub_deduplicate_form_attempts.sql", "utf8"));
+  const active = (await db.query<{ id: string }>("select active_version_id as id from atendhub_forms where id=$1", [form.id])).rows[0].id;
+  const keys = Array.from({ length: 4 }, () => crypto.randomUUID());
+  const phone = "+5511987650321";
+  const contacts = { name: "Contato de teste", phone, email: "" };
+  for (const key of keys.slice(0, 2)) {
+    await db.query("select atendhub_checkpoint_form_contact($1,$2,$3,$4,$5,1)", [form.id, active, key, contacts.name, phone]);
+  }
+  await db.query("update atendhub_pending_form_contacts set last_seen=now()-interval '2 days' where form_id=$1", [form.id]);
+  await db.query("select atendhub_recover_incomplete_forms()");
+  await db.query("select atendhub_recover_incomplete_forms()");
+  const rows = async () => (await db.query<{ id: string; capture_status: string }>(
+    "select id,capture_status from atendhub_leads where form_id=$1 and phone=$2", [form.id, phone],
+  )).rows;
+  const expected = await rows();
+  expect(expected).toEqual([{ id: expect.any(String), capture_status: "incomplete" }]);
+
+  const capture = async (key: string, complete: boolean) => (await db.query<{ id: string }>(
+    "select atendhub_capture_form_answers($1,$2,$3,$4,$5,$6) as id",
+    [form.id, active, key, contacts, JSON.stringify([]), complete],
+  )).rows[0].id;
+  expect(await capture(keys[2], false)).toBe(expected[0].id);
+  expect(await capture(keys[3], true)).toBe(expected[0].id);
+  expect(await capture(keys[1], false)).toBe(expected[0].id);
+  await db.query("select atendhub_recover_incomplete_forms()");
+  expect(await rows()).toEqual([{ id: expected[0].id, capture_status: "completed" }]);
+});

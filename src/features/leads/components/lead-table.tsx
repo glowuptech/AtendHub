@@ -56,7 +56,7 @@ export function LeadTable({ leads }: { leads: TableLead[] }) {
                         : "neutral"
                   }
                 >
-                  {stageLabels[l.stage]}
+                  {"disqualified_at" in l && l.disqualified_at ? "Desqualificado" : stageLabels[l.stage]}
                 </Badge>
               </td>
               <td>{owner ? "Responsável atribuído" : "Não atribuído"}</td>

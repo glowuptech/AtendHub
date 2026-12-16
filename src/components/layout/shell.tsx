@@ -297,7 +297,7 @@ export function Shell({
             </span>
           </div>
           <div className="topbar-controls">
-            {!portal && <InboxAlerts conversations={inbox.data} unread={unread} queue={waiting} />}
+            {!portal && <InboxAlerts unread={unread} queue={waiting} />}
             {systemPage ? (
               <span className="badge badge-neutral">
                 {pathname === "/app/inbox"
