@@ -8,10 +8,47 @@ const types = {
   otf: ["OTTO", "font/otf"],
   ttf: ["\x00\x01\x00\x00", "font/ttf"],
 } as const;
+type StorageFailure = { message: string; code?: string; status?: number };
+function missingBucket(error: StorageFailure) {
+  return (
+    error.code === "NoSuchBucket" || /bucket not found/i.test(error.message)
+  );
+}
+function uploadFailure(error: StorageFailure) {
+  console.error("landing-fonts upload", {
+    code: error.code,
+    status: error.status,
+    message: error.message,
+  });
+  if (
+    error.code === "AccessDenied" ||
+    error.status === 403 ||
+    error.status === 401
+  )
+    return fail(
+      "O Storage recusou a gravação. Confira as permissões da chave de servidor no Supabase.",
+      503,
+    );
+  if (error.code === "InvalidMimeType" || /mime.?type/i.test(error.message))
+    return fail(
+      "O Storage recusou o formato. Confira os tipos de fonte permitidos no bucket landing-fonts.",
+      503,
+    );
+  if (missingBucket(error))
+    return fail(
+      "O bucket landing-fonts está indisponível. Confira a migração de fontes no Supabase.",
+      503,
+    );
+  return fail(
+    "O Storage não concluiu o upload. Tente novamente e, se persistir, consulte o log do servidor.",
+    503,
+  );
+}
 async function route(request: Request, context: Context) {
   const session = await access(context);
   if (session.denied) return session.denied;
-  const storage = integrationAdmin().storage.from(fontBucket);
+  const service = integrationAdmin().storage;
+  const storage = service.from(fontBucket);
   if (request.method === "GET") {
     const keys: string[] = [];
     for (let offset = 0; ; offset += 100) {
@@ -20,6 +57,7 @@ async function route(request: Request, context: Context) {
         offset,
         sortBy: { column: "name", order: "asc" },
       });
+      if (error && missingBucket(error)) break;
       if (error)
         return fail("Não foi possível carregar as fontes do cliente.", 503);
       keys.push(
@@ -54,12 +92,25 @@ async function route(request: Request, context: Context) {
       .slice(0, 65) || "Fonte";
   const key =
     session.clientId + "/" + crypto.randomUUID() + "_" + label + "." + ext;
-  const { error } = await storage.upload(key, file, {
-    contentType,
-    cacheControl: "31536000",
-  });
-  return error
-    ? fail("Falha ao guardar a fonte no Storage.", 503)
-    : Response.json({ key });
+  // A binary body makes the SDK use the verified MIME type as the HTTP header.
+  const bytes = await file.arrayBuffer();
+  const upload = () =>
+    storage.upload(key, bytes, { contentType, cacheControl: "31536000" });
+  let { error } = await upload();
+  if (error && missingBucket(error)) {
+    const created = await service.createBucket(fontBucket, {
+      public: true,
+      fileSizeLimit: limit,
+      allowedMimeTypes: Object.values(types).map(([, mime]) => mime),
+    });
+    if (
+      created.error &&
+      !/already exists|duplicate/i.test(created.error.message) &&
+      !("code" in created.error && created.error.code === "BucketAlreadyExists")
+    )
+      return uploadFailure(created.error);
+    ({ error } = await upload());
+  }
+  return error ? uploadFailure(error) : Response.json({ key });
 }
 export { route as GET, route as POST };
