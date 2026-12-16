@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const server = await createServer({
   configFile: false,
+  define: { "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify("http://127.0.0.1:4173") },
   root,
   esbuild: { jsx: "automatic" },
   resolve: {

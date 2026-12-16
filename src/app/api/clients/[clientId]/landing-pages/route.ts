@@ -1,14 +1,22 @@
 import { z } from "zod";
 import { access, fail, type Context } from "@/features/onboarding/access";
 import { integrationAdmin } from "@/features/whatsapp/server";
-import { schema } from "@/features/landing-pages/model";
+import { draftSchema, schema } from "@/features/landing-pages/model";
 
 const input = z.object({
   id: z.uuid(),
   revision: z.number().int().nonnegative(),
   action: z.enum(["save", "publish", "unpublish"]),
-  draft: schema,
+  draft: draftSchema,
 });
+function databaseError(code: string, message: string) {
+  if (code === "42P01" || code === "PGRST205")
+    return fail(
+      "A tabela de landing pages está indisponível. Confira a migração de landing pages no Supabase deste ambiente.",
+      503,
+    );
+  return fail(message, 503);
+}
 async function handler(request: Request, context: Context) {
   const session = await access(context);
   if (session.denied) return session.denied;
@@ -24,7 +32,10 @@ async function handler(request: Request, context: Context) {
       .match(scope)
       .order("updated_at", { ascending: false });
     return result.error
-      ? fail("Não foi possível carregar as páginas.", 503)
+      ? databaseError(
+          result.error.code,
+          "Não foi possível carregar as páginas.",
+        )
       : Response.json(result.data, {
           headers: { "Cache-Control": "private, no-store" },
         });
@@ -33,7 +44,29 @@ async function handler(request: Request, context: Context) {
   if (!parsed.success)
     return fail("Revise o nome, endereço, Pixel e links HTTPS.", 400);
   const { id, revision, draft, action } = parsed.data;
+  if (
+    draft.sections.some((s) =>
+      s.columns
+        .flat()
+        .some(
+          (b) =>
+            b.design?.font?.includes("/") &&
+            !b.design.font.startsWith(session.clientId + "/"),
+        ),
+    )
+  )
+    return fail("Selecione uma fonte deste cliente.", 400);
+  let published = draft;
   if (action === "publish") {
+    const ready = schema.safeParse(draft);
+    if (!ready.success)
+      return fail(
+        "Para publicar, confira o campo " +
+          ready.error.issues[0].path.join(".") +
+          ". O rascunho pode ser salvo antes de completar a página.",
+        400,
+      );
+    published = ready.data;
     const blocks = draft.sections.flatMap((s) => s.columns.flat());
     if (!blocks.some((b) => b.type === "h1" && b.text.trim()))
       return fail("Inclua um título H1 para publicar.", 400);
@@ -52,7 +85,7 @@ async function handler(request: Request, context: Context) {
     revision: revision + 1,
     updated_at: new Date().toISOString(),
     ...(action === "publish"
-      ? { published: draft, published_slug: draft.slug }
+      ? { published, published_slug: published.slug }
       : action === "unpublish"
         ? { published: null, published_slug: null }
         : {}),
@@ -73,7 +106,7 @@ async function handler(request: Request, context: Context) {
       409,
     );
   return result.error
-    ? fail("Falha ao salvar a página.", 503)
+    ? databaseError(result.error.code, "Falha ao salvar a página.")
     : Response.json(result.data);
 }
 export { handler as GET, handler as PUT };

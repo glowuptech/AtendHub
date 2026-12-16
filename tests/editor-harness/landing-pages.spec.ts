@@ -22,6 +22,21 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     entries = [saved];
     return route.fulfill({ json: saved });
   });
+  await page.route("**/storage/v1/object/public/landing-fonts/**", (route) =>
+    route.fulfill({
+      path: "public/fonts/landing/lora.woff2",
+      contentType: "font/woff2",
+    }),
+  );
+  await page.route("**/landing-fonts", (route) => {
+    const client = new URL(route.request().url()).pathname.split("/").at(-2);
+    return route.fulfill({
+      json:
+        route.request().method() === "POST"
+          ? { key: client + "/00000000-0000-4000-8000-000000000001_lora.woff2" }
+          : [],
+    });
+  });
   await page.goto("/tests/editor-harness/index.html?client-profile");
   await page
     .getByRole("button", { name: "Landing pages", exact: true })
@@ -43,6 +58,52 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     .getByRole("textbox", { name: "URL HTTPS", exact: true })
     .fill("https://example.com/checkout");
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  const picker = editor.getByLabel("Fonte do elemento");
+  await picker.selectOption("Playfair Display");
+  const preview = editor.getByRole("complementary");
+  await expect(preview.getByText("Quero contratar", { exact: true })).toHaveCSS(
+    "font-family",
+    /lp-Playfair Display/,
+  );
+  await expect(preview.getByRole("heading", { level: 1 })).not.toHaveCSS(
+    "font-family",
+    /Playfair/,
+  );
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  expect(
+    await page.evaluate(() =>
+      document.fonts.check('16px "lp-Playfair Display"'),
+    ),
+  ).toBe(true);
+  await editor.getByText("Adicionar fonte do cliente", { exact: true }).click();
+  await editor
+    .locator("input[type=file]")
+    .setInputFiles("public/fonts/landing/lora.woff2");
+  await expect(
+    picker.getByRole("option", { name: "lora", exact: true }).last(),
+  ).toHaveCount(1);
+  await expect(
+    editor.getByText("Fonte adicionada. Selecione-a em Fontes do cliente."),
+  ).toBeVisible();
+  const uploaded = await picker
+    .locator('optgroup[label="Fontes do cliente"] option')
+    .first()
+    .getAttribute("value");
+  await picker.selectOption(uploaded!);
+  expect(
+    await page.evaluate(
+      async () =>
+        (
+          await document.fonts.load(
+            '16px "lp-00000000-0000-4000-8000-000000000001"',
+          )
+        ).length,
+    ),
+  ).toBe(1);
+  await picker.selectOption("Playfair Display");
+  if (process.env.FONT_SHOT)
+    await editor.screenshot({ path: process.env.FONT_SHOT });
+
   await editor
     .getByRole("spinbutton", { name: "Raio dos cantos (px)" })
     .fill("24");

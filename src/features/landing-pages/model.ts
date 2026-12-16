@@ -1,3 +1,4 @@
+import { knownFont } from "./fonts";
 import { z } from "zod";
 import { isPublicLink } from "@/features/client-links/model";
 import { slugPattern } from "@/features/client-domains/model";
@@ -35,6 +36,7 @@ const block = z.object({
   type: z.enum(types),
   design: z
     .object({
+      font: z.string().max(180).refine(knownFont).optional(),
       size: z.number().int().min(10).max(120).optional(),
       ink: color.optional(),
       fill: color.optional(),
@@ -67,20 +69,35 @@ const section = z.object({
   color,
   columns: z.array(z.array(block).max(40)).min(1).max(3),
 });
-export const schema = z
-  .object({
-    name: z.string().trim().min(1).max(100),
-    slug: z.string().regex(slugPattern),
-    description: z.string().max(300),
-    pixel: z.string().regex(/^\d{5,24}$|^$/),
-    indexable: z.boolean(),
-    font: z.enum(profileFonts),
-    accent: color,
-    sections: z.array(section).max(40),
+const publishedFields = z.object({
+  name: z.string().trim().min(1).max(100),
+  slug: z.string().regex(slugPattern),
+  description: z.string().max(300),
+  pixel: z.string().regex(/^\d{5,24}$|^$/),
+  indexable: z.boolean(),
+  font: z.enum(profileFonts),
+  accent: color,
+  sections: z.array(section).max(40),
+});
+const validLayout = (page: z.infer<typeof publishedFields>) =>
+  page.sections.every((s) => s.columns.length === s.layout.split(" ").length);
+export const schema = publishedFields.refine(validLayout);
+const draftBlock = block.extend({ url: z.string().max(2048) });
+export const draftSchema = publishedFields
+  .extend({
+    name: z.string().max(100),
+    slug: z.string().max(150),
+    pixel: z.string().max(100),
+    sections: z
+      .array(
+        section.extend({
+          photo: z.string().max(2048).optional(),
+          columns: z.array(z.array(draftBlock).max(40)).min(1).max(3),
+        }),
+      )
+      .max(40),
   })
-  .refine((p) =>
-    p.sections.every((s) => s.columns.length === s.layout.split(" ").length),
-  );
+  .refine(validLayout);
 export type PageData = z.infer<typeof schema>;
 export type Section = z.infer<typeof section>;
 export type Block = z.infer<typeof block>;
