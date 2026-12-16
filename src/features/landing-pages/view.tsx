@@ -1,3 +1,4 @@
+import { isPublicLink } from "@/features/client-links/model";
 import { fontInfo } from "./fonts";
 import type { CSSProperties, ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
@@ -45,11 +46,11 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
         </a>
       );
     case "image":
-      return b.url ? (
+      return isPublicLink(b.url) ? (
         <img style={style} src={b.url} alt={b.text} loading="lazy" />
       ) : null;
     case "video":
-      return b.url ? (
+      return isPublicLink(b.url) ? (
         <video
           style={style}
           src={b.url}

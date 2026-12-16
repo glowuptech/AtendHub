@@ -140,7 +140,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           <div className={styles.cards}>
             {data.map((row) => (
               <article key={row.id} className={styles.card}>
-                <h3>{row.draft.name}</h3>
+                <h3>{row.draft.name.trim() || "Rascunho sem nome"}</h3>
                 <span>{row.published_slug ? "Publicada" : "Rascunho"}</span>
                 <div className={styles.actions}>
                   <button onClick={() => open(row)}>Editar</button>

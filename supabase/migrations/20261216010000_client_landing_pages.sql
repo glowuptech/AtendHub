@@ -1,6 +1,6 @@
 begin;
 
-create table public.atendhub_client_landing_pages (
+create table if not exists public.atendhub_client_landing_pages (
   id uuid primary key,
   client_id uuid not null,
   organization_id uuid not null,
@@ -18,5 +18,5 @@ alter table public.atendhub_client_landing_pages enable row level security;
 revoke all on public.atendhub_client_landing_pages from public, anon, authenticated;
 grant select, insert, update on public.atendhub_client_landing_pages to service_role;
 
-create index on public.atendhub_client_landing_pages (organization_id, client_id, updated_at desc);
+create index if not exists atendhub_client_landing_pages_organization_id_client_id_updated_idx on public.atendhub_client_landing_pages (organization_id, client_id, updated_at desc);
 commit;
