@@ -13,6 +13,8 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
   const style: CSSProperties | undefined = d && {
     fontFamily: d.font ? fontInfo(d.font)?.family : undefined,
     fontSize: d.size,
+    letterSpacing: d.letterSpacing,
+    lineHeight: d.lineHeight,
     color: d.ink,
     backgroundColor: d.fill,
     textAlign: d.textAlign,
@@ -41,7 +43,9 @@ function Content({ block: b, preview }: { block: Block; preview: boolean }) {
             .split("\n")
             .filter(Boolean)
             .map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} style={{ lineHeight: d?.lineHeight }}>
+                {line}
+              </li>
             ))}
         </ul>
       );

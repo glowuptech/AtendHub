@@ -69,6 +69,31 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     "font-family",
     /Playfair/,
   );
+  const letters = editor.getByRole("slider", {
+    name: "Espaçamento entre letras",
+  });
+  const lines = editor.getByRole("slider", {
+    name: "Espaçamento entre linhas",
+  });
+  await letters.fill("2");
+  await lines.fill("1.8");
+  const caption = preview.getByText("Quero contratar", { exact: true });
+  await expect(caption).toHaveCSS("letter-spacing", "2px");
+  expect(
+    await caption.evaluate(
+      (el) =>
+        parseFloat(getComputedStyle(el).lineHeight) /
+        parseFloat(getComputedStyle(el).fontSize),
+    ),
+  ).toBeCloseTo(1.8);
+  if (process.env.TYPE_SHOT)
+    await editor.screenshot({ path: process.env.TYPE_SHOT });
+  await editor
+    .getByRole("button", {
+      name: "Restaurar padrão de espaçamento entre letras",
+    })
+    .click();
+  await expect(caption).toHaveCSS("letter-spacing", "normal");
   await page.evaluate(() => document.fonts.ready.then(() => true));
   expect(
     await page.evaluate(() =>

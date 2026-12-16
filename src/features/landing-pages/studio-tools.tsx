@@ -213,24 +213,83 @@ export function Inspector({
           {["h1", "h2", "h3", "text", "list", "price", "button"].includes(
             b.type,
           ) && (
-            <FontPicker
-              clientId={clientId}
-              value={design.font}
-              onChange={(font) => apply({ font })}
-            />
-          )}
-          {["h1", "h2", "h3", "text", "list", "price", "button"].includes(
-            b.type,
-          ) && (
-            <AlignmentInput
-              label={
-                b.type === "button"
-                  ? "Texto dentro do botão"
-                  : "Alinhamento do texto"
-              }
-              value={design.textAlign}
-              onChange={(textAlign) => apply({ textAlign })}
-            />
+            <>
+              <FontPicker
+                clientId={clientId}
+                value={design.font}
+                onChange={(font) => apply({ font })}
+              />
+              {(
+                [
+                  [
+                    "letterSpacing",
+                    "Espaçamento entre letras",
+                    -2,
+                    12,
+                    0.1,
+                    0,
+                    "px",
+                  ],
+                  [
+                    "lineHeight",
+                    "Espaçamento entre linhas",
+                    0.8,
+                    3,
+                    0.05,
+                    b.type === "text" || b.type === "list" ? 1.55 : 1.2,
+                    "×",
+                  ],
+                ] as const
+              ).map(([key, label, min, max, step, initial, unit]) => {
+                const value = design[key];
+                const display =
+                  value === undefined
+                    ? "Padrão"
+                    : value.toLocaleString("pt-BR") + " " + unit;
+                return (
+                  <div key={key} className={styles.typeSlider}>
+                    <label>
+                      <span>
+                        {label}
+                        <small>{display}</small>
+                      </span>
+                      <input
+                        type="range"
+                        aria-label={label}
+                        aria-valuetext={display}
+                        min={min}
+                        max={max}
+                        step={step}
+                        value={value ?? initial}
+                        onChange={(e) =>
+                          apply({ [key]: e.currentTarget.valueAsNumber })
+                        }
+                      />
+                    </label>
+                    {value !== undefined && (
+                      <button
+                        type="button"
+                        aria-label={
+                          "Restaurar padrão de " + label.toLowerCase()
+                        }
+                        onClick={() => apply({ [key]: undefined })}
+                      >
+                        Restaurar padrão
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              <AlignmentInput
+                label={
+                  b.type === "button"
+                    ? "Texto dentro do botão"
+                    : "Alinhamento do texto"
+                }
+                value={design.textAlign}
+                onChange={(textAlign) => apply({ textAlign })}
+              />
+            </>
           )}
           {b.type === "button" && (
             <>
