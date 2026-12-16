@@ -221,6 +221,10 @@
 .workspace .panel {
   align-self: stretch;
   align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   border-right: 1px solid #d4dbe0;
   gap: 16px;
   padding: 16px;
@@ -349,12 +353,36 @@
   align-items: center;
   gap: 4px;
 }
+@media (min-width: 851px) {
+  .workspace {
+    height: 78dvh;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .workspace .canvas {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .canvas .screen {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+    overscroll-behavior-y: contain;
+  }
+  .canvas > .toolbar,
+  .canvas > .layouts {
+    flex-shrink: 0;
+  }
+}
 @media (max-width: 850px) {
   .workspace {
     grid-template-columns: 1fr;
   }
   .workspace .panel {
     border-right: 0;
+    max-height: 45dvh;
   }
   .tiles {
     grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));

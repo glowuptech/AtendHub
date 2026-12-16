@@ -399,3 +399,49 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
   await editor.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(editor.getByRole("status")).toHaveText("Rascunho salvo.");
 });
+
+test("rolar o painel até o fim mantém a seção na mesma posição", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.route("**/api/clients/*/landing-pages", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Oferta");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await preview.getByText("Quero contratar", { exact: true }).click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  const panel = editor.locator("fieldset").first();
+  const section = preview.locator("section").last();
+  await panel.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await panel.hover({ position: { x: 20, y: 100 } });
+  const position = () =>
+    section.evaluate((el) => el.getBoundingClientRect().top);
+  const initial = await position();
+  await page.mouse.wheel(0, 3000);
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (el) =>
+          Math.ceil(el.scrollTop + el.clientHeight) >= el.scrollHeight &&
+          el.scrollTop > 0,
+      ),
+    )
+    .toBe(true);
+  await page.mouse.wheel(0, 600);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(await position()).toBe(initial);
+  if (process.env.SCROLL_SHOT)
+    await page.screenshot({ path: process.env.SCROLL_SHOT });
+});
