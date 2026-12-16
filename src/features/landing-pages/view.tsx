@@ -1,0 +1,155 @@
+import type { CSSProperties, ReactNode } from "react";
+import { profileFontFamily } from "@/lib/profile-fonts";
+import type { PageData, Block } from "./model";
+import styles from "./page.module.css";
+
+function Content({ block: b, preview }: { block: Block; preview: boolean }) {
+  const d = b.design;
+  const style: CSSProperties | undefined = d && {
+    fontSize: d.size,
+    color: d.ink,
+    backgroundColor: d.fill,
+    padding: d.padding,
+    borderRadius: d.radius,
+    fontWeight: d.weight,
+  };
+  switch (b.type) {
+    case "h1":
+    case "h2":
+    case "h3": {
+      const Tag = b.type;
+      return <Tag style={style}>{b.text}</Tag>;
+    }
+    case "list":
+      return (
+        <ul style={style}>
+          {b.text
+            .split("\n")
+            .filter(Boolean)
+            .map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+        </ul>
+      );
+    case "button":
+      return (
+        <a
+          style={style}
+          className={styles.cta}
+          href={preview ? undefined : b.url}
+          data-lp-event={b.event}
+        >
+          {b.text}
+        </a>
+      );
+    case "image":
+      return b.url ? (
+        <img style={style} src={b.url} alt={b.text} loading="lazy" />
+      ) : null;
+    case "video":
+      return b.url ? (
+        <video
+          style={style}
+          src={b.url}
+          controls
+          preload="none"
+          aria-label={b.text}
+        />
+      ) : null;
+    case "price":
+      return (
+        <strong style={style} className={styles.price}>
+          {b.text}
+        </strong>
+      );
+    case "divider":
+      return <hr style={style} />;
+    case "spacer":
+      return <div style={{ height: d?.size ?? 32, ...style }} />;
+    default:
+      return <p style={style}>{b.text}</p>;
+  }
+}
+export function LandingView({
+  page,
+  preview = false,
+  renderBlock,
+  renderSectionTools,
+  renderColumnTools,
+}: {
+  page: PageData;
+  preview?: boolean;
+  renderSectionTools?: (i: number) => ReactNode;
+  renderBlock?: (
+    b: Block,
+    section: number,
+    column: number,
+    index: number,
+    content: ReactNode,
+  ) => ReactNode;
+  renderColumnTools?: (section: number, column: number) => ReactNode;
+}) {
+  return (
+    <div
+      className={styles.landing}
+      style={
+        {
+          "--accent": page.accent,
+          fontFamily: profileFontFamily(page.font),
+        } as CSSProperties
+      }
+    >
+      {page.sections.map((s, sectionIndex) => (
+        <section
+          key={s.id}
+          style={
+            {
+              backgroundColor: s.background,
+              backgroundImage:
+                s.photo && /^https:\/\//i.test(s.photo)
+                  ? `linear-gradient(rgb(0 0 0 / ${s.shade ?? 35}%),rgb(0 0 0 / ${s.shade ?? 35}%)),url(${JSON.stringify(s.photo)})`
+                  : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              color: s.color,
+              paddingBlock: s.padding,
+              textAlign: s.align,
+              "--items": { left: "start", center: "center", right: "end" }[
+                s.align
+              ],
+            } as CSSProperties
+          }
+        >
+          {renderSectionTools?.(sectionIndex)}
+          <div
+            className={styles.row}
+            data-reverse={s.reverseMobile}
+            style={
+              {
+                maxWidth: s.width,
+                "--tracks": s.layout
+                  .split(" ")
+                  .map((n) => "minmax(0," + n + "fr)")
+                  .join(" "),
+              } as CSSProperties
+            }
+          >
+            {s.columns.map((col, i) => (
+              <div className={styles.column} key={i}>
+                {col.map((b, index) => {
+                  const content = (
+                    <Content key={b.id} block={b} preview={preview} />
+                  );
+                  return renderBlock
+                    ? renderBlock(b, sectionIndex, i, index, content)
+                    : content;
+                })}
+                {renderColumnTools?.(sectionIndex, i)}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

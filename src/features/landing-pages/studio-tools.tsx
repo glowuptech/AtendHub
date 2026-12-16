@@ -1,0 +1,243 @@
+"use client";
+import { useState } from "react";
+import {
+  Heading1,
+  Heading2,
+  Heading3,
+  Type,
+  Image as ImageIcon,
+  Video,
+  MousePointer2,
+  List,
+  Tag,
+  Minus,
+  Space,
+  Copy,
+  Trash2,
+} from "lucide-react";
+import { names, type Block } from "./model";
+import styles from "./page.module.css";
+export const widgetMime = "application/x-landing-widget";
+export const blockMime = "application/x-landing-element";
+const icons = {
+  h1: Heading1,
+  h2: Heading2,
+  h3: Heading3,
+  text: Type,
+  image: ImageIcon,
+  video: Video,
+  button: MousePointer2,
+  list: List,
+  price: Tag,
+  divider: Minus,
+  spacer: Space,
+};
+export function Library({ insert }: { insert: (type: Block["type"]) => void }) {
+  const [query, setQuery] = useState("");
+  const keys = (Object.keys(names) as Block["type"][]).filter((t) =>
+    names[t]
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .includes(
+        query
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase(),
+      ),
+  );
+  return (
+    <>
+      <h3>Biblioteca de elementos</h3>
+      <input
+        type="search"
+        aria-label="Buscar elemento"
+        placeholder="Buscar elemento"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <div className={styles.tiles}>
+        {keys.map((t) => {
+          const Icon = icons[t];
+          return (
+            <button
+              key={t}
+              draggable
+              onDragStart={(e) => e.dataTransfer.setData(widgetMime, t)}
+              onClick={() => insert(t)}
+            >
+              <Icon size={22} />
+              {names[t]}
+            </button>
+          );
+        })}
+      </div>
+      {!keys.length && <p>Nenhum elemento encontrado.</p>}
+    </>
+  );
+}
+export function Inspector({
+  block: b,
+  change,
+  duplicate,
+  remove,
+}: {
+  block: Block;
+  change: (patch: Partial<Block>) => void;
+  duplicate: () => void;
+  remove: () => void;
+}) {
+  const [tab, setTab] = useState("Conteúdo");
+  const design = b.design ?? {};
+  const apply = (patch: Partial<NonNullable<Block["design"]>>) =>
+    change({ design: { ...design, ...patch } });
+  return (
+    <>
+      <h3>{names[b.type]}</h3>
+      <div className={styles.tabs}>
+        {["Conteúdo", "Estilo"].map((t) => (
+          <button aria-pressed={tab === t} key={t} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab === "Conteúdo" ? (
+        <>
+          {["h1", "h2", "h3"].includes(b.type) && (
+            <label>
+              Nível do título
+              <select
+                value={b.type}
+                onChange={(e) =>
+                  change({ type: e.target.value as Block["type"] })
+                }
+              >
+                {["h1", "h2", "h3"].map((t) => (
+                  <option key={t} value={t}>
+                    {t.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!["spacer", "divider"].includes(b.type) && (
+            <label>
+              {b.type === "image"
+                ? "Texto alternativo"
+                : b.type === "list"
+                  ? "Um item por linha"
+                  : "Conteúdo"}
+              <textarea
+                value={b.text}
+                onChange={(e) => change({ text: e.target.value })}
+              />
+            </label>
+          )}
+          {["image", "video", "button"].includes(b.type) && (
+            <label>
+              URL HTTPS
+              <input
+                value={b.url}
+                onChange={(e) => change({ url: e.target.value })}
+              />
+            </label>
+          )}
+          {b.type === "button" && (
+            <label>
+              Evento ao clicar
+              <select
+                value={b.event}
+                onChange={(e) =>
+                  change({ event: e.target.value as Block["event"] })
+                }
+              >
+                {["", "Contact", "InitiateCheckout", "ViewContent"].map((v) => (
+                  <option key={v} value={v}>
+                    {v || "Sem evento"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
+      ) : (
+        <>
+          {(
+            [
+              [
+                "size",
+                b.type === "spacer" ? "Altura" : "Tamanho da fonte",
+                10,
+                120,
+              ],
+              ["padding", "Espaçamento interno", 0, 100],
+              ["radius", "Raio dos cantos", 0, 100],
+            ] as const
+          ).map(([key, label, min, max]) => (
+            <label key={key}>
+              {label} (px)
+              <input
+                type="number"
+                value={design[key] ?? ""}
+                placeholder="Padrão"
+                min={min}
+                max={max}
+                onChange={(e) =>
+                  apply({
+                    [key]:
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value),
+                  })
+                }
+              />
+            </label>
+          ))}
+          <label>
+            Peso da fonte
+            <select
+              value={design.weight ?? ""}
+              onChange={(e) =>
+                apply({
+                  weight: (e.target.value || undefined) as typeof design.weight,
+                })
+              }
+            >
+              {["", "400", "500", "600", "700", "800"].map((v) => (
+                <option key={v} value={v}>
+                  {v || "Herdar da seção"}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(
+            [
+              ["ink", "Cor do texto"],
+              ["fill", "Cor de fundo"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input
+                type="color"
+                value={design[key] ?? (key === "ink" ? "#202633" : "#ffffff")}
+                onChange={(e) => apply({ [key]: e.target.value })}
+              />
+            </label>
+          ))}
+          <button onClick={() => change({ design: undefined })}>
+            Restaurar estilo da seção
+          </button>
+        </>
+      )}
+      <div className={styles.actions}>
+        <button onClick={duplicate}>
+          <Copy size={14} /> Duplicar
+        </button>
+        <button onClick={remove}>
+          <Trash2 size={14} /> Excluir
+        </button>
+      </div>
+    </>
+  );
+}
