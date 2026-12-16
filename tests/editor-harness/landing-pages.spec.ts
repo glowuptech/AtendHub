@@ -183,6 +183,37 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     editor.getByRole("heading", { name: "Plano de ação", exact: true }),
   ).toBeVisible();
   await editor.getByRole("button", { name: "Desfazer", exact: true }).click();
+  const actions = (n: number) =>
+    preview.getByRole("group", { name: "Ações da seção " + n, exact: true });
+  await actions(2).getByRole("button", { name: "Duplicar seção 2" }).click();
+  await expect(actions(3)).toBeVisible();
+  await actions(3).getByRole("button", { name: "Editar seção 3" }).click();
+  await expect(
+    editor
+      .locator('details[id^="lp-section-"][open]')
+      .getByText("Excluir seção", { exact: true })
+      .last(),
+  ).toBeVisible();
+  if (process.env.SECTION_SHOT)
+    await preview.screenshot({ path: process.env.SECTION_SHOT });
+  const remove = actions(3).getByRole("button", { name: "Excluir seção 3" });
+  page.once("dialog", async (d) => {
+    page.once("dialog", (next) => next.dismiss());
+    await d.accept();
+  });
+  await remove.click();
+  await expect(actions(3)).toBeVisible();
+  page.once("dialog", async (d) => {
+    page.once("dialog", (next) => next.accept());
+    await d.accept();
+  });
+  await remove.click();
+  await expect(actions(3)).toHaveCount(0);
+  await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
+  await expect(actions(2)).toHaveCount(0);
+  await editor
+    .getByRole("button", { name: "Editar página", exact: true })
+    .click();
   await editor.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(editor.getByRole("status")).toHaveText("Rascunho salvo.");
   await editor.getByRole("button", { name: "Publicar", exact: true }).click();

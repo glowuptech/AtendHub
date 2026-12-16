@@ -28,6 +28,8 @@ import {
   Smartphone,
   Eye,
   Pencil,
+  Copy,
+  X,
 } from "lucide-react";
 import { LandingView } from "./view";
 import styles from "./page.module.css";
@@ -242,6 +244,45 @@ export function LandingEditor({ clientId }: { clientId: string }) {
       setSelected("");
       setTool("library");
     });
+  }
+  function editSection(id: string) {
+    setTool("structure");
+    requestAnimationFrame(() => {
+      const panel = document.getElementById(
+        "lp-section-" + id,
+      ) as HTMLDetailsElement | null;
+      if (panel) {
+        panel.open = true;
+        panel.querySelector("summary")?.focus();
+      }
+    });
+  }
+  function duplicateSection(index: number) {
+    edit((p) => {
+      const copy = structuredClone(p.sections[index]);
+      copy.id = crypto.randomUUID();
+      for (const column of copy.columns)
+        for (const block of column) block.id = crypto.randomUUID();
+      p.sections.splice(index + 1, 0, copy);
+    });
+    setTarget({ section: index + 1, column: 0 });
+    setSelected("");
+    setTool("library");
+  }
+  function deleteSection(index: number) {
+    if (!window.confirm(`Excluir a seção ${index + 1}?`)) return;
+    if (
+      !window.confirm(
+        `Confirmar a exclusão da seção ${index + 1} e de todos os elementos dela?`,
+      )
+    )
+      return;
+    edit((p) => {
+      p.sections.splice(index, 1);
+    });
+    setTarget({ section: Math.max(0, index - 1), column: 0 });
+    setSelected("");
+    setTool("library");
   }
   function moveSection(from: number, to: number) {
     edit((p) => {
@@ -501,13 +542,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                     >
                       Descer
                     </button>
-                    <button
-                      onClick={() =>
-                        edit((p) => {
-                          p.sections.splice(i, 1);
-                        })
-                      }
-                    >
+                    <button onClick={() => deleteSection(i)}>
                       Excluir seção
                     </button>
                   </div>
@@ -844,23 +879,47 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                 clean
                   ? undefined
                   : (index) => (
-                      <button
-                        className={styles.sectionHandle}
-                        onClick={() => {
-                          setTool("structure");
-                          requestAnimationFrame(() => {
-                            const panel = document.getElementById(
-                              "lp-section-" + page.sections[index].id,
-                            ) as HTMLDetailsElement | null;
-                            if (panel) {
-                              panel.open = true;
-                              panel.querySelector("summary")?.focus();
-                            }
-                          });
-                        }}
-                      >
-                        <Layers size={13} /> Seção {index + 1}
-                      </button>
+                      <>
+                        <button
+                          className={styles.sectionHandle}
+                          onClick={() => editSection(page.sections[index].id)}
+                        >
+                          <Layers size={13} /> Seção {index + 1}
+                        </button>
+                        <div
+                          role="group"
+                          aria-label={`Ações da seção ${index + 1}`}
+                          className={styles.sectionQuickActions}
+                        >
+                          <button
+                            type="button"
+                            title="Duplicar seção"
+                            aria-label={`Duplicar seção ${index + 1}`}
+                            disabled={busy || page.sections.length >= 40}
+                            onClick={() => duplicateSection(index)}
+                          >
+                            <Copy size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Editar seção"
+                            aria-label={`Editar seção ${index + 1}`}
+                            disabled={busy}
+                            onClick={() => editSection(page.sections[index].id)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Excluir seção"
+                            aria-label={`Excluir seção ${index + 1}`}
+                            disabled={busy}
+                            onClick={() => deleteSection(index)}
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                      </>
                     )
               }
               renderBlock={
