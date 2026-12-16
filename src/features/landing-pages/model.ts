@@ -6,6 +6,7 @@ import { slugPattern } from "@/features/client-domains/model";
 import { profileFonts } from "@/lib/profile-fonts";
 
 export const names = {
+  group: "Bloco",
   h1: "Título H1",
   h2: "Título H2",
   h3: "Título H3",
@@ -32,7 +33,7 @@ const types = [
   "spacer",
 ] as const;
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
-const block = z.object({
+const leaf = z.object({
   id: z.uuid(),
   type: z.enum(types),
   design: z
@@ -59,7 +60,7 @@ const block = z.object({
     .refine((v) => !v || isPublicLink(v)),
   event: z.enum(["", "Contact", "InitiateCheckout", "ViewContent"]),
 });
-const section = z.object({
+const innerSection = z.object({
   photo: z
     .string()
     .max(2048)
@@ -71,10 +72,15 @@ const section = z.object({
   reverseMobile: z.boolean().default(false),
   align: z.enum(["left", "center", "right"]).default("left"),
   id: z.uuid(),
-  layout: z.enum(["1", "1 1", "3 2", "1 1 1"]),
+  layout: z.enum(["1", "1 1", "3 2", "2 3", "1 1 1", "1 1 1 1"]),
   background: color,
   color,
-  columns: z.array(z.array(block).max(40)).min(1).max(3),
+  columns: z.array(z.array(leaf).max(40)).min(1).max(4),
+});
+const group = leaf.extend({ type: z.literal("group"), inner: innerSection });
+const block = z.discriminatedUnion("type", [leaf, group]);
+const section = innerSection.extend({
+  columns: z.array(z.array(block).max(40)).min(1).max(4),
 });
 const publishedFields = z.object({
   name: z.string().trim().min(1).max(100),
@@ -87,9 +93,19 @@ const publishedFields = z.object({
   sections: z.array(section).max(40),
 });
 const validLayout = (page: z.infer<typeof publishedFields>) =>
-  page.sections.every((s) => s.columns.length === s.layout.split(" ").length);
+  allSections(page).every(
+    (s) => s.columns.length === s.layout.split(" ").length,
+  );
 export const schema = publishedFields.refine(validLayout);
-const draftBlock = block.extend({ url: z.string().max(2048) });
+const draftLeaf = leaf.extend({ url: z.string().max(2048) });
+const draftInner = innerSection.extend({
+  photo: z.string().max(2048).optional(),
+  columns: z.array(z.array(draftLeaf).max(40)).min(1).max(4),
+});
+const draftBlock = z.discriminatedUnion("type", [
+  draftLeaf,
+  group.extend({ inner: draftInner }),
+]);
 export const draftSchema = publishedFields
   .extend({
     name: z.string().max(100),
@@ -99,7 +115,7 @@ export const draftSchema = publishedFields
       .array(
         section.extend({
           photo: z.string().max(2048).optional(),
-          columns: z.array(z.array(draftBlock).max(40)).min(1).max(3),
+          columns: z.array(z.array(draftBlock).max(40)).min(1).max(4),
         }),
       )
       .max(40),
@@ -108,6 +124,30 @@ export const draftSchema = publishedFields
 export type PageData = z.infer<typeof schema>;
 export type Section = z.infer<typeof section>;
 export type Block = z.infer<typeof block>;
+export function allSections(page: { sections: Section[] }): Section[] {
+  const inner = page.sections.flatMap((section) =>
+    section.columns
+      .flat()
+      .flatMap((b) => (b.type === "group" ? [b.inner] : [])),
+  );
+  return [...page.sections, ...inner];
+}
+export function cloneSection(section: Section): Section {
+  const copy = structuredClone(section);
+  for (const s of allSections({ sections: [copy] })) {
+    s.id = crypto.randomUUID();
+    for (const b of s.columns.flat()) b.id = crypto.randomUUID();
+  }
+  return copy;
+}
+export const layouts = [
+  ["1", "Uma coluna"],
+  ["1 1", "Duas colunas"],
+  ["3 2", "60 / 40"],
+  ["2 3", "40 / 60"],
+  ["1 1 1", "Três colunas"],
+  ["1 1 1 1", "Quatro colunas"],
+] as const;
 export type Entry = {
   id: string;
   revision: number;
@@ -115,7 +155,14 @@ export type Entry = {
   draft: PageData;
 };
 export function element(type: Block["type"], text = ""): Block {
-  return { id: crypto.randomUUID(), type, text, url: "", event: "" };
+  const base = { id: crypto.randomUUID(), text, url: "", event: "" as const };
+  if (type === "group")
+    return {
+      ...base,
+      type,
+      inner: { ...newSection(), padding: 24, columns: [[]] },
+    };
+  return { ...base, type };
 }
 export function newSection(): Section {
   return {

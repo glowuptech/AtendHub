@@ -241,3 +241,44 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     }),
   ).toBeVisible();
 });
+
+test("edita uma subseção com divisões independentes e preserva seus elementos", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1540, height: 1050 });
+  await page.route("**/api/clients/*/landing-pages", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Em branco");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  await editor.getByRole("button", { name: "Bloco", exact: true }).click();
+  const settings = editor.locator('details[id^="lp-section-"][open]').last();
+  await settings.getByLabel("Divisão").selectOption("1 1 1 1");
+  await editor
+    .getByRole("button", { name: "Adicionar ao bloco 1, coluna 4" })
+    .click();
+  await editor.getByRole("button", { name: "Título H2", exact: true }).click();
+  await editor
+    .getByRole("textbox", { name: "Conteúdo", exact: true })
+    .fill("Conheça a equipe");
+  const preview = editor.getByRole("complementary");
+  await preview.getByRole("button", { name: "Bloco", exact: true }).click();
+  await settings.getByLabel("Divisão").selectOption("2 3");
+  await expect(
+    preview.getByRole("heading", { name: "Conheça a equipe" }),
+  ).toBeVisible();
+  if (process.env.BLOCK_SHOT)
+    await editor.screenshot({ path: process.env.BLOCK_SHOT });
+  await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
+  await expect(
+    preview.getByRole("heading", { name: "Conheça a equipe" }),
+  ).toBeVisible();
+  await expect(
+    preview.getByRole("button", { name: "Bloco", exact: true }),
+  ).toHaveCount(0);
+});

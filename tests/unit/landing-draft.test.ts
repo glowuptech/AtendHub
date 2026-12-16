@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 import {
+  cloneSection,
+  element,
   draftSchema,
   initial,
   schema,
@@ -49,4 +51,32 @@ it("recupera a tabela e preserva a página ao reaplicar a migração", async () 
   } finally {
     await db.close();
   }
+});
+
+it("preserva layouts internos e valida links dentro do bloco ao publicar", () => {
+  const { draft } = initial("Serviço");
+  const root = draft.sections[0];
+  const group = element("group");
+  if (group.type !== "group") throw Error("Esperado um bloco");
+  group.inner.layout = "2 3";
+  group.inner.columns = [[], []];
+  const button = {
+    ...element("text"),
+    type: "button" as const,
+    url: "https://",
+  };
+  group.inner.columns[1].push(button);
+  root.layout = "1 1 1 1";
+  root.columns = [[group], [], [], []];
+  expect(draftSchema.parse(draft)).toEqual(draft);
+  expect(schema.safeParse(draft).success).toBe(false);
+  button.url = "https://example.com";
+  expect(schema.safeParse(draft).success).toBe(true);
+  const copy = cloneSection(root).columns[0][0];
+  expect(copy.id).not.toBe(group.id);
+  expect(copy.type === "group" && copy.inner.columns[1][0].id).not.toBe(
+    button.id,
+  );
+  group.inner.columns.pop();
+  expect(draftSchema.safeParse(draft).success).toBe(false);
 });

@@ -3,6 +3,7 @@ import { SpacingControl } from "./spacing-control";
 import { FontPicker } from "./font-picker";
 import { useState } from "react";
 import {
+  PanelsTopLeft,
   Heading1,
   Heading2,
   Heading3,
@@ -22,6 +23,7 @@ import styles from "./page.module.css";
 export const widgetMime = "application/x-landing-widget";
 export const blockMime = "application/x-landing-element";
 const icons = {
+  group: PanelsTopLeft,
   h1: Heading1,
   h2: Heading2,
   h3: Heading3,
@@ -34,19 +36,27 @@ const icons = {
   divider: Minus,
   spacer: Space,
 };
-export function Library({ insert }: { insert: (type: Block["type"]) => void }) {
+export function Library({
+  insert,
+  nested,
+}: {
+  nested: boolean;
+  insert: (type: Block["type"]) => void;
+}) {
   const [query, setQuery] = useState("");
-  const keys = (Object.keys(names) as Block["type"][]).filter((t) =>
-    names[t]
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .includes(
-        query
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase(),
-      ),
+  const keys = (Object.keys(names) as Block["type"][]).filter(
+    (t) =>
+      (!nested || t !== "group") &&
+      names[t]
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .includes(
+          query
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase(),
+        ),
   );
   return (
     <>

@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { access, fail, type Context } from "@/features/onboarding/access";
 import { integrationAdmin } from "@/features/whatsapp/server";
-import { draftSchema, schema } from "@/features/landing-pages/model";
+import {
+  allSections,
+  draftSchema,
+  schema,
+} from "@/features/landing-pages/model";
 
 const input = z.object({
   id: z.uuid(),
@@ -45,7 +49,7 @@ async function handler(request: Request, context: Context) {
     return fail("Revise o nome, endereço, Pixel e links HTTPS.", 400);
   const { id, revision, draft, action } = parsed.data;
   if (
-    draft.sections.some((s) =>
+    allSections(draft).some((s) =>
       s.columns
         .flat()
         .some(
@@ -67,7 +71,7 @@ async function handler(request: Request, context: Context) {
         400,
       );
     published = ready.data;
-    const blocks = draft.sections.flatMap((s) => s.columns.flat());
+    const blocks = allSections(draft).flatMap((s) => s.columns.flat());
     if (!blocks.some((b) => b.type === "h1" && b.text.trim()))
       return fail("Inclua um título H1 para publicar.", 400);
     if (

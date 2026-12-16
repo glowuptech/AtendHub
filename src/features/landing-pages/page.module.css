@@ -487,3 +487,15 @@
   color: #9f3141;
   background: #fff1f1;
 }
+
+.column > section,
+.widget:has(> section) {
+  width: 100%;
+  min-width: 0;
+}
+.column section {
+  container-type: inline-size;
+}
+.widget > section {
+  outline: 1px dashed #739b92;
+}

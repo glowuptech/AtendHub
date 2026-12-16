@@ -4,6 +4,9 @@ import useSWR from "swr";
 import { useClientOrigin } from "@/features/client-domains/settings";
 import { profileFonts } from "@/lib/profile-fonts";
 import {
+  allSections,
+  cloneSection,
+  layouts,
   element,
   initial,
   names,
@@ -54,7 +57,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     "library" | "structure" | "page" | "element"
   >("library");
   const [selected, setSelected] = useState("");
-  const [target, setTarget] = useState({ section: 0, column: 0 });
+  const [target, setTarget] = useState({ sectionId: "", column: 0 });
   const [clean, setClean] = useState(false);
   const past = useRef<PageData[]>([]),
     future = useRef<PageData[]>([]);
@@ -64,7 +67,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     setSelected("");
     setTool("library");
     setClean(false);
-    setTarget({ section: 0, column: 0 });
+    setTarget({ sectionId: e.draft.sections[0]?.id ?? "", column: 0 });
     past.current = [];
     future.current = [];
     setDirty(!e.revision);
@@ -177,7 +180,12 @@ export function LandingEditor({ clientId }: { clientId: string }) {
         )}
       </section>
     );
-  const current = page.sections
+  const sections = allSections(page);
+  const targetIndex = Math.max(
+    0,
+    sections.findIndex((s) => s.id === target.sectionId),
+  );
+  const current = sections
     .flatMap((s) => s.columns.flat())
     .find((b) => b.id === selected);
   function history(back: boolean) {
@@ -193,7 +201,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
   }
   function pick(id: string, section: number, column: number) {
     setSelected(id);
-    setTarget({ section, column });
+    setTarget({ sectionId: sections[section]?.id ?? "", column });
     setTool("element");
   }
   function place(
@@ -206,13 +214,22 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     if (busy) return;
     edit((p) => {
       if (!p.sections.length) p.sections.push(newSection());
-      const si = Math.min(section, p.sections.length - 1),
-        ci = Math.min(column, p.sections[si].columns.length - 1);
-      const dest = p.sections[si].columns[ci];
+      const available = allSections(p);
+      const si = Math.min(section, available.length - 1),
+        ci = Math.min(column, available[si].columns.length - 1);
+      const dest = available[si].columns[ci];
+      const moving =
+        moveId &&
+        available.flatMap((s) => s.columns.flat()).find((b) => b.id === moveId);
+      if (
+        si >= p.sections.length &&
+        (type === "group" || (moving && moving.type === "group"))
+      )
+        return;
       let block: Block | undefined;
       if (type) block = element(type, names[type]);
       else
-        for (const sec of p.sections)
+        for (const sec of allSections(p))
           for (const col of sec.columns) {
             const old = col.findIndex((b) => b.id === moveId);
             if (old >= 0) {
@@ -222,7 +239,8 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           }
       if (block) {
         dest.splice(index, 0, block);
-        pick(block.id, si, ci);
+        if (block.type === "group") editSection(block.inner.id);
+        else pick(block.id, si, ci);
       }
     });
   }
@@ -240,7 +258,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
       section.layout = layout;
       section.columns = layout.split(" ").map(() => []);
       p.sections.push(section);
-      setTarget({ section: p.sections.length - 1, column: 0 });
+      setTarget({ sectionId: p.sections[p.sections.length - 1].id, column: 0 });
       setSelected("");
       setTool("library");
     });
@@ -257,30 +275,64 @@ export function LandingEditor({ clientId }: { clientId: string }) {
       }
     });
   }
+  function sectionLabel(index: number) {
+    const roots = page?.sections.length ?? 0;
+    return index < roots
+      ? "seção " + (index + 1)
+      : "bloco " + (index - roots + 1);
+  }
   function duplicateSection(index: number) {
     edit((p) => {
-      const copy = structuredClone(p.sections[index]);
-      copy.id = crypto.randomUUID();
-      for (const column of copy.columns)
-        for (const block of column) block.id = crypto.randomUUID();
-      p.sections.splice(index + 1, 0, copy);
+      if (index < p.sections.length) {
+        const copy = cloneSection(p.sections[index]);
+        p.sections.splice(index + 1, 0, copy);
+        setTarget({ sectionId: copy.id, column: 0 });
+      } else {
+        const inner = allSections(p)[index];
+        for (const col of p.sections.flatMap((s) => s.columns)) {
+          const at = col.findIndex(
+            (b) => b.type === "group" && b.inner === inner,
+          );
+          const b = col[at];
+          if (b?.type === "group") {
+            const copy = cloneSection(inner);
+            setTarget({ sectionId: copy.id, column: 0 });
+            col.splice(at + 1, 0, {
+              ...b,
+              id: crypto.randomUUID(),
+              inner: copy as typeof b.inner,
+            });
+            break;
+          }
+        }
+      }
     });
-    setTarget({ section: index + 1, column: 0 });
     setSelected("");
     setTool("library");
   }
   function deleteSection(index: number) {
-    if (!window.confirm(`Excluir a seção ${index + 1}?`)) return;
+    const label =
+      index < (page?.sections.length ?? 0)
+        ? "a seção " + (index + 1)
+        : "o bloco";
+    if (!window.confirm(`Excluir ${label}?`)) return;
     if (
       !window.confirm(
-        `Confirmar a exclusão da seção ${index + 1} e de todos os elementos dela?`,
+        `Confirmar exclusão? Todos os elementos também serão excluídos.`,
       )
     )
       return;
     edit((p) => {
-      p.sections.splice(index, 1);
+      if (index < p.sections.length) p.sections.splice(index, 1);
+      else {
+        const inner = allSections(p)[index];
+        for (const root of p.sections)
+          root.columns = root.columns.map((col) =>
+            col.filter((b) => b.type !== "group" || b.inner !== inner),
+          );
+      }
     });
-    setTarget({ section: Math.max(0, index - 1), column: 0 });
+    setTarget({ sectionId: "", column: 0 });
     setSelected("");
     setTool("library");
   }
@@ -355,9 +407,13 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           {tool === "library" && (
             <>
               <Library
+                nested={
+                  targetIndex >= page.sections.length &&
+                  page.sections.length > 0
+                }
                 insert={(type) =>
                   place(
-                    target.section,
+                    targetIndex,
                     target.column,
                     Number.MAX_SAFE_INTEGER,
                     type,
@@ -373,7 +429,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       edit((p) => {
                         p.sections.push(presetSection(t));
                         setTarget({
-                          section: p.sections.length - 1,
+                          sectionId: p.sections[p.sections.length - 1].id,
                           column: 0,
                         });
                       })
@@ -399,7 +455,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
               block={current}
               change={(patch) =>
                 edit((p) => {
-                  const b = p.sections
+                  const b = allSections(p)
                     .flatMap((s) => s.columns.flat())
                     .find((b) => b.id === selected);
                   if (b) Object.assign(b, patch);
@@ -407,7 +463,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
               }
               duplicate={() =>
                 edit((p) => {
-                  for (const sec of p.sections)
+                  for (const sec of allSections(p))
                     for (const col of sec.columns) {
                       const at = col.findIndex((b) => b.id === selected);
                       if (at >= 0) {
@@ -421,7 +477,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
               }
               remove={() =>
                 edit((p) => {
-                  for (const sec of p.sections)
+                  for (const sec of allSections(p))
                     sec.columns = sec.columns.map((col) =>
                       col.filter((b) => b.id !== selected),
                     );
@@ -507,7 +563,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           {tool === "structure" && (
             <>
               <h3>Seções</h3>
-              {page.sections.map((s, i) => (
+              {sections.map((s, i) => (
                 <details
                   key={s.id}
                   id={"lp-section-" + s.id}
@@ -517,11 +573,12 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       "application/x-landing-section",
                     );
                     const from = page.sections.findIndex((v) => v.id === id);
-                    if (from >= 0) moveSection(from, i);
+                    if (from >= 0 && i < page.sections.length)
+                      moveSection(from, i);
                   }}
                 >
                   <summary
-                    draggable
+                    draggable={i < page.sections.length}
                     onDragStart={(e) =>
                       e.dataTransfer.setData(
                         "application/x-landing-section",
@@ -529,21 +586,31 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       )
                     }
                   >
-                    Seção {i + 1} · {s.columns.length}{" "}
+                    {i < page.sections.length
+                      ? "Seção " + (i + 1)
+                      : "Bloco " + (i - page.sections.length + 1)}{" "}
+                    · {s.columns.length}{" "}
                     {s.columns.length === 1 ? "coluna" : "colunas"}
                   </summary>
                   <div className={styles.actions}>
-                    <button disabled={!i} onClick={() => moveSection(i, i - 1)}>
+                    <button
+                      hidden={i >= page.sections.length}
+                      disabled={!i}
+                      onClick={() => moveSection(i, i - 1)}
+                    >
                       Subir
                     </button>
                     <button
+                      hidden={i >= page.sections.length}
                       disabled={i === page.sections.length - 1}
                       onClick={() => moveSection(i, i + 1)}
                     >
                       Descer
                     </button>
                     <button onClick={() => deleteSection(i)}>
-                      Excluir seção
+                      {i < page.sections.length
+                        ? "Excluir seção"
+                        : "Excluir bloco"}
                     </button>
                   </div>
                   <label>
@@ -552,7 +619,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       value={s.layout}
                       onChange={(e) =>
                         edit((p) => {
-                          const section = p.sections[i];
+                          const section = allSections(p)[i];
                           section.layout = e.target.value as Section["layout"];
                           const n = section.layout.split(" ").length;
                           const overflow = section.columns.splice(n).flat();
@@ -562,12 +629,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         })
                       }
                     >
-                      {[
-                        ["1", "Uma coluna"],
-                        ["1 1", "Duas iguais"],
-                        ["3 2", "60 / 40"],
-                        ["1 1 1", "Três iguais"],
-                      ].map(([v, l]) => (
+                      {layouts.map(([v, l]) => (
                         <option key={v} value={v}>
                           {l}
                         </option>
@@ -580,7 +642,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       value={s.align}
                       onChange={(e) =>
                         edit((p) => {
-                          p.sections[i].align = e.target
+                          allSections(p)[i].align = e.target
                             .value as Section["align"];
                         })
                       }
@@ -599,7 +661,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       value={s.padding}
                       onChange={(e) =>
                         edit((p) => {
-                          p.sections[i].padding = Number(e.target.value);
+                          allSections(p)[i].padding = Number(e.target.value);
                         })
                       }
                     />
@@ -613,7 +675,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       value={s.width}
                       onChange={(e) =>
                         edit((p) => {
-                          p.sections[i].width = Number(e.target.value);
+                          allSections(p)[i].width = Number(e.target.value);
                         })
                       }
                     />
@@ -625,7 +687,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         checked={s.reverseMobile}
                         onChange={(e) =>
                           edit((p) => {
-                            p.sections[i].reverseMobile = e.target.checked;
+                            allSections(p)[i].reverseMobile = e.target.checked;
                           })
                         }
                       />
@@ -638,7 +700,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       value={s.photo ?? ""}
                       onChange={(e) =>
                         edit((p) => {
-                          p.sections[i].photo = e.target.value;
+                          allSections(p)[i].photo = e.target.value;
                         })
                       }
                     />
@@ -653,7 +715,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         value={s.shade ?? 35}
                         onChange={(e) =>
                           edit((p) => {
-                            p.sections[i].shade = Number(e.target.value);
+                            allSections(p)[i].shade = Number(e.target.value);
                           })
                         }
                       />
@@ -667,7 +729,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         value={s[k]}
                         onChange={(e) =>
                           edit((p) => {
-                            p.sections[i][k] = e.target.value;
+                            allSections(p)[i][k] = e.target.value;
                           })
                         }
                       />
@@ -683,26 +745,17 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         if (!id) return;
                         event.preventDefault();
                         event.stopPropagation();
-                        edit((p) => {
-                          for (const section of p.sections) {
-                            for (const column of section.columns) {
-                              const at = column.findIndex((b) => b.id === id);
-                              if (at >= 0) {
-                                p.sections[i].columns[j].push(
-                                  ...column.splice(at, 1),
-                                );
-                                return;
-                              }
-                            }
-                          }
-                        });
+                        place(i, j, Number.MAX_SAFE_INTEGER, undefined, id);
                       }}
                     >
                       <legend>Coluna {j + 1}</legend>
                       {col.map((b, k) => {
                         const update = (patch: Partial<Block>) =>
                           edit((p) =>
-                            Object.assign(p.sections[i].columns[j][k], patch),
+                            Object.assign(
+                              allSections(p)[i].columns[j][k],
+                              patch,
+                            ),
                           );
                         return (
                           <details key={b.id} id={"lp-edit-" + b.id}>
@@ -717,7 +770,9 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                             >
                               {names[b.type]} · {b.text.slice(0, 25)}
                             </summary>
-                            {!["divider", "spacer"].includes(b.type) && (
+                            {!["group", "divider", "spacer"].includes(
+                              b.type,
+                            ) && (
                               <label>
                                 {b.type === "image"
                                   ? "Texto alternativo"
@@ -772,7 +827,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                 disabled={!k}
                                 onClick={() =>
                                   edit((p) => {
-                                    const a = p.sections[i].columns[j];
+                                    const a = allSections(p)[i].columns[j];
                                     a.splice(k - 1, 0, ...a.splice(k, 1));
                                   })
                                 }
@@ -783,7 +838,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                 disabled={k === col.length - 1}
                                 onClick={() =>
                                   edit((p) => {
-                                    const a = p.sections[i].columns[j];
+                                    const a = allSections(p)[i].columns[j];
                                     a.splice(k + 1, 0, ...a.splice(k, 1));
                                   })
                                 }
@@ -792,9 +847,14 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                               </button>
                               <button
                                 onClick={() =>
-                                  edit((p) => {
-                                    p.sections[i].columns[j].splice(k, 1);
-                                  })
+                                  b.type === "group"
+                                    ? deleteSection(sections.indexOf(b.inner))
+                                    : edit((p) => {
+                                        allSections(p)[i].columns[j].splice(
+                                          k,
+                                          1,
+                                        );
+                                      })
                                 }
                               >
                                 Excluir elemento
@@ -809,18 +869,25 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         onChange={(e) => {
                           const t = e.target.value as Block["type"];
                           edit((p) => {
-                            p.sections[i].columns[j].push(element(t, names[t]));
+                            allSections(p)[i].columns[j].push(
+                              element(t, names[t]),
+                            );
                           });
                         }}
                       >
                         <option value="" disabled>
                           + Adicionar elemento
                         </option>
-                        {Object.entries(names).map(([v, l]) => (
-                          <option key={v} value={v}>
-                            {l}
-                          </option>
-                        ))}
+                        {Object.entries(names)
+                          .filter(
+                            ([key]) =>
+                              key !== "group" || i < page.sections.length,
+                          )
+                          .map(([v, l]) => (
+                            <option key={v} value={v}>
+                              {l}
+                            </option>
+                          ))}
                       </select>
                     </fieldset>
                   ))}
@@ -882,37 +949,51 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       <>
                         <button
                           className={styles.sectionHandle}
-                          onClick={() => editSection(page.sections[index].id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            editSection(sections[index].id);
+                          }}
                         >
-                          <Layers size={13} /> Seção {index + 1}
+                          <Layers size={13} />{" "}
+                          {index < page.sections.length
+                            ? "Seção " + (index + 1)
+                            : "Bloco"}
                         </button>
                         <div
                           role="group"
-                          aria-label={`Ações da seção ${index + 1}`}
+                          aria-label={`Ações ${index < page.sections.length ? "da" : "do"} ${sectionLabel(index)}`}
                           className={styles.sectionQuickActions}
+                          onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
-                            title="Duplicar seção"
-                            aria-label={`Duplicar seção ${index + 1}`}
-                            disabled={busy || page.sections.length >= 40}
+                            title={`Duplicar ${sectionLabel(index)}`}
+                            aria-label={`Duplicar ${sectionLabel(index)}`}
+                            disabled={
+                              busy ||
+                              (index < page.sections.length &&
+                                page.sections.length >= 40)
+                            }
                             onClick={() => duplicateSection(index)}
                           >
                             <Copy size={15} />
                           </button>
                           <button
                             type="button"
-                            title="Editar seção"
-                            aria-label={`Editar seção ${index + 1}`}
+                            title={`Editar ${sectionLabel(index)}`}
+                            aria-label={`Editar ${sectionLabel(index)}`}
                             disabled={busy}
-                            onClick={() => editSection(page.sections[index].id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              editSection(sections[index].id);
+                            }}
                           >
                             <Pencil size={15} />
                           </button>
                           <button
                             type="button"
-                            title="Excluir seção"
-                            aria-label={`Excluir seção ${index + 1}`}
+                            title={`Excluir ${sectionLabel(index)}`}
+                            aria-label={`Excluir ${sectionLabel(index)}`}
                             disabled={busy}
                             onClick={() => deleteSection(index)}
                           >
@@ -931,17 +1012,29 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                         className={styles.widget}
                         data-selected={selected === b.id}
                         draggable={!busy}
-                        onDragStart={(e) =>
-                          e.dataTransfer.setData(blockMime, b.id)
-                        }
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.setData(blockMime, b.id);
+                        }}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => drop(e, si, ci, at)}
                         tabIndex={0}
                         aria-label={"Editar " + names[b.type]}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") pick(b.id, si, ci);
+                          if (
+                            e.key === "Enter" &&
+                            e.target === e.currentTarget
+                          ) {
+                            e.stopPropagation();
+                            if (b.type === "group") editSection(b.inner.id);
+                            else pick(b.id, si, ci);
+                          }
                         }}
-                        onClick={() => pick(b.id, si, ci)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (b.type === "group") editSection(b.inner.id);
+                          else pick(b.id, si, ci);
+                        }}
                       >
                         {content}
                         {!b.url && ["image", "video"].includes(b.type) && (
@@ -956,17 +1049,18 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                   : (si, ci) => (
                       <button
                         className={styles.dropzone}
-                        aria-label={`Adicionar à seção ${si + 1}, coluna ${ci + 1}`}
+                        aria-label={`Adicionar ${si < page.sections.length ? "à seção " + (si + 1) : "ao bloco " + (si - page.sections.length + 1)}, coluna ${ci + 1}`}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => drop(e, si, ci, Number.MAX_SAFE_INTEGER)}
-                        onClick={() => {
-                          setTarget({ section: si, column: ci });
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTarget({ sectionId: sections[si].id, column: ci });
                           setSelected("");
                           setTool("library");
                         }}
                         data-target={
                           tool === "library" &&
-                          target.section === si &&
+                          targetIndex === si &&
                           target.column === ci
                         }
                       >
@@ -979,14 +1073,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
           {!clean && (
             <div className={styles.layouts}>
               <strong>Adicionar seção</strong>
-              {(
-                [
-                  ["1", "Uma coluna"],
-                  ["1 1", "Duas colunas"],
-                  ["3 2", "60 / 40"],
-                  ["1 1 1", "Três colunas"],
-                ] as const
-              ).map(([layout, label]) => (
+              {layouts.map(([layout, label]) => (
                 <button
                   key={layout}
                   disabled={busy}
