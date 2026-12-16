@@ -6,10 +6,23 @@ const client = {
   code: "C00",
 };
 
-test("planejador visual carrega o mapa, adiciona um nó e alterna para a estratégia", async ({ page }) => {
-  await page.route("**/api/campaign-map**", route =>
-    route.fulfill({ json: { document: null, revision: 0 } }),
-  );
+test("planejador visual carrega o mapa, revisa direcionamentos e alterna para a estratégia", async ({ page }) => {
+  await page.setViewportSize({ width: 1450, height: 950 });
+  await page.route("**/api/campaign-map**", route => {
+    if (new URL(route.request().url()).searchParams.get("kind") === "generate-brief") {
+      return route.fulfill({ json: { suggestions: [
+        ["Agenda vazia sem aviso", "Consultas sumindo do calendário sem explicação", "Cancelamentos de última hora"],
+        ["Pacientes não aparecem", "Tentando confirmar consultas que ninguém atende?", "Falta de confirmação"],
+        ["Confusão na recepção", "Confusão na agenda causa perda de pacientes. Como evitar isso?", "Desorganização interna"],
+        ["Atrasos na confirmação", "Quanto tempo leva para confirmar uma consulta?", "Conferência da agenda"],
+        ["Horários esquecidos", "Como os pacientes lembram da próxima consulta?", "Lembretes"],
+      ].map(([title, copy, angle]) => ({
+        title,
+        text: `Ângulo: ${angle}\nTexto na peça: “${copy}”\nCTA: Visite o perfil`,
+      })) } });
+    }
+    return route.fulfill({ json: { document: null, revision: 0 } });
+  });
   await page.goto("/tests/editor-harness/index.html");
   await page.evaluate(
     ({ client }) => {
@@ -46,6 +59,26 @@ test("planejador visual carrega o mapa, adiciona um nó e alterna para a estrat�
   await planner.getByRole("button", { name: /Texto$/ }).click();
   await expect(planner.getByRole("button", { name: "Gerar direcionamentos", exact: true })).toHaveCount(1);
   await expect(planner.getByRole("button", { name: "Gerar legenda", exact: true })).toHaveCount(1);
+  await planner.getByLabel("Direcionamento do criativo", { exact: true }).fill("Melhorar a confirmação de consultas.");
+  await planner.getByRole("button", { name: "Gerar direcionamentos", exact: true }).click();
+  const review = planner.getByRole("dialog", { name: "Escolher direcionamento" });
+  await expect(review).toBeVisible();
+  const cards = review.getByRole("article");
+  await expect(cards).toHaveCount(3);
+
+  const frame = page.locator("#planner-frame");
+  const columns = () => cards.first().evaluate(card => getComputedStyle(card.parentElement!).gridTemplateColumns.split(" ").length);
+  await frame.evaluate(element => { element.style.width = "763px"; });
+  await expect.poll(columns).toBe(3);
+  expect((await review.boundingBox())?.width).toBeGreaterThan(700);
+  if (process.env.ATENDHUB_BRIEF_SCREENSHOT) await frame.screenshot({ path: process.env.ATENDHUB_BRIEF_SCREENSHOT });
+
+  await frame.evaluate(element => { element.style.width = "390px"; });
+  await expect.poll(columns).toBe(1);
+  await cards.first().getByRole("button", { name: "Selecionar opção" }).click();
+  await review.getByRole("button", { name: "Usar direcionamento" }).click();
+  await expect(planner.getByLabel("Direcionamento do criativo", { exact: true })).toHaveValue(/Consultas sumindo/);
+  await frame.evaluate(element => { element.style.width = "1400px"; });
   await planner.getByRole("button", { name: "Fechar configurações" }).click();
 
   const surfaceBeforeZoom = await planner.locator("#surface").getAttribute("style");

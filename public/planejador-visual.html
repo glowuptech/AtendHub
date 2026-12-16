@@ -43,21 +43,21 @@
 .ai-loading{display:inline-flex;gap:8px;align-items:center;color:#6442ac}
 .ai-spinner{width:15px;height:15px;flex:none;border:2px solid #dbc9f5;border-top-color:#6746aa;border-radius:50%;animation:ai-spin .7s linear infinite}
 @keyframes ai-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.ai-spinner{animation:none}}
-.ai-review{box-sizing:border-box;width:min(1060px,calc(100vw - 24px));max-height:90dvh;border:1px solid #e4dfef;border-radius:16px;padding:0;color:#242638;overflow:auto}
+.ai-review{box-sizing:border-box;width:min(1060px,calc(100vw - 24px));max-width:none;max-height:90dvh;border:1px solid #e4dfef;border-radius:16px;padding:0;color:#242638;overflow:auto}
 .ai-review::backdrop{background:#21193660}
 .ai-review-header,.ai-review-footer{display:flex;align-items:center;gap:8px;background:white;padding:14px 20px;position:sticky;z-index:1}
 .ai-review-header{top:0;justify-content:space-between;border-bottom:1px solid #eee9f3}.ai-review-header h2{margin:0}
-.ai-review-footer{bottom:0;justify-content:flex-end;border-top:1px solid #eee9f3}.ai-review-body{padding:18px 20px}
+.ai-review-footer{bottom:0;flex-wrap:wrap;justify-content:flex-end;border-top:1px solid #eee9f3}.ai-review-body{padding:18px 20px}
 .ai-review-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.ai-review-grid.briefs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ai-review-grid.briefs{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 .ai-review-card{min-width:0;padding:14px;border:1px solid #e4dfef;border-radius:12px;background:#faf9fd;overflow-wrap:anywhere}
 .ai-review-card[aria-pressed=true]{border-color:#7953b5;background:#f4effb}.ai-review-card h3{margin:0 0 8px;font-size:15px}
 .ai-review-card p{white-space:pre-wrap;line-height:1.5;margin:8px 0}
 .ai-review-card .ad-copy{font-size:16px;font-weight:650}
-.ai-pager{margin-right:auto;display:flex;align-items:center;gap:8px}
+.ai-pager{margin-right:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ai-pager span{white-space:nowrap}
 .ai-review .image-generation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ai-review .image-generation-grid img{max-height:360px;aspect-ratio:4/5;object-fit:contain;background:#f4f1f8}
-@media(max-width:740px){.ad-editor .ad-preview-toggle:not([hidden]){display:inline-block}.ad-editor #ad-feed-preview:not(.mobile-preview-open){display:none}.ai-review-grid,.ai-review-grid.briefs,.ai-review .image-generation-grid{grid-template-columns:minmax(0,1fr)}.ai-review-header,.ai-review-footer{flex-wrap:wrap}}
+@media(max-width:740px){.ad-editor .ad-preview-toggle:not([hidden]){display:inline-block}.ad-editor #ad-feed-preview:not(.mobile-preview-open){display:none}.ai-review-grid:not(.briefs),.ai-review .image-generation-grid{grid-template-columns:minmax(0,1fr)}.ai-review-header,.ai-review-footer{flex-wrap:wrap}}
 </style>
 <header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button></header>
 <nav class="view-tabs" aria-label="Visão do planejamento"><button id="map-view" aria-pressed="true">Mapa da campanha</button><button id="strategy-view" aria-pressed="false">Estratégia do cliente</button></nav>
