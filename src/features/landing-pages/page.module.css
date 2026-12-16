@@ -396,3 +396,46 @@
 .presets button svg:last-child {
   margin-left: auto;
 }
+
+.panel .spacing {
+  min-width: 0;
+  padding: 8px;
+  margin: 0;
+  border: 1px solid #d7e0df;
+}
+.spacing legend {
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 4px;
+}
+.spacingRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
+  gap: 3px;
+  align-items: end;
+}
+.spacingRow label {
+  font-size: 10px;
+  text-align: center;
+  gap: 3px;
+}
+.spacingRow input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 1px;
+  text-align: center;
+  appearance: textfield;
+}
+.spacingRow input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.spacingRow button {
+  padding: 0;
+  height: 31px;
+  display: grid;
+  place-items: center;
+}
+.spacingRow button[aria-pressed="true"] {
+  background: #ddf1ea;
+  color: #24624e;
+}

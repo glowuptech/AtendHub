@@ -1,3 +1,4 @@
+import { spacingSchema } from "./spacing";
 import { knownFont } from "./fonts";
 import { z } from "zod";
 import { isPublicLink } from "@/features/client-links/model";
@@ -40,7 +41,10 @@ const block = z.object({
       size: z.number().int().min(10).max(120).optional(),
       ink: color.optional(),
       fill: color.optional(),
-      padding: z.number().int().min(0).max(100).optional(),
+      padding: z
+        .union([z.number().int().min(0).max(100), spacingSchema(0)])
+        .optional(),
+      margin: spacingSchema(-1000).optional(),
       radius: z.number().int().min(0).max(100).optional(),
       weight: z.enum(["400", "500", "600", "700", "800"]).optional(),
     })

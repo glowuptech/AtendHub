@@ -101,6 +101,36 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     ),
   ).toBe(1);
   await picker.selectOption("Playfair Display");
+  const cta = preview.getByText("Quero contratar", { exact: true });
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Cima", exact: true })
+    .fill("14");
+  await expect(cta).toHaveCSS("padding", "14px");
+  await editor
+    .getByRole("button", { name: "Desvincular lados · Padding", exact: true })
+    .click();
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Direita", exact: true })
+    .fill("32");
+  await expect(cta).toHaveCSS("padding", "14px 32px 14px 14px");
+  await editor
+    .getByRole("spinbutton", { name: "Margem · Baixo", exact: true })
+    .fill("8");
+  await expect(cta).toHaveCSS("margin", "8px");
+  await editor
+    .getByRole("button", { name: "Desvincular lados · Margem", exact: true })
+    .click();
+  await editor
+    .getByRole("spinbutton", { name: "Margem · Esquerda", exact: true })
+    .fill("0");
+  await expect(cta).toHaveCSS("margin", "8px 8px 8px 0px");
+  await editor
+    .getByRole("button", { name: "Vincular lados · Margem", exact: true })
+    .click();
+  await expect(cta).toHaveCSS("margin", "8px");
+  await expect(cta).toHaveCSS("padding-right", "32px");
+  if (process.env.SPACING_SHOT)
+    await editor.screenshot({ path: process.env.SPACING_SHOT });
   if (process.env.FONT_SHOT)
     await editor.screenshot({ path: process.env.FONT_SHOT });
 

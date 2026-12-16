@@ -1,4 +1,5 @@
 "use client";
+import { SpacingControl } from "./spacing-control";
 import { FontPicker } from "./font-picker";
 import { useState } from "react";
 import {
@@ -182,7 +183,7 @@ export function Inspector({
                 10,
                 120,
               ],
-              ["padding", "Espaçamento interno", 0, 100],
+
               ["radius", "Raio dos cantos", 0, 100],
             ] as const
           ).map(([key, label, min, max]) => (
@@ -205,6 +206,18 @@ export function Inspector({
               />
             </label>
           ))}
+          <SpacingControl
+            title="Padding"
+            min={0}
+            value={design.padding}
+            onChange={(padding) => apply({ padding })}
+          />
+          <SpacingControl
+            title="Margem"
+            min={-1000}
+            value={design.margin}
+            onChange={(margin) => apply({ margin })}
+          />
           <label>
             Peso da fonte
             <select
