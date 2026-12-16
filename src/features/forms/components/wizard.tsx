@@ -17,6 +17,7 @@ import {
 import { FormPhoneInput } from "./phone-input";
 import { Button } from "@/components/ui/button";
 import { FieldInput } from "./field-input";
+import { profileFontFamily } from "@/lib/profile-fonts";
 import { settingsOf } from "../services/settings";
 import { questionStage } from "../services/button-events";
 import { answerEvent, walkFlow } from "../services/visual-flow";
@@ -223,10 +224,7 @@ export function FormWizard({
       bottom: "flex-end",
     }[settings.introduction.vertical],
     "--intro-width": `${settings.introduction.maxWidth}px`,
-    fontFamily:
-      appearance.font === "system"
-        ? "ui-sans-serif, system-ui, sans-serif"
-        : `"${appearance.font}", ${["Georgia", "Palatino"].includes(appearance.font) ? "serif" : "sans-serif"}`,
+    fontFamily: profileFontFamily(appearance.font),
   } as CSSProperties;
   const validateContacts = () => {
     for (const k of ["name", "phone", "email"] as const) {

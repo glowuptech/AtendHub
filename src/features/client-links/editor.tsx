@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { ArrowDown, ArrowUp, Copy, ExternalLink, ImagePlus, Link2, Plus, Trash2, Type } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useClientOrigin } from "@/features/client-domains/settings";
+import { profileFonts } from "@/lib/profile-fonts";
 import type { LinkPage, LinkPageMedia, LinkPageState } from "./model";
 import { LinkPageView } from "./view";
 import styles from "./links.module.css";
@@ -167,9 +168,26 @@ export function ClientLinkPageEditor({ clientId }: { clientId: string }) {
 
           <section className={styles.panel}>
             <h3>Aparência</h3>
+            <label>Fonte
+              <select value={page.font} onChange={e => change({ font: e.target.value as LinkPage["font"] })}>
+                {profileFonts.map(font => (
+                  <option key={font} value={font}>{font === "system" ? "Sistema (moderna)" : font}</option>
+                ))}
+              </select>
+            </label>
             <div className={styles.colors}>
               {colors.map(([key, title]) => <label key={key}><input type="color" value={page[key]}
                 onChange={e => change({ [key]: e.target.value })} />{title}</label>)}
+              <label>
+                <input type="color" value={page.categoryText ?? page.text}
+                  onChange={e => change({ categoryText: e.target.value })} />
+                Texto das categorias
+              </label>
+              {page.categoryText !== null && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => change({ categoryText: null })}>
+                  Usar a cor da página
+                </Button>
+              )}
             </div>
             <label>Formato dos botões
               <select value={page.shape} onChange={e => change({ shape: e.target.value as LinkPage["shape"] })}>

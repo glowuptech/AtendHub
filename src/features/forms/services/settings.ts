@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { profileFonts } from "@/lib/profile-fonts";
 export const buttonEventName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$|^$/);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const contact = z.object({
@@ -54,16 +55,7 @@ export const FormSettingsSchema = z.object({
       text: color.default("#172237"),
       border: color.default("#dce2ec"),
       radius: z.number().min(0).max(50).default(12),
-      font: z
-        .enum([
-          "system",
-          "Arial",
-          "Verdana",
-          "Georgia",
-          "Trebuchet MS",
-          "Palatino",
-        ])
-        .default("system"),
+      font: z.enum(profileFonts).default("system"),
       cover: z
         .string()
         .max(1500000)

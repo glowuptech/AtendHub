@@ -1,22 +1,22 @@
 import { z } from "zod";
 export const webhookDestinations = [
   {
-    id: "creativeImageGeneration",
-    title: "Geração de imagens de criativos",
-    description: "Envia ao n8n o briefing do anúncio, a identidade visual do cliente e as imagens selecionadas para variação.",
-    events: ["creative.image_generation.requested"],
-  },
-  {
     id: "creativeBriefGeneration",
     title: "Geração de direcionamento de criativos",
-    description: "Envia a ideia inicial do anúncio com o contexto da campanha e recebe cinco direcionamentos distintos para revisão.",
+    description: "Envia a ideia do anúncio e o contexto da etapa VIDA ao n8n e recebe cinco sugestões de direcionamento.",
     events: ["creative.brief_generation.requested"],
   },
   {
     id: "creativeCaptionGeneration",
     title: "Geração de legenda de anúncios",
-    description: "Envia o direcionamento atual do anúncio com o contexto da campanha e recebe a legenda para revisão.",
+    description: "Envia o direcionamento escolhido e o contexto da etapa VIDA ao n8n e recebe uma sugestão de legenda.",
     events: ["creative.caption_generation.requested"],
+  },
+  {
+    id: "creativeImageGeneration",
+    title: "Geração de imagens de criativos",
+    description: "Envia ao n8n o briefing do anúncio, a identidade visual do cliente e as imagens selecionadas para variação.",
+    events: ["creative.image_generation.requested"],
   },
   {
     id: "creativeAnimation",
@@ -123,9 +123,9 @@ const url = z
     }
   }, "Informe uma URL HTTPS válida, sem usuário, senha ou fragmento.");
 export const WebhookConfigSchema = z.object({
-  creativeAnimation: url.default(""),
   creativeBriefGeneration: url.default(""),
   creativeCaptionGeneration: url.default(""),
+  creativeAnimation: url.default(""),
   creativeImageGeneration: url.default(""),
   productionApprovals: url.default(""),
   forms: url,
@@ -140,9 +140,9 @@ export const WebhookConfigSchema = z.object({
 });
 export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
 export const emptyWebhookConfig = (): WebhookConfig => ({
-  creativeAnimation: "",
   creativeBriefGeneration: "",
   creativeCaptionGeneration: "",
+  creativeAnimation: "",
   creativeImageGeneration: "",
   productionApprovals: "",
   forms: "",

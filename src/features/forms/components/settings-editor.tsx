@@ -1,4 +1,5 @@
 "use client";
+import { profileFonts } from "@/lib/profile-fonts";
 import { prepareFormImage } from "../services/prepare-image";
 import { Card } from "@/components/layout/shared";
 import { settingsOf, type FormSettings } from "../services/settings";
@@ -393,14 +394,7 @@ export function SettingsEditor({
                     })
                   }
                 >
-                  {[
-                    "system",
-                    "Arial",
-                    "Verdana",
-                    "Georgia",
-                    "Trebuchet MS",
-                    "Palatino",
-                  ].map((f) => (
+                  {profileFonts.map((f) => (
                     <option key={f} value={f}>
                       {f === "system" ? "Sistema (moderna)" : f}
                     </option>

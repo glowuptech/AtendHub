@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { profileFonts } from "@/lib/profile-fonts";
 import { slugPattern } from "@/features/client-domains/model";
 
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -23,6 +24,8 @@ export const linkPageSchema = z.object({
   backgroundImage: linkPageMediaId.nullable(),
   background: hexColor,
   text: hexColor,
+  categoryText: hexColor.nullable().default(null),
+  font: z.enum(profileFonts).default("system"),
   button: hexColor,
   buttonText: hexColor,
   shape: z.enum(["pill", "rounded", "square"]),
@@ -49,7 +52,7 @@ export function emptyLinkPage(name: string, clientId: string): LinkPage {
     name: name.slice(0, 100), handle: "", description: "",
     avatar: null, backgroundImage: null,
     background: "#f6f1ee", text: "#24212c", button: "#382653", buttonText: "#ffffff",
-    shape: "pill", items: [],
+    categoryText: null, font: "system", shape: "pill", items: [],
   };
 }
 
