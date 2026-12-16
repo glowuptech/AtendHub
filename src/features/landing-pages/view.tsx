@@ -125,6 +125,7 @@ export function LandingView({
   function renderSection(s: Section, sectionIndex: number): ReactNode {
     return (
       <section
+        data-lp-section={renderSectionTools ? s.id : undefined}
         key={s.id}
         style={
           {
@@ -159,7 +160,11 @@ export function LandingView({
           }
         >
           {s.columns.map((col, i) => (
-            <div className={styles.column} key={i}>
+            <div
+              data-lp-column={renderColumnTools ? i : undefined}
+              className={styles.column}
+              key={i}
+            >
               {col.map((b, index) => {
                 const content =
                   b.type === "group" ? (

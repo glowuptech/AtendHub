@@ -34,6 +34,7 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { CanvasClipboard } from "./canvas-clipboard";
 import { LandingView } from "./view";
 import styles from "./page.module.css";
 
@@ -939,136 +940,149 @@ export function LandingEditor({ clientId }: { clientId: string }) {
             className={styles.screen}
             style={{ maxWidth: mobile ? 390 : undefined }}
           >
-            <LandingView
+            <CanvasClipboard
+              key={entry.id}
               page={page}
-              preview
-              renderSectionTools={
-                clean
-                  ? undefined
-                  : (index) => (
-                      <>
-                        <button
-                          className={styles.sectionHandle}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            editSection(sections[index].id);
-                          }}
-                        >
-                          <Layers size={13} />{" "}
-                          {index < page.sections.length
-                            ? "Seção " + (index + 1)
-                            : "Bloco"}
-                        </button>
-                        <div
-                          role="group"
-                          aria-label={`Ações ${index < page.sections.length ? "da" : "do"} ${sectionLabel(index)}`}
-                          className={styles.sectionQuickActions}
-                          onClick={(e) => e.stopPropagation()}
-                        >
+              enabled={!clean && !busy}
+              edit={edit}
+            >
+              <LandingView
+                page={page}
+                preview
+                renderSectionTools={
+                  clean
+                    ? undefined
+                    : (index) => (
+                        <>
                           <button
-                            type="button"
-                            title={`Duplicar ${sectionLabel(index)}`}
-                            aria-label={`Duplicar ${sectionLabel(index)}`}
-                            disabled={
-                              busy ||
-                              (index < page.sections.length &&
-                                page.sections.length >= 40)
-                            }
-                            onClick={() => duplicateSection(index)}
-                          >
-                            <Copy size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            title={`Editar ${sectionLabel(index)}`}
-                            aria-label={`Editar ${sectionLabel(index)}`}
-                            disabled={busy}
+                            className={styles.sectionHandle}
                             onClick={(e) => {
                               e.stopPropagation();
                               editSection(sections[index].id);
                             }}
                           >
-                            <Pencil size={15} />
+                            <Layers size={13} />{" "}
+                            {index < page.sections.length
+                              ? "Seção " + (index + 1)
+                              : "Bloco"}
                           </button>
-                          <button
-                            type="button"
-                            title={`Excluir ${sectionLabel(index)}`}
-                            aria-label={`Excluir ${sectionLabel(index)}`}
-                            disabled={busy}
-                            onClick={() => deleteSection(index)}
+                          <div
+                            role="group"
+                            aria-label={`Ações ${index < page.sections.length ? "da" : "do"} ${sectionLabel(index)}`}
+                            className={styles.sectionQuickActions}
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <X size={16} />
-                          </button>
-                        </div>
-                      </>
-                    )
-              }
-              renderBlock={
-                clean
-                  ? undefined
-                  : (b, si, ci, at, content) => (
-                      <div
-                        key={b.id}
-                        className={styles.widget}
-                        data-selected={selected === b.id}
-                        draggable={!busy}
-                        onDragStart={(e) => {
-                          e.stopPropagation();
-                          e.dataTransfer.setData(blockMime, b.id);
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => drop(e, si, ci, at)}
-                        tabIndex={0}
-                        aria-label={"Editar " + names[b.type]}
-                        onKeyDown={(e) => {
-                          if (
-                            e.key === "Enter" &&
-                            e.target === e.currentTarget
-                          ) {
+                            <button
+                              type="button"
+                              title={`Duplicar ${sectionLabel(index)}`}
+                              aria-label={`Duplicar ${sectionLabel(index)}`}
+                              disabled={
+                                busy ||
+                                (index < page.sections.length &&
+                                  page.sections.length >= 40)
+                              }
+                              onClick={() => duplicateSection(index)}
+                            >
+                              <Copy size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              title={`Editar ${sectionLabel(index)}`}
+                              aria-label={`Editar ${sectionLabel(index)}`}
+                              disabled={busy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                editSection(sections[index].id);
+                              }}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              title={`Excluir ${sectionLabel(index)}`}
+                              aria-label={`Excluir ${sectionLabel(index)}`}
+                              disabled={busy}
+                              onClick={() => deleteSection(index)}
+                            >
+                              <X size={16} />
+                            </button>
+                          </div>
+                        </>
+                      )
+                }
+                renderBlock={
+                  clean
+                    ? undefined
+                    : (b, si, ci, at, content) => (
+                        <div
+                          key={b.id}
+                          data-lp-widget={b.id}
+                          className={styles.widget}
+                          data-selected={selected === b.id}
+                          draggable={!busy}
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            e.dataTransfer.setData(blockMime, b.id);
+                          }}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => drop(e, si, ci, at)}
+                          tabIndex={0}
+                          aria-label={"Editar " + names[b.type]}
+                          onKeyDown={(e) => {
+                            if (
+                              e.key === "Enter" &&
+                              e.target === e.currentTarget
+                            ) {
+                              e.stopPropagation();
+                              if (b.type === "group") editSection(b.inner.id);
+                              else pick(b.id, si, ci);
+                            }
+                          }}
+                          onClick={(e) => {
                             e.stopPropagation();
                             if (b.type === "group") editSection(b.inner.id);
                             else pick(b.id, si, ci);
+                          }}
+                        >
+                          {content}
+                          {!b.url && ["image", "video"].includes(b.type) && (
+                            <span>{names[b.type]} · Adicionar URL</span>
+                          )}
+                        </div>
+                      )
+                }
+                renderColumnTools={
+                  clean
+                    ? undefined
+                    : (si, ci) => (
+                        <button
+                          className={styles.dropzone}
+                          aria-label={`Adicionar ${si < page.sections.length ? "à seção " + (si + 1) : "ao bloco " + (si - page.sections.length + 1)}, coluna ${ci + 1}`}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) =>
+                            drop(e, si, ci, Number.MAX_SAFE_INTEGER)
                           }
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (b.type === "group") editSection(b.inner.id);
-                          else pick(b.id, si, ci);
-                        }}
-                      >
-                        {content}
-                        {!b.url && ["image", "video"].includes(b.type) && (
-                          <span>{names[b.type]} · Adicionar URL</span>
-                        )}
-                      </div>
-                    )
-              }
-              renderColumnTools={
-                clean
-                  ? undefined
-                  : (si, ci) => (
-                      <button
-                        className={styles.dropzone}
-                        aria-label={`Adicionar ${si < page.sections.length ? "à seção " + (si + 1) : "ao bloco " + (si - page.sections.length + 1)}, coluna ${ci + 1}`}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => drop(e, si, ci, Number.MAX_SAFE_INTEGER)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setTarget({ sectionId: sections[si].id, column: ci });
-                          setSelected("");
-                          setTool("library");
-                        }}
-                        data-target={
-                          tool === "library" &&
-                          targetIndex === si &&
-                          target.column === ci
-                        }
-                      >
-                        <Plus size={14} /> Adicionar elemento
-                      </button>
-                    )
-              }
-            />
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTarget({
+                              sectionId: sections[si].id,
+                              column: ci,
+                            });
+                            setSelected("");
+                            setTool("library");
+                          }}
+                          data-target={
+                            tool === "library" &&
+                            targetIndex === si &&
+                            target.column === ci
+                          }
+                        >
+                          <Plus size={14} /> Adicionar elemento
+                        </button>
+                      )
+                }
+              />
+            </CanvasClipboard>
           </div>
           {!clean && (
             <div className={styles.layouts}>

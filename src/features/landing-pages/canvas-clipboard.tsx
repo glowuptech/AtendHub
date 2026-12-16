@@ -1,0 +1,252 @@
+"use client";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { Copy, ClipboardPaste, Paintbrush } from "lucide-react";
+import {
+  allSections,
+  cloneSection,
+  names,
+  type Block,
+  type PageData,
+  type Section,
+} from "./model";
+import styles from "./page.module.css";
+
+type Source =
+  { kind: "section"; value: Section } | { kind: "element"; value: Block };
+type Target = { sectionId: string; column: number; elementId?: string };
+
+function locate(page: PageData, target: Target) {
+  const section = allSections(page).find((s) => s.id === target.sectionId);
+  if (!section) return;
+  const column = section.columns[target.column];
+  if (!column) return;
+  const element = column.find((b) => b.id === target.elementId);
+  if (target.elementId && !element) return;
+  const root = page.sections.find(
+    (s) =>
+      s.id === section.id ||
+      s.columns.some((col) =>
+        col.some((b) => b.type === "group" && b.inner.id === section.id),
+      ),
+  );
+  if (!root) return;
+  const owner = root.columns
+    .flat()
+    .find((b) => b.type === "group" && b.inner.id === section.id);
+  const source: Source =
+    element || owner
+      ? { kind: "element", value: (element ?? owner)! }
+      : { kind: "section", value: section };
+  return { section, column, element, root, source };
+}
+function container(source: Source) {
+  if (source.kind === "section") return source.value;
+  if (source.value.type === "group") return source.value.inner;
+}
+function pasteStyle(source: Source, target: Source) {
+  const from = container(source),
+    to = container(target);
+  if (from && to) {
+    const {
+      background,
+      color,
+      photo,
+      shade,
+      padding,
+      width,
+      align,
+      reverseMobile,
+    } = from;
+    Object.assign(to, {
+      background,
+      color,
+      photo,
+      shade,
+      padding,
+      width,
+      align,
+      reverseMobile,
+    });
+  } else if (source.kind === "element" && target.kind === "element") {
+    target.value.design = structuredClone(source.value.design);
+  }
+}
+export function CanvasClipboard({
+  page,
+  enabled,
+  edit,
+  children,
+}: {
+  page: PageData;
+  enabled: boolean;
+  edit: (fn: (p: PageData) => void) => void;
+  children: ReactNode;
+}) {
+  const [clipboard, setClipboard] = useState<Source>();
+  const [menu, setMenu] = useState<{ target: Target; x: number; y: number }>();
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    panel.current?.querySelector("button")?.focus({ preventScroll: true });
+    const outside = (e: PointerEvent) => {
+      if (!panel.current?.contains(e.target as Node)) setMenu(undefined);
+    };
+    const close = () => setMenu(undefined);
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [menu]);
+  function open(e: MouseEvent<HTMLDivElement>) {
+    if (
+      !enabled ||
+      !(e.target instanceof HTMLElement || e.target instanceof SVGElement)
+    )
+      return;
+    const hit = e.target;
+    const section = hit.closest<HTMLElement>("[data-lp-section]");
+    if (!section?.dataset.lpSection) return;
+    e.preventDefault();
+    const column = hit.closest<HTMLElement>("[data-lp-column]");
+    const widget = hit.closest<HTMLElement>("[data-lp-widget]");
+    trigger.current = hit.closest<HTMLElement>("button,[tabindex]") ?? section;
+    setMenu({
+      target: {
+        sectionId: section.dataset.lpSection,
+        column:
+          column && section.contains(column)
+            ? Number(column.dataset.lpColumn)
+            : 0,
+        elementId:
+          widget && section.contains(widget)
+            ? widget.dataset.lpWidget
+            : undefined,
+      },
+      x: Math.max(0, Math.min(e.clientX, window.innerWidth - 212)),
+      y: Math.max(0, Math.min(e.clientY, window.innerHeight - 174)),
+    });
+  }
+  const at = menu && locate(page, menu.target);
+  const pasteable =
+    at &&
+    clipboard &&
+    (clipboard.kind === "section"
+      ? page.sections.length < 40
+      : at.column.length < 40 &&
+        (clipboard.value.type !== "group" || at.root === at.section));
+  function paste(style: boolean) {
+    if (!menu || !clipboard) return;
+    edit((p) => {
+      const dest = locate(p, menu.target);
+      if (!dest) return;
+      if (style) pasteStyle(clipboard, dest.source);
+      else if (clipboard.kind === "section")
+        p.sections.splice(
+          p.sections.indexOf(dest.root) + 1,
+          0,
+          cloneSection(clipboard.value),
+        );
+      else {
+        const copy = structuredClone(clipboard.value);
+        copy.id = crypto.randomUUID();
+        if (copy.type === "group")
+          copy.inner = cloneSection(copy.inner) as typeof copy.inner;
+        dest.column.splice(
+          dest.element
+            ? dest.column.indexOf(dest.element) + 1
+            : dest.column.length,
+          0,
+          copy,
+        );
+      }
+    });
+    closeMenu();
+  }
+  function closeMenu() {
+    setMenu(undefined);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  return (
+    <div onContextMenu={open}>
+      {children}
+      {enabled && menu && at && (
+        <div
+          className={styles.contextMenu}
+          ref={panel}
+          role="menu"
+          aria-label="Ações de edição"
+          style={{ left: menu.x, top: menu.y }}
+          onContextMenu={(e) => e.preventDefault()}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setMenu(undefined);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              closeMenu();
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  "button:enabled",
+                ),
+              );
+              buttons[
+                (buttons.indexOf(document.activeElement as HTMLButtonElement) +
+                  (e.key === "ArrowDown" ? 1 : -1) +
+                  buttons.length) %
+                  buttons.length
+              ]?.focus();
+            }
+          }}
+        >
+          <strong>
+            {at.source.kind === "section"
+              ? "Seção"
+              : names[at.source.value.type]}
+          </strong>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setClipboard(structuredClone(at.source));
+              closeMenu();
+            }}
+          >
+            <Copy size={15} />
+            Copiar
+          </button>
+          <button
+            role="menuitem"
+            disabled={!pasteable}
+            onClick={() => paste(false)}
+          >
+            <ClipboardPaste size={15} />
+            Colar{clipboard?.kind === "section" ? " seção abaixo" : ""}
+          </button>
+          <button
+            role="menuitem"
+            disabled={
+              !clipboard || !!container(clipboard) !== !!container(at.source)
+            }
+            onClick={() => paste(true)}
+          >
+            <Paintbrush size={15} />
+            Colar estilo
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
