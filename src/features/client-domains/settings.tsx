@@ -1,4 +1,5 @@
 "use client";
+import { PortalAccessSettings } from "@/features/clinic-portal/access-settings";
 import { useState } from "react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
@@ -178,6 +179,7 @@ export function ClientDomainSettings({ clientId }: { clientId: string }) {
           <a href={data.origin + "/portal"}>Abrir portal do cliente</a>
         </p>
       )}
+      {data.canEdit && <PortalAccessSettings clientId={clientId} />}
       {notice && <p role="status">{notice}</p>}
     </Card>
   );

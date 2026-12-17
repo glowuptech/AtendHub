@@ -1,45 +1,62 @@
-import { Appointments } from "@/features/appointments/components/appointments";
-import { brandedPortalContext } from "@/features/client-domains/portal";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { clinicPortalContext } from "@/features/clinic-portal/context";
+import { CalendarScreen } from "@/features/clinic-portal/screens";
+import { calendarMonth, calendarPath } from "@/features/clinic-portal/calendar";
+import { monthSlots } from "@/features/clinic-portal/data";
 
-export default async function Page() {
-  const context = await brandedPortalContext();
-  if (!context) return <Appointments portal />;
-  const { client, supabase } = context;
-  const { data, error } = await supabase
-    .from("atendhub_appointments")
-    .select("id,starts_at,timezone,status")
-    .eq("client_id", client.id)
-    .eq("organization_id", client.organization_id)
-    .gte("starts_at", new Date().toISOString())
-    .neq("status", "cancelled")
-    .order("starts_at")
-    .limit(50);
-  const status: Record<string, string> = {
-    awaiting_confirmation: "Aguardando confirmação",
-    confirmed: "Confirmado",
-    rescheduling: "Em remarcação",
-  };
+async function recordAttendance(form: FormData) {
+  "use server";
+  const ctx = await clinicPortalContext();
+  if (!ctx) redirect("/portal");
+  const input = z
+    .object({
+      id: z.uuid(),
+      dia: z.iso.date(),
+      attendance: z.enum(["unknown", "present", "absent"]),
+      expected: z.enum(["unknown", "present", "absent"]),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!input.success) redirect(calendarPath + "?status=erro");
+  const { dia, id, attendance, expected } = input.data;
+  const destination = calendarPath + "?dia=" + dia + "&status=";
+  const { error } = await ctx.session.rpc("atendhub_portal_attendance", {
+    _client: ctx.client.id,
+    _appointment: id,
+    _expected: expected,
+    _attendance: attendance,
+  });
+  if (error) redirect(destination + "erro");
+  revalidatePath("/portal");
+  revalidatePath(calendarPath);
+  redirect(destination + "salvo");
+}
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ dia?: string; status?: string }>;
+}) {
+  const ctx = await clinicPortalContext();
+  if (!ctx) redirect("/portal");
+  const query = await searchParams,
+    now = new Date(),
+    month = calendarMonth(query.dia, now);
+  const data = await monthSlots(ctx, month).catch(() => null);
+  if (data)
+    return (
+      <CalendarScreen
+        month={month}
+        slots={data}
+        saveAttendance={recordAttendance}
+        now={now.toISOString()}
+        status={query.status}
+      />
+    );
   return (
-    <section>
-      <h2>Próximos agendamentos</h2>
-      {error ? (
-        <p role="alert">Não foi possível carregar a agenda.</p>
-      ) : data?.length ? (
-        <ul>
-          {data.map((item) => (
-            <li key={item.id}>
-              {new Intl.DateTimeFormat("pt-BR", {
-                dateStyle: "short",
-                timeStyle: "short",
-                timeZone: item.timezone,
-              }).format(new Date(item.starts_at))}{" "}
-              · {status[item.status] ?? item.status}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Nenhum agendamento futuro visível para a sua conta.</p>
-      )}
-    </section>
+    <p role="alert">
+      Não foi possível carregar os compromissos. Atualize a agenda para tentar
+      novamente.
+    </p>
   );
 }
