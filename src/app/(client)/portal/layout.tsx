@@ -20,7 +20,7 @@ export default async function Layout({
       <header>
         <h1>{ctx?.client.name ?? "Portal do cliente"}</h1>
         <nav aria-label="Portal da clínica">
-          <a href="/portal">Visão geral</a>
+          {ctx && <a href="/portal">Visão geral</a>}
           {ctx && <a href="/portal/agendamentos">Agenda</a>}
           {ctx && !ctx.external && (
             <>

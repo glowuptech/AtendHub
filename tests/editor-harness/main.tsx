@@ -523,7 +523,7 @@ createRoot(document.getElementById("root")!).render(
       <Clients />
     ) : new URLSearchParams(location.search).has("public-landing") ? (
       <LandingView page={JSON.parse(sessionStorage.getItem("published-landing")!)} />
-    ) : new URLSearchParams(location.search).has("clinic-portal") ? (
+    ) : (location.pathname.startsWith("/portal") || new URLSearchParams(location.search).has("clinic-portal")) ? (
       <ClinicPortalFixture/>
     ) : new URLSearchParams(location.search).has("client-profile") ? (
       <ClientProfile id={clients[0].id} />

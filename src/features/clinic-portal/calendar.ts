@@ -53,3 +53,16 @@ export const states: Record<string, string> = {
   present: "Compareceu",
   absent: "Não compareceu",
 };
+
+export function portalHref(
+  path: string,
+  client?: string,
+  day?: string,
+  status?: string,
+) {
+  const query = new URLSearchParams();
+  if (client) query.set("cliente", client);
+  if (day) query.set("dia", day);
+  if (status) query.set("status", status);
+  return query.size ? path + "?" + query : path;
+}

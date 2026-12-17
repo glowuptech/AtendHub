@@ -4,20 +4,22 @@ import {
   clock,
   localDay,
   monthLabel,
+  portalHref,
   states,
   type Slot,
 } from "./calendar";
 import styles from "./portal.module.css";
-const href = (day: string) => calendarPath + "?dia=" + day;
 
 export function OverviewScreen({
   counts,
   month,
   upcoming,
+  clientId,
 }: {
   counts: number[];
   month: ReturnType<typeof calendarMonth>;
   upcoming: Slot[];
+  clientId?: string;
 }) {
   const [received, answered, booked, present, absent] = counts;
   return (
@@ -47,14 +49,18 @@ export function OverviewScreen({
       <div className={styles.box}>
         <header>
           <h3>Próximos compromissos</h3>
-          <a href={calendarPath}>Abrir agenda →</a>
+          <a href={portalHref(calendarPath, clientId)}>Abrir agenda →</a>
         </header>
         {upcoming.length ? (
           upcoming.map((slot) => (
             <a
               key={slot.id}
               className={styles.item}
-              href={href(localDay(slot.starts_at))}
+              href={portalHref(
+                calendarPath,
+                clientId,
+                localDay(slot.starts_at),
+              )}
             >
               <time>
                 {new Intl.DateTimeFormat("pt-BR", {
@@ -84,12 +90,14 @@ export function CalendarScreen({
   saveAttendance,
   now,
   status,
+  clientId,
 }: {
   month: ReturnType<typeof calendarMonth>;
   slots: Slot[];
   saveAttendance?: (form: FormData) => Promise<void>;
   now: string;
   status?: string;
+  clientId?: string;
 }) {
   const byDay = new Map<string, Slot[]>();
   for (const s of slots) {
@@ -110,11 +118,17 @@ export function CalendarScreen({
           <header>
             <h3>{monthLabel(month.first)}</h3>
             <nav aria-label="Navegar no calendário">
-              <a href={href(month.prev)} aria-label="Mês anterior">
+              <a
+                href={portalHref(calendarPath, clientId, month.prev)}
+                aria-label="Mês anterior"
+              >
                 ‹
               </a>
-              <a href={calendarPath}>Hoje</a>
-              <a href={href(month.next)} aria-label="Próximo mês">
+              <a href={portalHref(calendarPath, clientId)}>Hoje</a>
+              <a
+                href={portalHref(calendarPath, clientId, month.next)}
+                aria-label="Próximo mês"
+              >
                 ›
               </a>
             </nav>
@@ -131,7 +145,7 @@ export function CalendarScreen({
                 key={d}
                 aria-current={d === month.day ? "date" : undefined}
                 data-today={d === month.today}
-                href={href(d)}
+                href={portalHref(calendarPath, clientId, d)}
                 aria-label={
                   d + " · " + (byDay.get(d)?.length ?? 0) + " compromissos"
                 }

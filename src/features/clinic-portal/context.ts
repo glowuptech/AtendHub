@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -7,10 +8,12 @@ import { integrationAdmin } from "@/features/whatsapp/server";
 import { tenantAtHost } from "@/features/client-domains/server";
 import { tenantSlug } from "@/features/client-domains/model";
 
-export const clinicPortalContext = cache(async () => {
+export const clinicPortalContext = cache(async (selectedClient?: string) => {
   const host = (await headers()).get("host");
-  if (!tenantSlug(host)) return null;
-  const clientId = await tenantAtHost(host);
+  const branded = !!tenantSlug(host);
+  if (!branded && !selectedClient) return null;
+  if (!branded && !z.uuid().safeParse(selectedClient).success) notFound();
+  const clientId = branded ? await tenantAtHost(host) : selectedClient;
   if (!clientId) notFound();
   const session = await createClient();
   const {
@@ -30,8 +33,16 @@ export const clinicPortalContext = cache(async () => {
       .eq("id", clientId)
       .eq("organization_id", staff.data.organization_id)
       .maybeSingle();
-    if (data) return { client: data, db: session, session, external: false };
+    if (data)
+      return {
+        client: data,
+        db: session,
+        session,
+        external: false,
+        internalSelection: !branded,
+      };
   }
+  if (!branded) notFound();
   if (!user.email_confirmed_at || !user.email) notFound();
   const db = integrationAdmin();
   const grant = await db
@@ -50,5 +61,5 @@ export const clinicPortalContext = cache(async () => {
     .eq("organization_id", grant.data.organization_id)
     .single();
   if (!client) notFound();
-  return { client, db, session, external: true };
+  return { client, db, session, external: true, internalSelection: false };
 });
