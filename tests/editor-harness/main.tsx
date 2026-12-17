@@ -1,3 +1,4 @@
+import { LandingView } from "../../src/features/landing-pages/view";
 import "@/features/paid-media/workspace.css";
 import { PaidMediaWorkspace } from "@/features/paid-media/workspace";
 import { ClientProfile } from "@/features/clients/components/clients";
@@ -442,7 +443,7 @@ window.fetch = async (input, init) => {
           ]
         : [queueLead()],
     );
-  if (/^\/api\/clients\/[^/]+\/(?:links|landing-pages|landing-fonts)$/.test(url)) return original(input, init);
+  if (/^\/api\/clients\/[^/]+\/(?:links|landing-pages|landing-fonts|landing-images)$/.test(url)) return original(input, init);
   if (url === "/api/clients" && new URLSearchParams(location.search).has("veredit")) {
     const existing = JSON.parse(localStorage.getItem("test-veredit-clients") ?? "[]");
     if (init?.method === "POST") {
@@ -519,6 +520,8 @@ createRoot(document.getElementById("root")!).render(
       </>
     ) : new URLSearchParams(location.search).has("veredit") ? (
       <Clients />
+    ) : new URLSearchParams(location.search).has("public-landing") ? (
+      <LandingView page={JSON.parse(sessionStorage.getItem("published-landing")!)} />
     ) : new URLSearchParams(location.search).has("client-profile") ? (
       <ClientProfile id={clients[0].id} />
     ) : new URLSearchParams(location.search).has("paid-media") ? (

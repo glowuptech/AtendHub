@@ -1,3 +1,4 @@
+import { imageExtension, imageUploadLimit as maxBytes } from "@/lib/image-upload";
 import { z } from "zod";
 import { access, fail, type Context } from "@/features/onboarding/access";
 import { integrationAdmin } from "@/features/whatsapp/server";
@@ -10,17 +11,6 @@ const saveSchema = z.object({
   revision: z.number().int().nonnegative(),
   draft: linkPageSchema,
 });
-const maxBytes = 4 * 1024 * 1024;
-
-async function imageExtension(file: File) {
-  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const at = (offset: number, expected: number[]) => expected.every((value, i) => bytes[offset + i] === value);
-  if (file.type === "image/png" && at(0, [137, 80, 78, 71, 13, 10, 26, 10])) return "png";
-  if (file.type === "image/jpeg" && at(0, [255, 216, 255])) return "jpg";
-  if (file.type === "image/webp" && at(0, [82, 73, 70, 70]) && at(8, [87, 69, 66, 80])) return "webp";
-  return null;
-}
-
 async function route(request: Request, context: Context) {
   const session = await access(context);
   if (session.denied) return session.denied;

@@ -9,11 +9,13 @@ import {
 import styles from "./page.module.css";
 
 export function SpacingControl({
+  mark,
   title,
   min,
   value,
   onChange,
 }: {
+  mark?: React.ReactNode;
   title: string;
   min: number;
   value?: Spacing | number;
@@ -24,7 +26,8 @@ export function SpacingControl({
   return (
     <fieldset className={styles.spacing}>
       <legend>
-        {title === "Padding" ? "Espaçamento interno (padding)" : title} · px
+        {title === "Padding" ? "Espaçamento interno (padding)" : title} · px{" "}
+        {mark}
       </legend>
       <div className={styles.spacingRow}>
         {sides.map((side) => (

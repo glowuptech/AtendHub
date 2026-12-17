@@ -6,6 +6,7 @@ import {
   element,
   draftSchema,
   initial,
+  mobileDesign,
   schema,
 } from "../../src/features/landing-pages/model";
 
@@ -79,4 +80,24 @@ it("preserva layouts internos e valida links dentro do bloco ao publicar", () =>
   );
   group.inner.columns.pop();
   expect(draftSchema.safeParse(draft).success).toBe(false);
+});
+
+it("conserva apenas as propriedades específicas de celular no rascunho e na publicação", () => {
+  const { draft } = initial("Serviço");
+  const section = draft.sections[0];
+  section.mobileStyle = { photo: "https://example.com/mobile.webp" };
+  section.hideDesktop = true;
+  const b = section.columns[0][0];
+  b.design = { size: 50, padding: 20 };
+  b.mobileDesign = { size: 28, padding: { linked: false, left: 6 } };
+  expect(draftSchema.parse(draft)).toEqual(draft);
+  expect(schema.parse(draft)).toEqual(draft);
+  b.design.padding = 32;
+  expect(mobileDesign(b).padding).toEqual({
+    linked: false,
+    top: 32,
+    right: 32,
+    bottom: 32,
+    left: 6,
+  });
 });

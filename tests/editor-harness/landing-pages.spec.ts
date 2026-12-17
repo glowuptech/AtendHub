@@ -344,3 +344,173 @@ test("edita uma subseção com divisões independentes e preserva seus elementos
     preview.getByRole("button", { name: "Bloco", exact: true }),
   ).toHaveCount(0);
 });
+
+test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", async ({
+  page,
+}) => {
+  const pixels = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1kAAAAASUVORK5CYII=",
+    "base64",
+  );
+  let uploads = 0;
+  const urls = [
+    "https://storage.example.test/elemento.png",
+    "https://storage.example.test/fundo.png",
+  ];
+  await page.route("https://storage.example.test/**", (route) =>
+    route.fulfill({ body: pixels, contentType: "image/png" }),
+  );
+  await page.route("**/landing-images", (route) =>
+    route.fulfill({ json: { url: urls[uploads++] } }),
+  );
+  await page.route("**/landing-pages", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    const record = route.request().postDataJSON();
+    const group = record.draft.sections[0].columns[0][0];
+    expect(group.inner.photo).toBe(urls[1]);
+    expect(group.inner.columns[0][0].url).toBe(urls[0]);
+    return route.fulfill({ json: { ...record, revision: 1 } });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Em branco");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  await editor.getByRole("button", { name: "Bloco", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Adicionar ao bloco 1, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Imagem", exact: true }).click();
+  const file = { name: "foto.png", mimeType: "image/png", buffer: pixels };
+  await editor.getByLabel(/^Imagem do elemento/).setInputFiles(file);
+  const preview = editor.getByRole("complementary");
+  await expect(preview.locator("img")).toHaveAttribute("src", urls[0]);
+  if (process.env.IMAGE_UPLOAD_SHOT)
+    await page.screenshot({ path: process.env.IMAGE_UPLOAD_SHOT });
+  await preview.getByRole("button", { name: "Bloco", exact: true }).click();
+  const panel = editor.locator('details[id^="lp-section-"][open]').last();
+  await panel.getByLabel(/^Imagem de fundo/).setInputFiles(file);
+  await expect(preview.locator("section section")).toHaveCSS(
+    "background-image",
+    /fundo.png/,
+  );
+  await editor.getByRole("button", { name: "Salvar rascunho" }).click();
+  await expect(editor.getByRole("status")).toHaveText("Rascunho salvo.");
+});
+
+test("rolar o painel até o fim mantém a seção na mesma posição", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.route("**/api/clients/*/landing-pages", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Oferta");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await preview.getByText("Quero contratar", { exact: true }).click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  const panel = editor.locator("fieldset").first();
+  const section = preview.locator("section").last();
+  await panel.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await panel.hover({ position: { x: 20, y: 100 } });
+  const position = () =>
+    section.evaluate((el) => el.getBoundingClientRect().top);
+  const initial = await position();
+  await page.mouse.wheel(0, 3000);
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (el) =>
+          Math.ceil(el.scrollTop + el.clientHeight) >= el.scrollHeight &&
+          el.scrollTop > 0,
+      ),
+    )
+    .toBe(true);
+  await page.mouse.wheel(0, 600);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(await position()).toBe(initial);
+  if (process.env.SCROLL_SHOT)
+    await page.screenshot({ path: process.env.SCROLL_SHOT });
+});
+
+test("o celular herda estilos por propriedade e respeita a visibilidade após publicar", async ({
+  page,
+}) => {
+  let saved: Entry | undefined;
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.route("**/api/clients/*/landing-pages", (r) => {
+    if (r.request().method() === "GET")
+      return r.fulfill({ json: saved ? [saved] : [] });
+    const { draft, id } = r.request().postDataJSON();
+    saved = { draft, id, revision: 1, published_slug: draft.slug };
+    return r.fulfill({ json: saved });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Oferta");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const canvas = editor.getByRole("complementary");
+  const heading = canvas.getByRole("heading", { level: 1 });
+  await heading.click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  const size = editor.getByRole("spinbutton", {
+    name: "Tamanho da fonte (px)",
+    exact: true,
+  });
+  await size.fill("44");
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await expect(heading).toHaveCSS("font-size", "44px");
+  await size.fill("24");
+  await expect(heading).toHaveCSS("font-size", "24px");
+  if (process.env.RESPONSIVE_SHOT)
+    await page.screenshot({ path: process.env.RESPONSIVE_SHOT });
+  await editor
+    .getByRole("button", { name: "Herdar do desktop: Tamanho", exact: true })
+    .click();
+  await expect(heading).toHaveCSS("font-size", "44px");
+  await size.fill("26");
+  await editor.getByRole("button", { name: "Ver desktop" }).click();
+  await size.fill("52");
+  await expect(heading).toHaveCSS("font-size", "52px");
+  await canvas
+    .getByRole("button", { name: "Editar seção 2", exact: true })
+    .click();
+  await editor
+    .locator('details[id^="lp-section-"][open]')
+    .last()
+    .getByLabel("Ocultar no desktop")
+    .check();
+  await expect(canvas.getByText("Quero contratar")).toBeHidden();
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await expect(canvas.getByText("Quero contratar")).toBeVisible();
+  await expect(heading).toHaveCSS("font-size", "26px");
+  await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(editor.getByRole("status")).toHaveText("Página publicada.");
+  await page.evaluate(
+    (p) => sessionStorage.setItem("published-landing", JSON.stringify(p)),
+    saved!.draft,
+  );
+  await page.goto("/tests/editor-harness/index.html?public-landing");
+  const publicHeading = page.getByRole("heading", { level: 1 });
+  await expect(publicHeading).toHaveCSS("font-size", "52px");
+  await expect(page.getByText("Quero contratar")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(publicHeading).toHaveCSS("font-size", "26px");
+  await expect(page.getByText("Quero contratar")).toBeVisible();
+});

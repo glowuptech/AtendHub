@@ -1,4 +1,4 @@
-import { spacingSchema } from "./spacing";
+import { resolveSpacing, spacingSchema } from "./spacing";
 import { knownFont } from "./fonts";
 import { z } from "zod";
 import { isPublicLink } from "@/features/client-links/model";
@@ -33,28 +33,28 @@ const types = [
   "spacer",
 ] as const;
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+const design = z.object({
+  font: z.string().max(180).refine(knownFont).optional(),
+  letterSpacing: z.number().min(-2).max(12).optional(),
+  lineHeight: z.number().min(0.8).max(3).optional(),
+  size: z.number().int().min(10).max(120).optional(),
+  ink: color.optional(),
+  fill: color.optional(),
+  textAlign: z.enum(["left", "center", "right"]).optional(),
+  buttonPosition: z.enum(["left", "center", "right"]).optional(),
+  buttonWidth: z.number().int().min(1).max(100).optional(),
+  padding: z
+    .union([z.number().int().min(0).max(100), spacingSchema(0)])
+    .optional(),
+  margin: spacingSchema(-1000).optional(),
+  radius: z.number().int().min(0).max(100).optional(),
+  weight: z.enum(["400", "500", "600", "700", "800"]).optional(),
+});
 const leaf = z.object({
   id: z.uuid(),
   type: z.enum(types),
-  design: z
-    .object({
-      font: z.string().max(180).refine(knownFont).optional(),
-      letterSpacing: z.number().min(-2).max(12).optional(),
-      lineHeight: z.number().min(0.8).max(3).optional(),
-      size: z.number().int().min(10).max(120).optional(),
-      ink: color.optional(),
-      fill: color.optional(),
-      textAlign: z.enum(["left", "center", "right"]).optional(),
-      buttonPosition: z.enum(["left", "center", "right"]).optional(),
-      buttonWidth: z.number().int().min(1).max(100).optional(),
-      padding: z
-        .union([z.number().int().min(0).max(100), spacingSchema(0)])
-        .optional(),
-      margin: spacingSchema(-1000).optional(),
-      radius: z.number().int().min(0).max(100).optional(),
-      weight: z.enum(["400", "500", "600", "700", "800"]).optional(),
-    })
-    .optional(),
+  design: design.optional(),
+  mobileDesign: design.optional(),
   text: z.string().max(5000),
   url: z
     .string()
@@ -62,21 +62,36 @@ const leaf = z.object({
     .refine((v) => !v || isPublicLink(v)),
   event: z.enum(["", "Contact", "InitiateCheckout", "ViewContent"]),
 });
-const innerSection = z.object({
+const sectionStyle = z.object({
   photo: z
     .string()
     .max(2048)
     .refine((v) => !v || isPublicLink(v))
     .optional(),
   shade: z.number().int().min(0).max(90).optional(),
-  padding: z.number().int().min(0).max(160).default(56),
-  width: z.number().int().min(320).max(1600).default(1100),
-  reverseMobile: z.boolean().default(false),
-  align: z.enum(["left", "center", "right"]).default("left"),
-  id: z.uuid(),
-  layout: z.enum(["1", "1 1", "3 2", "2 3", "1 1 1", "1 1 1 1"]),
+  padding: z.number().int().min(0).max(160),
+  width: z.number().int().min(320).max(1600),
+  reverseMobile: z.boolean(),
+  align: z.enum(["left", "center", "right"]),
   background: color,
   color,
+});
+const layoutSchema = z.enum(["1", "1 1", "3 2", "2 3", "1 1 1", "1 1 1 1"]);
+const innerSection = sectionStyle.extend({
+  align: sectionStyle.shape.align.default("left"),
+  reverseMobile: sectionStyle.shape.reverseMobile.default(false),
+  width: sectionStyle.shape.width.default(1100),
+  padding: sectionStyle.shape.padding.default(56),
+  mobileStyle: sectionStyle
+    .partial()
+    .extend({
+      layout: layoutSchema.optional(),
+    })
+    .optional(),
+  hideDesktop: z.boolean().optional(),
+  hideMobile: z.boolean().optional(),
+  id: z.uuid(),
+  layout: layoutSchema,
   columns: z.array(z.array(leaf).max(40)).min(1).max(4),
 });
 const group = leaf.extend({ type: z.literal("group"), inner: innerSection });
@@ -92,6 +107,9 @@ const publishedFields = z.object({
   indexable: z.boolean(),
   font: z.enum(profileFonts),
   accent: color,
+  mobileTheme: z
+    .object({ font: z.enum(profileFonts).optional(), accent: color.optional() })
+    .optional(),
   sections: z.array(section).max(40),
 });
 const validLayout = (page: z.infer<typeof publishedFields>) =>
@@ -126,6 +144,16 @@ export const draftSchema = publishedFields
 export type PageData = z.infer<typeof schema>;
 export type Section = z.infer<typeof section>;
 export type Block = z.infer<typeof block>;
+export function mobileDesign(block: Block): NonNullable<Block["design"]> {
+  const merged = { ...block.design, ...block.mobileDesign };
+  for (const key of ["padding", "margin"] as const) {
+    const override = block.mobileDesign?.[key];
+    if (override && typeof override === "object" && !override.linked) {
+      merged[key] = { ...resolveSpacing(block.design?.[key]), ...override };
+    }
+  }
+  return merged;
+}
 export function allSections(page: { sections: Section[] }): Section[] {
   const inner = page.sections.flatMap((section) =>
     section.columns

@@ -52,10 +52,11 @@ async function handler(request: Request, context: Context) {
     allSections(draft).some((s) =>
       s.columns
         .flat()
-        .some(
-          (b) =>
-            b.design?.font?.includes("/") &&
-            !b.design.font.startsWith(session.clientId + "/"),
+        .some((b) =>
+          [b.design?.font, b.mobileDesign?.font].some(
+            (font) =>
+              font?.includes("/") && !font.startsWith(session.clientId + "/"),
+          ),
         ),
     )
   )
@@ -80,7 +81,7 @@ async function handler(request: Request, context: Context) {
       )
     )
       return fail(
-        "Informe os links de todos os botões, imagens e vídeos.",
+        "Envie as imagens e informe os links dos botões e vídeos.",
         400,
       );
   }
