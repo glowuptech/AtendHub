@@ -1,3 +1,4 @@
+import {ClinicPortalFixture} from "./clinic-portal";
 import { LandingView } from "../../src/features/landing-pages/view";
 import "@/features/paid-media/workspace.css";
 import { PaidMediaWorkspace } from "@/features/paid-media/workspace";
@@ -522,6 +523,8 @@ createRoot(document.getElementById("root")!).render(
       <Clients />
     ) : new URLSearchParams(location.search).has("public-landing") ? (
       <LandingView page={JSON.parse(sessionStorage.getItem("published-landing")!)} />
+    ) : new URLSearchParams(location.search).has("clinic-portal") ? (
+      <ClinicPortalFixture/>
     ) : new URLSearchParams(location.search).has("client-profile") ? (
       <ClientProfile id={clients[0].id} />
     ) : new URLSearchParams(location.search).has("paid-media") ? (
