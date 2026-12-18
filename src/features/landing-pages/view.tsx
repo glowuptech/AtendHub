@@ -6,6 +6,8 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
 import {
   mobileDesign,
+  designFonts,
+  emptyReview,
   allSections,
   type Section,
   type PageData,
@@ -21,6 +23,14 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     fontFamily: d?.font ? fontInfo(d?.font)?.family : undefined,
     fontSize: d?.size,
     letterSpacing: d?.letterSpacing,
+    wordSpacing: d?.wordSpacing,
+    textTransform: d?.textTransform,
+    fontStyle: d?.fontStyle,
+    textDecoration: d?.textDecoration,
+    textShadow: d?.shadowBlur
+      ? "0 1px " + d.shadowBlur + "px " + (d.shadowColor ?? "#000000")
+      : "none",
+
     lineHeight: d?.lineHeight,
     color: d?.ink,
     backgroundColor: d?.fill,
@@ -39,7 +49,8 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
 }
 function content(b: Block, preview: boolean, rules: string[]) {
   const base = elementStyle(b.design, b.type);
-  const mobile = elementStyle(mobileDesign(b), b.type);
+  const phoneDesign = mobileDesign(b);
+  const mobile = elementStyle(phoneDesign, b.type);
   const attrs = responsiveStyles(b.id, base, mobile, rules);
   const listAttrs = responsiveStyles(
     b.id + "-li",
@@ -48,6 +59,122 @@ function content(b: Block, preview: boolean, rules: string[]) {
     rules,
   );
   switch (b.type) {
+    case "testimonial": {
+      const review = b.review ?? emptyReview;
+      const card = (design: Block["design"], style: CSSProperties) => ({
+        ...style,
+        borderColor: design?.borderColor ?? "#ded9e8",
+        maxWidth: design?.buttonWidth ? "100%" : 420,
+      });
+      const image = (design: Block["design"]) => {
+        const radius = design?.avatarRadius;
+        return {
+          width: design?.avatarSize ?? 44,
+          height: design?.avatarSize ?? 44,
+          borderTopLeftRadius: radius?.top ?? 24,
+          borderTopRightRadius: radius?.right ?? 24,
+          borderBottomRightRadius: radius?.bottom ?? 24,
+          borderBottomLeftRadius: radius?.left ?? 24,
+          borderStyle: design?.avatarBorder ?? "none",
+          borderColor: design?.avatarColor ?? "#d9d4e7",
+        };
+      };
+      const part = (key: "reviewText" | "reviewName" | "reviewTitle") =>
+        responsiveStyles(
+          b.id + key,
+          elementStyle(b.design?.[key], "text"),
+          elementStyle(phoneDesign[key], "text"),
+          rules,
+        );
+      const head = (design: Block["design"]): CSSProperties => ({
+        flexDirection: design?.avatarPosition === "top" ? "column" : "row",
+        alignItems:
+          design?.avatarPosition === "top"
+            ? { left: "flex-start", center: "center", right: "flex-end" }[
+                design.textAlign ?? "left"
+              ]
+            : "center",
+      });
+      const date =
+        review.date && /^\d{4}-\d{2}-\d{2}$/.test(review.date)
+          ? review.date.split("-").reverse().join("/")
+          : "";
+      return (
+        <blockquote
+          className={styles.testimonial}
+          {...responsiveStyles(
+            b.id + "-review",
+            card(b.design, base),
+            card(phoneDesign, mobile),
+            rules,
+          )}
+        >
+          {(review.photo ||
+            review.name ||
+            review.title ||
+            date ||
+            review.source) && (
+            <div
+              className={styles.reviewHeader}
+              {...responsiveStyles(
+                b.id + "-head",
+                head(b.design),
+                head(phoneDesign),
+                rules,
+              )}
+            >
+              {isPublicLink(review.photo) && (
+                <img
+                  alt=""
+                  loading="lazy"
+                  src={review.photo}
+                  {...responsiveStyles(
+                    b.id + "-avatar",
+                    image(b.design),
+                    image(phoneDesign),
+                    rules,
+                  )}
+                />
+              )}
+              <div className={styles.reviewIdentity}>
+                {review.name && (
+                  <strong {...part("reviewName")}>{review.name}</strong>
+                )}
+                {review.title && (
+                  <span {...part("reviewTitle")}>{review.title}</span>
+                )}
+                {date && <time dateTime={review.date}>{date}</time>}
+              </div>
+              {review.source &&
+                (isPublicLink(b.url) && !preview ? (
+                  <a href={b.url}>{review.source}</a>
+                ) : (
+                  <span>{review.source}</span>
+                ))}
+            </div>
+          )}
+          {review.rating > 0 && (
+            <span
+              className={styles.reviewStars}
+              aria-label={review.rating + " de 5 estrelas"}
+              {...responsiveStyles(
+                b.id + "-rating",
+                { color: b.design?.starColor ?? "#bc7300" },
+                { color: phoneDesign.starColor ?? "#bc7300" },
+                rules,
+              )}
+            >
+              {"★".repeat(review.rating)}
+              {"☆".repeat(5 - review.rating)}
+            </span>
+          )}
+          {b.text && <p {...part("reviewText")}>{b.text}</p>}
+          {!review.source && isPublicLink(b.url) && !preview && (
+            <a href={b.url}>Ver depoimento original</a>
+          )}
+        </blockquote>
+      );
+    }
     case "h1":
     case "h2":
     case "h3": {
@@ -131,7 +258,10 @@ export function LandingView({
   const families = new Set(
     sections
       .flatMap((s) => s.columns.flat())
-      .flatMap((b) => [b.design?.font, b.mobileDesign?.font])
+      .flatMap((b) => [
+        ...designFonts(b.design),
+        ...designFonts(b.mobileDesign),
+      ])
       .filter((f): f is string => !!f),
   );
   const faces = Array.from(families)
@@ -225,7 +355,7 @@ export function LandingView({
                   !b.mobileDesign?.textAlign &&
                   !design?.textAlign &&
                   !(
-                    b.type === "button" &&
+                    (b.type === "button" || b.type === "testimonial") &&
                     (design?.buttonPosition ||
                       design?.buttonWidth ||
                       b.mobileDesign?.buttonPosition ||
@@ -233,7 +363,7 @@ export function LandingView({
                   )
                 )
                   return <Fragment key={b.id}>{rendered}</Fragment>;
-                const button = b.type === "button";
+                const button = b.type === "button" || b.type === "testimonial";
                 return (
                   <div
                     key={b.id}

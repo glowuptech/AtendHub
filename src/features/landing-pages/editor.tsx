@@ -34,6 +34,7 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { StyleSections } from "./inspector-controls";
 import { ImageField, type UploadImage } from "./image-field";
 import { deviceMark, DeviceSettings } from "./responsive";
 import { CanvasClipboard } from "./canvas-clipboard";
@@ -723,127 +724,165 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       values={base.mobileStyle}
                       reset={(k) => updateStyle({ [k]: undefined })}
                     />
-                    <label>
-                      <span>Divisão{mark("layout")}</span>
-                      <select
-                        value={s.layout}
-                        onChange={(e) =>
-                          mobile
-                            ? updateStyle({
-                                layout: e.target.value as Section["layout"],
-                              })
-                            : edit((p) => {
-                                const section = allSections(p)[i];
-                                section.layout = e.target
-                                  .value as Section["layout"];
-                                const n = section.layout.split(" ").length;
-                                const overflow = section.columns
-                                  .splice(n)
-                                  .flat();
-                                section.columns[n - 1]?.push(...overflow);
-                                while (section.columns.length < n)
-                                  section.columns.push([]);
-                              })
-                        }
-                      >
-                        {layouts.map(([v, l]) => (
-                          <option key={v} value={v}>
-                            {l}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Alinhamento{mark("align")}</span>
-                      <select
-                        value={s.align}
-                        onChange={(e) =>
-                          updateStyle({
-                            align: e.target.value as Section["align"],
-                          })
-                        }
-                      >
-                        <option value="left">Esquerda</option>
-                        <option value="center">Centro</option>
-                        <option value="right">Direita</option>
-                      </select>
-                    </label>
-                    <label>
-                      <span>
-                        Espaçamento vertical · {s.padding}px{mark("padding")}
-                      </span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="160"
-                        value={s.padding}
-                        onChange={(e) =>
-                          updateStyle({ padding: Number(e.target.value) })
-                        }
-                      />
-                    </label>
-                    <label>
-                      <span>
-                        Largura máxima · {s.width}px{mark("width")}
-                      </span>
-                      <input
-                        type="range"
-                        min="320"
-                        max="1600"
-                        value={s.width}
-                        onChange={(e) =>
-                          updateStyle({ width: Number(e.target.value) })
-                        }
-                      />
-                    </label>
-                    {s.columns.length > 1 && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={s.reverseMobile}
-                          onChange={(e) =>
-                            updateStyle({ reverseMobile: e.target.checked })
-                          }
-                        />
-                        Inverter colunas no celular
-                      </label>
-                    )}
-                    <ImageField
-                      mark={mark("photo")}
-                      label="Imagem de fundo"
-                      value={s.photo}
-                      upload={uploadImage}
-                      change={(url) => updateStyle({ photo: url })}
+                    <StyleSections
+                      sections={[
+                        {
+                          label: "Layout",
+                          content: (
+                            <>
+                              {" "}
+                              <label>
+                                <span>Divisão{mark("layout")}</span>
+                                <select
+                                  value={s.layout}
+                                  onChange={(e) =>
+                                    mobile
+                                      ? updateStyle({
+                                          layout: e.target
+                                            .value as Section["layout"],
+                                        })
+                                      : edit((p) => {
+                                          const section = allSections(p)[i];
+                                          section.layout = e.target
+                                            .value as Section["layout"];
+                                          const n =
+                                            section.layout.split(" ").length;
+                                          const overflow = section.columns
+                                            .splice(n)
+                                            .flat();
+                                          section.columns[n - 1]?.push(
+                                            ...overflow,
+                                          );
+                                          while (section.columns.length < n)
+                                            section.columns.push([]);
+                                        })
+                                  }
+                                >
+                                  {layouts.map(([v, l]) => (
+                                    <option key={v} value={v}>
+                                      {l}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label>
+                                <span>Alinhamento{mark("align")}</span>
+                                <select
+                                  value={s.align}
+                                  onChange={(e) =>
+                                    updateStyle({
+                                      align: e.target.value as Section["align"],
+                                    })
+                                  }
+                                >
+                                  <option value="left">Esquerda</option>
+                                  <option value="center">Centro</option>
+                                  <option value="right">Direita</option>
+                                </select>
+                              </label>
+                              <label>
+                                <span>
+                                  Espaçamento vertical · {s.padding}px
+                                  {mark("padding")}
+                                </span>
+                                <input
+                                  type="range"
+                                  min="0"
+                                  max="160"
+                                  value={s.padding}
+                                  onChange={(e) =>
+                                    updateStyle({
+                                      padding: Number(e.target.value),
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                <span>
+                                  Largura máxima · {s.width}px{mark("width")}
+                                </span>
+                                <input
+                                  type="range"
+                                  min="320"
+                                  max="1600"
+                                  value={s.width}
+                                  onChange={(e) =>
+                                    updateStyle({
+                                      width: Number(e.target.value),
+                                    })
+                                  }
+                                />
+                              </label>
+                              {s.columns.length > 1 && (
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={s.reverseMobile}
+                                    onChange={(e) =>
+                                      updateStyle({
+                                        reverseMobile: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  Inverter colunas no celular
+                                </label>
+                              )}
+                            </>
+                          ),
+                        },
+                        {
+                          label: "Fundo e cores",
+                          content: (
+                            <>
+                              {" "}
+                              <ImageField
+                                mark={mark("photo")}
+                                label="Imagem de fundo"
+                                value={s.photo}
+                                upload={uploadImage}
+                                change={(url) => updateStyle({ photo: url })}
+                              />
+                              {s.photo && (
+                                <label>
+                                  <span>
+                                    Escurecer imagem · {s.shade ?? 35}%
+                                    {mark("shade")}
+                                  </span>
+                                  <input
+                                    type="range"
+                                    min="0"
+                                    max="90"
+                                    value={s.shade ?? 35}
+                                    onChange={(e) =>
+                                      updateStyle({
+                                        shade: Number(e.target.value),
+                                      })
+                                    }
+                                  />
+                                </label>
+                              )}
+                              {(["background", "color"] as const).map((k) => (
+                                <label key={k}>
+                                  <span>
+                                    {k === "background"
+                                      ? "Cor de fundo"
+                                      : "Cor do texto"}
+                                    {mark(k)}
+                                  </span>
+                                  <input
+                                    type="color"
+                                    value={s[k]}
+                                    onChange={(e) =>
+                                      updateStyle({ [k]: e.target.value })
+                                    }
+                                  />
+                                </label>
+                              ))}
+                            </>
+                          ),
+                        },
+                      ]}
                     />
-                    {s.photo && (
-                      <label>
-                        <span>
-                          Escurecer imagem · {s.shade ?? 35}%{mark("shade")}
-                        </span>
-                        <input
-                          type="range"
-                          min="0"
-                          max="90"
-                          value={s.shade ?? 35}
-                          onChange={(e) =>
-                            updateStyle({ shade: Number(e.target.value) })
-                          }
-                        />
-                      </label>
-                    )}
-                    {(["background", "color"] as const).map((k) => (
-                      <label key={k}>
-                        <span>
-                          {k === "background" ? "Cor de fundo" : "Cor do texto"}
-                          {mark(k)}
-                        </span>
-                        <input
-                          type="color"
-                          value={s[k]}
-                          onChange={(e) => updateStyle({ [k]: e.target.value })}
-                        />
-                      </label>
-                    ))}
                     {s.columns.map((col, j) => (
                       <fieldset
                         key={j}

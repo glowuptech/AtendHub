@@ -3,6 +3,7 @@ import { access, fail, type Context } from "@/features/onboarding/access";
 import { integrationAdmin } from "@/features/whatsapp/server";
 import {
   allSections,
+  designFonts,
   draftSchema,
   schema,
 } from "@/features/landing-pages/model";
@@ -53,7 +54,7 @@ async function handler(request: Request, context: Context) {
       s.columns
         .flat()
         .some((b) =>
-          [b.design?.font, b.mobileDesign?.font].some(
+          [...designFonts(b.design), ...designFonts(b.mobileDesign)].some(
             (font) =>
               font?.includes("/") && !font.startsWith(session.clientId + "/"),
           ),

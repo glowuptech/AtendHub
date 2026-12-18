@@ -9,6 +9,23 @@ type Keys =
   | keyof NonNullable<PageData["mobileTheme"]>;
 const labels: Record<Keys, string> = {
   font: "Fonte",
+  wordSpacing: "Espaçamento entre palavras",
+  textTransform: "Transformação",
+  fontStyle: "Estilo da fonte",
+  textDecoration: "Decoração",
+  shadowColor: "Cor da sombra",
+  shadowBlur: "Desfoque da sombra",
+  reviewText: "Estilo do depoimento",
+  reviewName: "Estilo do nome",
+  reviewTitle: "Estilo do título",
+  avatarSize: "Tamanho da foto",
+  avatarRadius: "Raio da foto",
+  avatarBorder: "Borda da foto",
+  avatarColor: "Cor da borda da foto",
+  avatarPosition: "Posição da foto",
+  starColor: "Cor das estrelas",
+  borderColor: "Cor da borda do cartão",
+
   size: "Tamanho",
   letterSpacing: "Espaçamento entre letras",
   lineHeight: "Espaçamento entre linhas",

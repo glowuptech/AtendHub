@@ -58,6 +58,7 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     .getByRole("textbox", { name: "URL HTTPS", exact: true })
     .fill("https://example.com/checkout");
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
   const picker = editor.getByLabel("Fonte do elemento");
   await picker.selectOption("Playfair Display");
   const preview = editor.getByRole("complementary");
@@ -145,6 +146,7 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   ).toBe(1);
   await picker.selectOption("Playfair Display");
   const cta = preview.getByText("Quero contratar", { exact: true });
+  await editor.getByRole("button", { name: "Avançado", exact: true }).click();
   await editor
     .getByRole("spinbutton", { name: "Padding · Cima", exact: true })
     .fill("14");
@@ -173,14 +175,15 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   await expect(cta).toHaveCSS("margin", "8px");
   await expect(cta).toHaveCSS("padding-right", "32px");
   await editor
-    .getByRole("combobox", { name: "Texto dentro do botão" })
-    .selectOption("right");
-  await editor
     .getByRole("combobox", { name: "Posição do botão na coluna" })
     .selectOption("center");
   await editor
     .getByRole("spinbutton", { name: "Largura do botão (%)" })
     .fill("85");
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("combobox", { name: "Texto dentro do botão" })
+    .selectOption("right");
   await expect(cta).toHaveCSS("text-align", "right");
   await expect(cta.locator("../..")).toHaveCSS("justify-self", "center");
   if (process.env.ALIGN_SHOT)
@@ -190,6 +193,7 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   if (process.env.FONT_SHOT)
     await editor.screenshot({ path: process.env.FONT_SHOT });
 
+  await editor.getByRole("button", { name: "Aparência", exact: true }).click();
   await editor
     .getByRole("spinbutton", { name: "Raio dos cantos (px)" })
     .fill("24");
@@ -391,6 +395,9 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
     await page.screenshot({ path: process.env.IMAGE_UPLOAD_SHOT });
   await preview.getByRole("button", { name: "Bloco", exact: true }).click();
   const panel = editor.locator('details[id^="lp-section-"][open]').last();
+  await panel
+    .getByRole("button", { name: "Fundo e cores", exact: true })
+    .click();
   await panel.getByLabel(/^Imagem de fundo/).setInputFiles(file);
   await expect(preview.locator("section section")).toHaveCSS(
     "background-image",
@@ -417,6 +424,7 @@ test("rolar o painel até o fim mantém a seção na mesma posição", async ({
   const preview = editor.getByRole("complementary");
   await preview.getByText("Quero contratar", { exact: true }).click();
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
   const panel = editor.locator("fieldset").first();
   const section = preview.locator("section").last();
   await panel.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -469,6 +477,7 @@ test("o celular herda estilos por propriedade e respeita a visibilidade após pu
   const heading = canvas.getByRole("heading", { level: 1 });
   await heading.click();
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
   const size = editor.getByRole("spinbutton", {
     name: "Tamanho da fonte (px)",
     exact: true,
@@ -513,4 +522,53 @@ test("o celular herda estilos por propriedade e respeita a visibilidade após pu
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(publicHeading).toHaveCSS("font-size", "26px");
   await expect(page.getByText("Quero contratar")).toBeVisible();
+});
+
+test("edita um depoimento e mantém tipografia independente por parte e dispositivo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (r) => r.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Em branco");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await editor.getByRole("button", { name: "Depoimento", exact: true }).click();
+  await editor
+    .getByRole("textbox", { name: "Conteúdo", exact: true })
+    .fill("A equipe me orientou com clareza e cuidado em todas as etapas.");
+  await editor
+    .getByRole("textbox", { name: "Nome", exact: true })
+    .fill("Renata Almeida");
+  await editor
+    .getByRole("textbox", { name: "Título ou cargo", exact: true })
+    .fill("Paciente");
+  await editor.getByRole("combobox", { name: "Avaliação" }).selectOption("4");
+  const name = preview.getByText("Renata Almeida");
+  await expect(preview.getByLabel("4 de 5 estrelas")).toBeVisible();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Nome", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
+  const size = editor.getByRole("spinbutton", {
+    name: "Tamanho da fonte (px)",
+    exact: true,
+  });
+  await size.fill("28");
+  await expect(name).toHaveCSS("font-size", "28px");
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await editor
+    .getByRole("slider", { name: "Tamanho da fonte", exact: true })
+    .fill("22");
+  await expect(size).toHaveValue("22");
+  await expect(name).toHaveCSS("font-size", "22px");
+  if (process.env.REVIEW_SHOT)
+    await page.screenshot({ path: process.env.REVIEW_SHOT });
+  await editor.getByRole("button", { name: "Ver desktop" }).click();
+  await expect(name).toHaveCSS("font-size", "28px");
+  await editor.getByRole("button", { name: "Imagem", exact: true }).click();
+  await expect(size).toHaveCount(0);
 });
