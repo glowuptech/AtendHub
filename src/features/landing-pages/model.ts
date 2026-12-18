@@ -49,6 +49,8 @@ const typography = z.object({
   fontStyle: z.enum(["normal", "italic"]).optional(),
   textDecoration: z.enum(["none", "underline", "line-through"]).optional(),
   shadowColor: color.optional(),
+  shadowX: z.number().min(-30).max(30).optional(),
+  shadowY: z.number().min(-30).max(30).optional(),
   shadowBlur: z.number().min(0).max(30).optional(),
 });
 const design = typography.extend({
@@ -63,7 +65,9 @@ const design = typography.extend({
   starColor: color.optional(),
   borderColor: color.optional(),
   fill: color.optional(),
-  textAlign: z.enum(["left", "center", "right"]).optional(),
+  hoverInk: color.optional(),
+  hoverFill: color.optional(),
+  textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
   buttonPosition: z.enum(["left", "center", "right"]).optional(),
   buttonWidth: z.number().int().min(1).max(100).optional(),
   padding: z

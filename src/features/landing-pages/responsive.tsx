@@ -9,6 +9,10 @@ type Keys =
   | keyof NonNullable<PageData["mobileTheme"]>;
 const labels: Record<Keys, string> = {
   font: "Fonte",
+  hoverInk: "Cor do texto ao passar o mouse",
+  hoverFill: "Fundo ao passar o mouse",
+  shadowX: "Deslocamento horizontal",
+  shadowY: "Deslocamento vertical",
   wordSpacing: "Espaçamento entre palavras",
   textTransform: "Transformação",
   fontStyle: "Estilo da fonte",

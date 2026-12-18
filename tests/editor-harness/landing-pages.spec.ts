@@ -77,16 +77,18 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     name: "Espaçamento entre linhas",
   });
   await letters.fill("2");
-  await lines.fill("1.8");
   const caption = preview.getByText("Quero contratar", { exact: true });
   await expect(caption).toHaveCSS("letter-spacing", "2px");
-  expect(
-    await caption.evaluate(
-      (el) =>
-        parseFloat(getComputedStyle(el).lineHeight) /
-        parseFloat(getComputedStyle(el).fontSize),
-    ),
-  ).toBeCloseTo(1.8);
+  await lines.fill("1.8");
+  await expect
+    .poll(() =>
+      caption.evaluate(
+        (el) =>
+          parseFloat(getComputedStyle(el).lineHeight) /
+          parseFloat(getComputedStyle(el).fontSize),
+      ),
+    )
+    .toBeCloseTo(1.8);
   if (process.env.TYPE_SHOT)
     await editor.screenshot({ path: process.env.TYPE_SHOT });
   await editor
@@ -175,15 +177,17 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   await expect(cta).toHaveCSS("margin", "8px");
   await expect(cta).toHaveCSS("padding-right", "32px");
   await editor
-    .getByRole("combobox", { name: "Posição do botão na coluna" })
-    .selectOption("center");
+    .getByRole("group", { name: "Posição do botão na coluna" })
+    .getByRole("button", { name: "Centro", exact: true })
+    .click();
   await editor
     .getByRole("spinbutton", { name: "Largura do botão (%)" })
     .fill("85");
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
   await editor
-    .getByRole("combobox", { name: "Texto dentro do botão" })
-    .selectOption("right");
+    .getByRole("group", { name: "Texto dentro do botão" })
+    .getByRole("button", { name: "Direita", exact: true })
+    .click();
   await expect(cta).toHaveCSS("text-align", "right");
   await expect(cta.locator("../..")).toHaveCSS("justify-self", "center");
   if (process.env.ALIGN_SHOT)
@@ -571,4 +575,58 @@ test("edita um depoimento e mantém tipografia independente por parte e disposit
   await expect(name).toHaveCSS("font-size", "28px");
   await editor.getByRole("button", { name: "Imagem", exact: true }).click();
   await expect(size).toHaveCount(0);
+});
+
+test("revisa título com IA sem substituir o original e aplica sombra e hover", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  await page.route("**/landing-text-revision", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      elementType: "h1",
+      text: "Conheça nosso atendimento",
+    });
+    return route.fulfill({ json: { text: "Conheça o nosso atendimento" } });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const canvas = editor.getByRole("complementary");
+  const title = canvas.getByRole("heading", { level: 1 });
+  await title.click();
+  await editor.getByRole("button", { name: "Editar com IA" }).click();
+  await expect(editor.getByText("Sugestão da IA")).toBeVisible();
+  await expect(title).toHaveText("Conheça nosso atendimento");
+  if (process.env.REVISION_SHOT)
+    await page.screenshot({ path: process.env.REVISION_SHOT });
+  await editor.getByRole("button", { name: "Aplicar sugestão" }).click();
+  await expect(title).toHaveText("Conheça o nosso atendimento");
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("group", { name: "Alinhamento do texto" })
+    .getByRole("button", { name: "Centro" })
+    .click();
+  await expect(title).toHaveCSS("text-align", "center");
+  await editor.getByRole("button", { name: "Editar sombra do texto" }).click();
+  await editor
+    .getByRole("spinbutton", { name: "Desfoque da sombra (px)" })
+    .fill("6");
+  await expect(title).toHaveCSS("text-shadow", "rgb(0, 0, 0) 0px 1px 6px");
+  await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
+  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#15803d");
+  await title.hover();
+  await expect(title).toHaveCSS("color", "rgb(21, 128, 61)");
+  await canvas.getByText("Falar com a equipe", { exact: true }).click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
+  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#ffffff");
+  await editor.getByLabel("Cor do botão ao passar o mouse").fill("#a21caf");
+  const button = canvas.getByText("Falar com a equipe", { exact: true });
+  await button.hover();
+  await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(button).toHaveCSS("background-color", "rgb(162, 28, 175)");
 });

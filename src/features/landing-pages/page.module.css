@@ -719,3 +719,62 @@
 .widget:has(> .testimonial) {
   width: 100%;
 }
+
+.landing .hoverInk:is(:hover, :focus-visible) {
+  color: var(--lp-hover-ink) !important;
+}
+.landing .hoverFill:is(:hover, :focus-visible) {
+  background-color: var(--lp-hover-fill) !important;
+}
+.alignmentField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.alignmentButtons {
+  display: flex;
+  gap: 2px;
+}
+.studio .alignmentButtons button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+.studio .alignmentButtons button[aria-pressed="true"] {
+  background: #ebe4fa;
+  color: #483181;
+  border-color: #8a72b5;
+}
+.revision {
+  display: grid;
+  gap: 6px;
+}
+.studio .revision button {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 5px;
+  color: #5943aa;
+}
+.revisionResult {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #ddd5ee;
+  border-radius: 8px;
+  background: #f9f6ff;
+}
+.revisionResult p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.revisionSpinner {
+  animation: revisionSpin 0.8s linear infinite;
+}
+@keyframes revisionSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

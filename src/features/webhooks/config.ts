@@ -1,6 +1,12 @@
 import { z } from "zod";
 export const webhookDestinations = [
   {
+    id:"landingTextRevision",
+    title:"Revisão de texto de landing pages",
+    description:"Recebe um título ou parágrafo em português e devolve a revisão no campo text.",
+    events:["landing_page.text_revision.requested"],
+  },
+  {
     id: "creativeBriefGeneration",
     title: "Geração de direcionamento de criativos",
     description: "Envia a ideia do anúncio e o contexto da etapa VIDA ao n8n e recebe cinco sugestões de direcionamento.",
@@ -123,6 +129,7 @@ const url = z
     }
   }, "Informe uma URL HTTPS válida, sem usuário, senha ou fragmento.");
 export const WebhookConfigSchema = z.object({
+  landingTextRevision: url.default(""),
   creativeBriefGeneration: url.default(""),
   creativeCaptionGeneration: url.default(""),
   creativeAnimation: url.default(""),
@@ -140,6 +147,7 @@ export const WebhookConfigSchema = z.object({
 });
 export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
 export const emptyWebhookConfig = (): WebhookConfig => ({
+  landingTextRevision:"",
   creativeBriefGeneration: "",
   creativeCaptionGeneration: "",
   creativeAnimation: "",

@@ -23,15 +23,21 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     fontFamily: d?.font ? fontInfo(d?.font)?.family : undefined,
     fontSize: d?.size,
     letterSpacing: d?.letterSpacing,
+    lineHeight: d?.lineHeight,
     wordSpacing: d?.wordSpacing,
     textTransform: d?.textTransform,
     fontStyle: d?.fontStyle,
     textDecoration: d?.textDecoration,
-    textShadow: d?.shadowBlur
-      ? "0 1px " + d.shadowBlur + "px " + (d.shadowColor ?? "#000000")
-      : "none",
-
-    lineHeight: d?.lineHeight,
+    textShadow:
+      d?.shadowBlur || d?.shadowX || d?.shadowY
+        ? (d.shadowX ?? 0) +
+          "px " +
+          (d.shadowY ?? 1) +
+          "px " +
+          (d.shadowBlur ?? 0) +
+          "px " +
+          (d.shadowColor ?? "#000000")
+        : "none",
     color: d?.ink,
     backgroundColor: d?.fill,
     textAlign: d?.textAlign,
@@ -51,7 +57,28 @@ function content(b: Block, preview: boolean, rules: string[]) {
   const base = elementStyle(b.design, b.type);
   const phoneDesign = mobileDesign(b);
   const mobile = elementStyle(phoneDesign, b.type);
-  const attrs = responsiveStyles(b.id, base, mobile, rules);
+  const hoverInk = !!(b.design?.hoverInk || phoneDesign.hoverInk);
+  const hoverFill = !!(b.design?.hoverFill || phoneDesign.hoverFill);
+  const hoverClass = [
+    hoverInk ? styles.hoverInk : "",
+    hoverFill ? styles.hoverFill : "",
+  ].join(" ");
+  const withHover = (style: CSSProperties, d: Block["design"]) =>
+    ({
+      ...style,
+      "--lp-hover-ink":
+        d?.hoverInk ?? d?.ink ?? (b.type === "button" ? "white" : "inherit"),
+      "--lp-hover-fill":
+        d?.hoverFill ??
+        d?.fill ??
+        (b.type === "button" ? "var(--accent)" : "transparent"),
+    }) as CSSProperties;
+  const attrs = responsiveStyles(
+    b.id,
+    hoverInk || hoverFill ? withHover(base, b.design) : base,
+    hoverInk || hoverFill ? withHover(mobile, phoneDesign) : mobile,
+    rules,
+  );
   const listAttrs = responsiveStyles(
     b.id + "-li",
     { lineHeight: base.lineHeight },
@@ -90,9 +117,12 @@ function content(b: Block, preview: boolean, rules: string[]) {
         flexDirection: design?.avatarPosition === "top" ? "column" : "row",
         alignItems:
           design?.avatarPosition === "top"
-            ? { left: "flex-start", center: "center", right: "flex-end" }[
-                design.textAlign ?? "left"
-              ]
+            ? {
+                left: "flex-start",
+                center: "center",
+                right: "flex-end",
+                justify: "flex-start",
+              }[design.textAlign ?? "left"]
             : "center",
       });
       const date =
@@ -179,7 +209,11 @@ function content(b: Block, preview: boolean, rules: string[]) {
     case "h2":
     case "h3": {
       const Tag = b.type;
-      return <Tag {...attrs}>{b.text}</Tag>;
+      return (
+        <Tag className={hoverClass} {...attrs}>
+          {b.text}
+        </Tag>
+      );
     }
     case "list":
       return (
@@ -198,7 +232,7 @@ function content(b: Block, preview: boolean, rules: string[]) {
       return (
         <a
           {...attrs}
-          className={styles.cta}
+          className={styles.cta + " " + hoverClass}
           href={preview ? undefined : b.url}
           data-lp-event={b.event}
         >
@@ -230,7 +264,11 @@ function content(b: Block, preview: boolean, rules: string[]) {
     case "spacer":
       return <div {...attrs} />;
     default:
-      return <p {...attrs}>{b.text}</p>;
+      return (
+        <p className={hoverClass} {...attrs}>
+          {b.text}
+        </p>
+      );
   }
 }
 export function LandingView({

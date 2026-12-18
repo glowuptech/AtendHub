@@ -1,4 +1,5 @@
 "use client";
+import { TextRevision } from "./text-revision";
 import { resolveSpacing, sides } from "./spacing";
 import { SpacingControl } from "./spacing-control";
 import { deviceMark, DeviceSettings } from "./responsive";
@@ -11,6 +12,11 @@ import {
 } from "./inspector-controls";
 import { useState } from "react";
 import {
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  RotateCcw,
   PanelsTopLeft,
   Quote,
   Heading1,
@@ -105,9 +111,10 @@ export function Library({
   );
 }
 const alignments = [
-  ["left", "Esquerda"],
-  ["center", "Centro"],
-  ["right", "Direita"],
+  ["left", "Esquerda", AlignLeft],
+  ["center", "Centro", AlignCenter],
+  ["right", "Direita", AlignRight],
+  ["justify", "Justificado", AlignJustify],
 ] as const;
 type Alignment = (typeof alignments)[number][0];
 function AlignmentInput({
@@ -115,32 +122,46 @@ function AlignmentInput({
   label,
   value,
   onChange,
+  justify = false,
 }: {
   mark?: React.ReactNode;
   label: string;
   value?: Alignment;
   onChange: (value?: Alignment) => void;
+  justify?: boolean;
 }) {
   return (
-    <label>
+    <div className={styles.alignmentField}>
       <span>
         {label}
         {mark}
       </span>
-      <select
-        value={value ?? ""}
-        onChange={(e) =>
-          onChange(e.target.value ? (e.target.value as Alignment) : undefined)
-        }
-      >
-        <option value="">Herdar da seção</option>
-        {alignments.map(([key, name]) => (
-          <option key={key} value={key}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
+      <div role="group" aria-label={label} className={styles.alignmentButtons}>
+        {alignments
+          .filter(([key]) => justify || key !== "justify")
+          .map(([key, name, Icon]) => (
+            <button
+              type="button"
+              key={key}
+              title={name}
+              aria-label={name}
+              aria-pressed={value === key}
+              onClick={() => onChange(key)}
+            >
+              <Icon size={16} aria-hidden="true" />
+            </button>
+          ))}
+        <button
+          type="button"
+          title="Herdar alinhamento"
+          aria-label="Herdar alinhamento"
+          aria-pressed={!value}
+          onClick={() => onChange(undefined)}
+        >
+          <RotateCcw size={15} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   );
 }
 export function Inspector({
@@ -161,6 +182,9 @@ export function Inspector({
   remove: () => void;
 }) {
   const [tab, setTab] = useState("Conteúdo");
+  const [hover, setHover] = useState(false);
+  const revisable = ["h1", "h2", "h3", "text"].includes(b.type);
+  const hoverable = revisable || b.type === "button";
   const design = mobile ? mobileDesign(b) : (b.design ?? {});
   const key = mobile ? "mobileDesign" : "design";
   const mark = (prop: keyof typeof design) =>
@@ -232,7 +256,9 @@ export function Inspector({
         mark={mark("buttonPosition")}
         label={testimonial ? "Posição na coluna" : "Posição do botão na coluna"}
         value={design.buttonPosition}
-        onChange={(buttonPosition) => apply({ buttonPosition })}
+        onChange={(buttonPosition) => {
+          if (buttonPosition !== "justify") apply({ buttonPosition });
+        }}
       />
       <NumericStyle
         label={testimonial ? "Largura do cartão" : "Largura do botão"}
@@ -252,14 +278,75 @@ export function Inspector({
     root = false,
   ) => (
     <>
-      <label>
-        Cor do texto
-        <input
-          type="color"
-          value={value.ink ?? "#202633"}
-          onChange={(e) => update({ ink: e.target.value })}
-        />
-      </label>
+      {root && hoverable && (
+        <div className={styles.tabs} aria-label="Estado das cores">
+          <button
+            type="button"
+            aria-pressed={!hover}
+            onClick={() => setHover(false)}
+          >
+            Normal
+          </button>
+          <button
+            type="button"
+            aria-pressed={hover}
+            onClick={() => setHover(true)}
+          >
+            Ao passar o mouse
+          </button>
+        </div>
+      )}
+      {root && hoverable && hover ? (
+        <>
+          {(
+            [
+              "hoverInk",
+              ...(b.type === "button" ? ["hoverFill" as const] : []),
+            ] as const
+          ).map((prop) => (
+            <div key={prop}>
+              <label>
+                {prop === "hoverInk"
+                  ? "Cor do texto ao passar o mouse"
+                  : "Cor do botão ao passar o mouse"}
+                {mark(prop)}
+                <input
+                  type="color"
+                  value={
+                    design[prop] ??
+                    (prop === "hoverFill" ? "#5943aa" : "#202633")
+                  }
+                  onChange={(e) => apply({ [prop]: e.target.value })}
+                />
+              </label>
+              {design[prop] && (
+                <button
+                  type="button"
+                  onClick={() => apply({ [prop]: undefined })}
+                >
+                  {prop === "hoverInk"
+                    ? "Restaurar cor do texto"
+                    : "Restaurar cor do botão"}
+                </button>
+              )}
+            </div>
+          ))}
+        </>
+      ) : (
+        <>
+          <label>
+            Cor do texto
+            <input
+              type="color"
+              value={value.ink ?? (b.type === "button" ? "#ffffff" : "#202633")}
+              onChange={(e) => update({ ink: e.target.value })}
+            />
+          </label>
+          {root &&
+            b.type === "button" &&
+            color("fill", "Cor de fundo", "#5943aa")}
+        </>
+      )}
       <PencilPanel label="Tipografia">
         <TypographyEditor
           clientId={clientId}
@@ -291,6 +378,22 @@ export function Inspector({
           value={value.shadowBlur}
           change={(shadowBlur) => update({ shadowBlur })}
         />
+        <NumericStyle
+          label="Deslocamento horizontal"
+          min={-30}
+          max={30}
+          fallback={0}
+          value={value.shadowX}
+          change={(shadowX) => update({ shadowX })}
+        />
+        <NumericStyle
+          label="Deslocamento vertical"
+          min={-30}
+          max={30}
+          fallback={1}
+          value={value.shadowY}
+          change={(shadowY) => update({ shadowY })}
+        />
       </PencilPanel>
     </>
   );
@@ -303,6 +406,7 @@ export function Inspector({
     });
   const alignment = (
     <AlignmentInput
+      justify={b.type !== "button" && !testimonial}
       mark={mark("textAlign")}
       label={
         b.type === "button" ? "Texto dentro do botão" : "Alinhamento do texto"
@@ -363,6 +467,14 @@ export function Inspector({
                 onChange={(e) => change({ text: e.target.value })}
               />
             </label>
+          )}
+          {revisable && (
+            <TextRevision
+              clientId={clientId}
+              text={b.text}
+              elementType={b.type}
+              apply={(text) => change({ text })}
+            />
           )}
           {testimonial && (
             <>
