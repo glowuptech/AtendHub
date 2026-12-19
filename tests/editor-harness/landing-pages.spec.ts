@@ -1,5 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import type { Entry } from "../../src/features/landing-pages/model";
+
+async function chooseColor(editor: Locator, label: string, hex: string) {
+  await editor.getByRole("button", { name: label, exact: true }).click();
+  const picker = editor.getByRole("dialog", { name: label, exact: true });
+  await picker.getByLabel("HEX", { exact: true }).fill(hex);
+  await picker.getByLabel("HEX", { exact: true }).press("Enter");
+  await picker.getByLabel("HEX", { exact: true }).press("Escape");
+}
 
 test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async ({
   page,
@@ -375,7 +383,7 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
     if (route.request().method() === "GET") return route.fulfill({ json: [] });
     const record = route.request().postDataJSON();
     const group = record.draft.sections[0].columns[0][0];
-    expect(group.inner.photo).toBe(urls[1]);
+    expect(group.inner.backdrop.photo).toBe(urls[1]);
     expect(group.inner.columns[0][0].url).toBe(urls[0]);
     return route.fulfill({ json: { ...record, revision: 1 } });
   });
@@ -395,6 +403,19 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
   await editor.getByLabel(/^Imagem do elemento/).setInputFiles(file);
   const preview = editor.getByRole("complementary");
   await expect(preview.locator("img")).toHaveAttribute("src", urls[0]);
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("combobox", { name: "Repetir", exact: true })
+    .selectOption("repeat-x");
+  await editor
+    .getByRole("combobox", { name: "Posição", exact: true })
+    .selectOption("custom");
+  await editor
+    .getByRole("spinbutton", { name: "Eixo horizontal (%)", exact: true })
+    .fill("20");
+  const fittedImage = preview.getByRole("img", { name: "Imagem", exact: true });
+  await expect(fittedImage).toHaveCSS("background-repeat", "repeat-x");
+  await expect(fittedImage).toHaveCSS("background-position", "20% 50%");
   if (process.env.IMAGE_UPLOAD_SHOT)
     await page.screenshot({ path: process.env.IMAGE_UPLOAD_SHOT });
   await preview.getByRole("button", { name: "Bloco", exact: true }).click();
@@ -617,14 +638,14 @@ test("revisa título com IA sem substituir o original e aplica sombra e hover", 
     .fill("6");
   await expect(title).toHaveCSS("text-shadow", "rgb(0, 0, 0) 0px 1px 6px");
   await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
-  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#15803d");
+  await chooseColor(editor, "Cor do texto ao passar o mouse", "#15803d");
   await title.hover();
   await expect(title).toHaveCSS("color", "rgb(21, 128, 61)");
   await canvas.getByText("Falar com a equipe", { exact: true }).click();
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
   await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
-  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#ffffff");
-  await editor.getByLabel("Cor do botão ao passar o mouse").fill("#a21caf");
+  await chooseColor(editor, "Cor do texto ao passar o mouse", "#ffffff");
+  await chooseColor(editor, "Cor do botão ao passar o mouse", "#a21caf");
   const button = canvas.getByText("Falar com a equipe", { exact: true });
   await button.hover();
   await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -809,4 +830,211 @@ test("publica botão com âncora renomeada, ícone e acesso a formulário", asyn
   await expect(formButton).toHaveAttribute("href", "/f/ficha");
   await expect(formButton).toHaveAttribute("target", "_blank");
   await expect(formButton).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+test("a cor aceita HEX com opacidade e restaura a cor herdada", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const title = editor
+    .getByRole("complementary")
+    .getByRole("heading", { level: 1 });
+  const inherited = await title.evaluate((el) => getComputedStyle(el).color);
+  await title.click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Cor do texto", exact: true })
+    .click();
+  const picker = editor.getByRole("dialog", {
+    name: "Cor do texto",
+    exact: true,
+  });
+  const hex = picker.getByLabel("HEX", { exact: true });
+  await hex.fill("#E12060");
+  await hex.press("Enter");
+  await picker
+    .getByRole("slider", { name: "Opacidade", exact: true })
+    .fill("50");
+  await expect(hex).toHaveValue("#E1206080");
+  await expect(title).toHaveCSS("color", "rgba(225, 32, 96, 0.5)");
+  await picker.getByRole("button", { name: "Copiar HEX" }).click();
+  await expect(picker.getByRole("status")).toHaveText("Código copiado.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "#E1206080",
+  );
+  if (process.env.COLOR_SHOT)
+    await page.screenshot({ path: process.env.COLOR_SHOT });
+  await picker.getByRole("button", { name: "Restaurar cor original" }).click();
+  await expect(title).toHaveCSS("color", inherited);
+  await hex.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(editor).toBeVisible();
+});
+
+test("configura fundos clássicos, gradiente no hover, vídeo e apresentação", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  const jpg = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1kAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const urls = [
+    "https://storage.example.test/primeiro.png",
+    "https://storage.example.test/segundo.png",
+  ];
+  let uploads = 0;
+  await page.route("https://storage.example.test/**", (route) =>
+    route.fulfill({ body: jpg, contentType: "image/png" }),
+  );
+  await page.route("**/landing-images", (route) =>
+    route.fulfill({ json: { url: urls[uploads++] } }),
+  );
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({
+      body: "<title>Vídeo de teste</title>",
+      contentType: "text/html",
+    }),
+  );
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  const firstSection = preview.locator("section[data-lp-section]").first();
+  await preview
+    .getByRole("button", { name: "Editar seção 1", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Fundo e cores", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Ao passar o mouse", exact: true })
+    .click();
+  await editor.getByRole("button", { name: "Gradiente", exact: true }).click();
+  await chooseColor(editor, "Segunda cor", "#E12060");
+  await firstSection.hover();
+  await expect(firstSection.locator('[class*="backgroundHover"]')).toHaveCSS(
+    "background-image",
+    /linear-gradient.*225, 32, 96/,
+  );
+  if (process.env.BACKDROP_SHOT)
+    await page.screenshot({ path: process.env.BACKDROP_SHOT });
+  await editor.getByRole("button", { name: "Normal", exact: true }).click();
+  await editor.getByRole("button", { name: "Vídeo", exact: true }).click();
+  await editor
+    .getByLabel("Link do vídeo")
+    .fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await editor.getByLabel("Início (segundos)").fill("10");
+  await editor.getByLabel("Término (segundos)").fill("25");
+  const frame = firstSection.locator('iframe[title="Vídeo de fundo"]');
+  await expect(frame).toHaveAttribute(
+    "src",
+    /youtube-nocookie.*start=10.*end=25/,
+  );
+  await editor
+    .getByRole("button", { name: "Ver celular", exact: true })
+    .click();
+  await expect(frame).toHaveCount(0);
+  await editor
+    .getByRole("button", { name: "Ver desktop", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Apresentação", exact: true })
+    .click();
+  const file = { name: "slide.png", mimeType: "image/png", buffer: jpg };
+  await editor.getByLabel(/Adicionar slide/).setInputFiles(file);
+  await expect(editor.getByLabel(/^Slide 1/)).toBeVisible();
+  await editor.getByLabel(/Adicionar slide/).setInputFiles(file);
+  await expect(editor.getByLabel(/^Slide 2/)).toBeVisible();
+  await editor
+    .getByRole("spinbutton", { name: "Duração do slide (ms)", exact: true })
+    .fill("1000");
+  await editor
+    .getByRole("combobox", { name: "Transição", exact: true })
+    .selectOption("right");
+  await expect(firstSection.locator('[data-transition="right"]')).toBeVisible();
+});
+
+test("duplica no menu, confirma Delete e compacta a página sem reservar espaço aos controles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const canvas = editor.getByRole("complementary");
+  const title = canvas.getByRole("heading", {
+    name: "Conheça nosso atendimento",
+  });
+  await title.click({ button: "right" });
+  const menu = editor.getByRole("menu", { name: "Ações de edição" });
+  await expect(
+    menu.getByRole("menuitem", { name: "Excluir", exact: true }),
+  ).toBeVisible();
+  if (process.env.COMPACT_SHOT)
+    await page.screenshot({ path: process.env.COMPACT_SHOT });
+  await menu.getByRole("menuitem", { name: "Duplicar", exact: true }).click();
+  await expect(title).toHaveCount(2);
+  await title.last().click();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveCount(2);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveCount(1);
+  await title.click();
+  await editor.getByRole("button", { name: "Avançado", exact: true }).click();
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Cima", exact: true })
+    .fill("-12");
+  await expect(title).toHaveCSS("padding-top", "0px");
+  await expect(title).toHaveCSS("margin-top", "-12px");
+  await canvas
+    .getByRole("button", { name: "Editar seção 1", exact: true })
+    .click();
+  const layout = editor.locator('details[id^="lp-section-"][open]').last();
+  await layout
+    .getByRole("spinbutton", { name: "Espaçamento vertical (px)" })
+    .fill("0");
+  await layout
+    .getByRole("spinbutton", { name: "Espaço entre elementos (px)" })
+    .fill("0");
+  const section = canvas.locator("section").first();
+  await expect(section).toHaveCSS("padding-top", "0px");
+  const height = await section.evaluate(
+    (e) => e.getBoundingClientRect().height,
+  );
+  await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
+  expect(
+    await section.evaluate((e) => e.getBoundingClientRect().height),
+  ).toBeCloseTo(height, 0);
+  await editor
+    .getByRole("button", { name: "Editar página", exact: true })
+    .click();
+  await canvas.getByText("Falar com a equipe", { exact: true }).click();
+  const url = await editor
+    .getByLabel("URL HTTPS", { exact: true })
+    .boundingBox();
+  const gear = await editor
+    .getByRole("button", { name: "Configurar destino do botão" })
+    .boundingBox();
+  expect(gear!.y).toBeCloseTo(url!.y, 0);
+  expect(gear!.height).toBeCloseTo(url!.height, 0);
 });

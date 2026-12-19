@@ -1,7 +1,19 @@
+import { BackgroundMotion } from "./background-motion";
+import {
+  backdropStyle,
+  getBackground,
+  hoverBackgroundVars,
+} from "./background-style";
+import {
+  cssImage,
+  imagePosition,
+  imageSize,
+  type ImageDisplay,
+} from "./background-model";
 import { ButtonIcon } from "./button-icons";
 import { anchorPattern, type Destination } from "./button-targets";
 import { responsiveStyles } from "./responsive";
-import { resolveSpacing } from "./spacing";
+import { contractedMargin, renderedPadding, resolveSpacing } from "./spacing";
 import { isPublicLink } from "@/features/client-links/model";
 import { fontInfo } from "./fonts";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
@@ -45,14 +57,14 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     color: d?.ink,
     backgroundColor: d?.fill,
     textAlign: d?.textAlign,
-    paddingTop: padding.top,
-    paddingRight: padding.right,
-    paddingBottom: padding.bottom,
-    paddingLeft: padding.left,
-    marginTop: margin?.top,
-    marginRight: margin?.right,
-    marginBottom: margin?.bottom,
-    marginLeft: margin?.left,
+    paddingTop: renderedPadding(padding.top),
+    paddingRight: renderedPadding(padding.right),
+    paddingBottom: renderedPadding(padding.bottom),
+    paddingLeft: renderedPadding(padding.left),
+    marginTop: contractedMargin(padding.top, margin?.top),
+    marginRight: contractedMargin(padding.right, margin?.right),
+    marginBottom: contractedMargin(padding.bottom, margin?.bottom),
+    marginLeft: contractedMargin(padding.left, margin?.left),
     borderRadius: type === "button" ? undefined : d?.radius,
     fontWeight: d?.weight,
   };
@@ -313,10 +325,40 @@ function content(
         </a>
       );
     }
-    case "image":
-      return isPublicLink(b.url) ? (
-        <img {...attrs} src={b.url} alt={b.text} loading="lazy" />
-      ) : null;
+    case "image": {
+      if (!isPublicLink(b.url)) return null;
+      if (!b.design?.imageDisplay && !phoneDesign.imageDisplay)
+        return <img {...attrs} src={b.url} alt={b.text} loading="lazy" />;
+      const displayStyle = (display?: ImageDisplay): CSSProperties =>
+        ({
+          backgroundImage: cssImage(b.url),
+          backgroundPosition: imagePosition(display),
+          backgroundSize: imageSize(display),
+          backgroundRepeat: display?.repeat ?? "no-repeat",
+          aspectRatio: display?.ratio ?? "auto",
+          "--lp-image-flow":
+            display?.ratio && display.ratio !== "auto" ? "absolute" : "static",
+          maxWidth:
+            display?.resolution && display.resolution !== "original"
+              ? Number(display.resolution)
+              : "100%",
+        }) as CSSProperties;
+      return (
+        <div
+          className={styles.fittedImage}
+          role={b.text ? "img" : undefined}
+          aria-label={b.text || undefined}
+          {...responsiveStyles(
+            b.id + "-image",
+            { ...base, ...displayStyle(b.design?.imageDisplay) },
+            { ...mobile, ...displayStyle(phoneDesign.imageDisplay) },
+            rules,
+          )}
+        >
+          <img src={b.url} alt="" aria-hidden="true" loading="lazy" />
+        </div>
+      );
+    }
     case "video":
       return isPublicLink(b.url) ? (
         <video
@@ -394,24 +436,43 @@ export function LandingView({
   const desktopRules: string[] = [];
   function renderSection(s: Section, sectionIndex: number): ReactNode {
     const small = { ...s, ...s.mobileStyle };
+    const desktopBackground = getBackground(s, false)!;
+    const phoneBackground = getBackground(s, true)!;
+    const desktopHover = getBackground(s, false, true);
+    const phoneHover = getBackground(s, true, true);
+    const animated = [
+      desktopBackground,
+      phoneBackground,
+      desktopHover,
+      phoneHover,
+    ].some(
+      (bg) => bg && (bg.mouse || bg.type === "video" || bg.type === "slides"),
+    );
     const sectionStyle = (v: Section) =>
       ({
-        backgroundColor: v.background,
-        backgroundImage:
-          v.photo && /^https:\/\//i.test(v.photo)
-            ? `linear-gradient(rgb(0 0 0 / ${v.shade ?? 35}%),rgb(0 0 0 / ${v.shade ?? 35}%)),url(${JSON.stringify(v.photo)})`
-            : "none",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
         color: v.color,
-        paddingBlock: v.padding,
+        paddingBlock: renderedPadding(v.padding),
+        marginTop: contractedMargin(v.padding, v.margin?.top),
+        marginBottom: contractedMargin(v.padding, v.margin?.bottom),
+        marginLeft: v.margin?.left,
+        marginRight: v.margin?.right,
+        "--lp-element-gap": (v.elementGap ?? 16) + "px",
+        "--lp-column-gap": (v.columnGap ?? 28) + "px",
         textAlign: v.align,
         "--items": { left: "start", center: "center", right: "end" }[v.align],
       }) as CSSProperties;
     const sectionAttrs = responsiveStyles(
       s.id,
-      sectionStyle(s),
-      sectionStyle(small),
+      {
+        ...sectionStyle(s),
+        ...backdropStyle(desktopBackground),
+        ...hoverBackgroundVars(desktopHover),
+      },
+      {
+        ...sectionStyle(small),
+        ...backdropStyle(phoneBackground),
+        ...hoverBackgroundVars(phoneHover),
+      },
       rules,
     );
     if (s.hideDesktop)
@@ -443,21 +504,42 @@ export function LandingView({
     }
     return (
       <section
+        className={styles.backdropSection}
         data-lp-section={renderSectionTools ? s.id : undefined}
         data-visibility={s.id}
         key={s.id}
         {...sectionAttrs}
       >
+        {(desktopHover || phoneHover) && (
+          <div className={styles.backgroundHover} aria-hidden="true" />
+        )}
+        {animated && (
+          <BackgroundMotion
+            desktop={desktopBackground}
+            phone={phoneBackground}
+            desktopHover={desktopHover}
+            phoneHover={phoneHover}
+            previewPhone={preview ? !!mobile : undefined}
+          />
+        )}
         {renderSectionTools?.(sectionIndex)}
         <div
-          className={styles.row}
+          className={styles.row + " " + styles.backdropContent}
           data-reverse={s.reverseMobile}
+          data-empty-row={
+            renderColumnTools && s.columns.every((col) => !col.length)
+              ? "true"
+              : undefined
+          }
           {...responsiveStyles(s.id + "-row", rowStyle, rowMobile, rules)}
         >
           {s.columns.map((col, i) => (
             <div
               data-lp-column={renderColumnTools ? i : undefined}
               className={styles.column}
+              data-empty={
+                renderColumnTools && col.length === 0 ? "true" : undefined
+              }
               key={i}
             >
               {col.map((b, index) => {

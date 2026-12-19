@@ -1,3 +1,17 @@
+import {
+  contractedMargin,
+  renderedPadding,
+} from "../../src/features/landing-pages/spacing";
+import {
+  imagePosition,
+  imageSize,
+  videoSource,
+} from "../../src/features/landing-pages/background-model";
+import { getBackground } from "../../src/features/landing-pages/background-style";
+import {
+  pickerHex,
+  readPickerColor,
+} from "../../src/features/landing-pages/color-value";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
@@ -152,4 +166,84 @@ it("valida o destino do botão e mantém o vínculo do botão com a âncora dupl
   draft.sections.pop();
   draft.sections[0].columns[0].shift();
   expect(validateButtonTargets(draft, [])).toContain("destino de cada botão");
+});
+
+it("preserva HEX com transparência e recusa valores que não são cores hexadecimais", () => {
+  const { draft } = initial("Serviço");
+  draft.accent = "#357abc80";
+  draft.sections[0].background = "#aabbcc20";
+  draft.sections[0].columns[0][0].design = { ink: "#fd004400" };
+  expect(schema.parse(draft)).toEqual(draft);
+  for (const hex of [
+    "#000000",
+    "#ffffff",
+    "#ff0000",
+    "#00ff00",
+    "#0000ff",
+    "#357abc80",
+    "#fd004400",
+  ])
+    expect(pickerHex(readPickerColor(hex))).toBe(hex);
+  draft.accent = "rgb(11 22 33)";
+  expect(draftSchema.safeParse(draft).success).toBe(false);
+});
+
+it("lê fundos legados e conserva os fundos independentes na publicação", () => {
+  const { draft } = initial("Serviço");
+  const section = draft.sections[0];
+  section.photo = "https://example.com/original.jpg";
+  expect(getBackground(section, false)?.photo).toBe(section.photo);
+  section.hoverBackdrop = {
+    type: "gradient",
+    color: "#ff004480",
+    second: "#001122",
+    endStop: 72,
+  };
+  section.mobileStyle = {
+    backdrop: {
+      type: "slides",
+      slides: ["https://example.com/slide.webp"],
+      loop: false,
+      transition: "right",
+    },
+  };
+  const saved = schema.parse(draft).sections[0];
+  expect(getBackground(saved, true)?.type).toBe("slides");
+  expect(getBackground(saved, true, true)).toEqual(section.hoverBackdrop);
+});
+it("resolve posição de imagem e aceita apenas origens e formatos de vídeo compatíveis", () => {
+  expect(imagePosition({ position: "custom", x: 20, y: 80 })).toBe("20% 80%");
+  expect(imageSize({ repeat: "repeat-x" })).toBe("auto");
+  expect(imageSize({ fit: "custom", scale: 55 })).toBe("55% auto");
+  expect(videoSource("https://youtu.be/dQw4w9WgXcQ")).toEqual({
+    kind: "youtube",
+    id: "dQw4w9WgXcQ",
+  });
+  expect(videoSource("https://player.vimeo.com/video/123?h=abc")).toEqual({
+    kind: "vimeo",
+    id: "123",
+    hash: "abc",
+  });
+  expect(videoSource("https://cdn.example.com/background.webm")).toMatchObject({
+    kind: "file",
+  });
+  expect(
+    videoSource("https://www.youtube.com.example.test/watch?v=dQw4w9WgXcQ"),
+  ).toBeNull();
+});
+
+it("salva espaçamentos negativos e combina a retração com a margem do elemento", () => {
+  const { draft } = initial("Serviço");
+  const section = draft.sections[0];
+  section.padding = -20;
+  section.margin = { linked: false, top: -12 };
+  section.elementGap = 0;
+  section.columns[0][0].design = {
+    padding: { linked: false, top: -12 },
+    margin: { linked: false, top: 5 },
+  };
+  expect(schema.parse(draft)).toEqual(draft);
+  expect(renderedPadding(-12)).toBe(0);
+  expect(contractedMargin(-12, 5)).toBe(-7);
+  expect(contractedMargin(8)).toBe(0);
 });

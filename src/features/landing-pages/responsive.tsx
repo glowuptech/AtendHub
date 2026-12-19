@@ -8,7 +8,12 @@ type Keys =
   | keyof NonNullable<Section["mobileStyle"]>
   | keyof NonNullable<PageData["mobileTheme"]>;
 const labels: Record<Keys, string> = {
+  backdrop: "Plano de fundo",
+  hoverBackdrop: "Fundo ao passar o mouse",
+  imageDisplay: "Enquadramento da imagem",
   font: "Fonte",
+  elementGap: "Espaço entre elementos",
+  columnGap: "Espaço entre colunas",
   buttonGap: "Espaçamento do ícone",
   buttonBorder: "Tipo de borda do botão",
   buttonBorderWidth: "Espessura da borda",

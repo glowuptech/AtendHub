@@ -1,3 +1,5 @@
+import { backdropSchema, imageDisplaySchema } from "./background-model";
+import { landingColorPattern } from "./color-value";
 import {
   anchorPattern,
   buttonIcons,
@@ -42,7 +44,7 @@ const types = [
   "divider",
   "spacer",
 ] as const;
-const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+const color = z.string().regex(landingColorPattern);
 const typography = z.object({
   font: z.string().max(180).refine(knownFont).optional(),
   letterSpacing: z.number().min(-2).max(12).optional(),
@@ -62,6 +64,7 @@ const typography = z.object({
   shadowBlur: z.number().min(0).max(30).optional(),
 });
 const design = typography.extend({
+  imageDisplay: imageDisplaySchema.optional(),
   reviewText: typography.optional(),
   reviewName: typography.optional(),
   reviewTitle: typography.optional(),
@@ -88,7 +91,7 @@ const design = typography.extend({
   buttonPosition: z.enum(["left", "center", "right"]).optional(),
   buttonWidth: z.number().int().min(1).max(100).optional(),
   padding: z
-    .union([z.number().int().min(0).max(100), spacingSchema(0)])
+    .union([z.number().int().min(-1000).max(100), spacingSchema(-1000)])
     .optional(),
   margin: spacingSchema(-1000).optional(),
   radius: z.number().int().min(0).max(100).optional(),
@@ -125,13 +128,18 @@ const leaf = z.object({
   event: z.enum(["", "Contact", "InitiateCheckout", "ViewContent"]),
 });
 const sectionStyle = z.object({
+  backdrop: backdropSchema.optional(),
+  hoverBackdrop: backdropSchema.nullable().optional(),
   photo: z
     .string()
     .max(2048)
     .refine((v) => !v || isPublicLink(v))
     .optional(),
   shade: z.number().int().min(0).max(90).optional(),
-  padding: z.number().int().min(0).max(160),
+  padding: z.number().int().min(-160).max(160),
+  margin: spacingSchema(-1000).optional(),
+  elementGap: z.number().int().min(0).max(120).optional(),
+  columnGap: z.number().int().min(0).max(120).optional(),
   width: z.number().int().min(320).max(1600),
   reverseMobile: z.boolean(),
   align: z.enum(["left", "center", "right"]),
@@ -209,6 +217,11 @@ export type Typography = z.infer<typeof typography>;
 export type Block = z.infer<typeof block>;
 export function mobileDesign(block: Block): NonNullable<Block["design"]> {
   const merged = { ...block.design, ...block.mobileDesign };
+  if (block.mobileDesign?.imageDisplay)
+    merged.imageDisplay = {
+      ...block.design?.imageDisplay,
+      ...block.mobileDesign.imageDisplay,
+    };
   for (const key of ["reviewText", "reviewName", "reviewTitle"] as const)
     if (block.mobileDesign?.[key])
       merged[key] = { ...block.design?.[key], ...block.mobileDesign[key] };
@@ -342,6 +355,7 @@ export const templates = [
   "Oferta",
   "Confirmação",
 ] as const;
+export const defaultLandingAccent = "#365d5a";
 export function initial(template: string): Entry {
   const id = crypto.randomUUID();
   const section = newSection();
@@ -406,7 +420,7 @@ export function initial(template: string): Entry {
       pixel: "",
       indexable: true,
       font: "system",
-      accent: "#365d5a",
+      accent: defaultLandingAccent,
       sections: template === "Em branco" ? [newSection()] : [section, action],
     },
   };
