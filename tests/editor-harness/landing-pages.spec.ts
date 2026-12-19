@@ -724,8 +724,45 @@ test("publica botão com âncora renomeada, ícone e acesso a formulário", asyn
     .getByRole("combobox", { name: "Destino", exact: true })
     .selectOption({ label: "#contato" });
   await editor
-    .getByRole("combobox", { name: "Ícone", exact: true })
-    .selectOption("whatsapp");
+    .getByRole("button", { name: "Selecionar ícone", exact: true })
+    .click();
+  const library = page.getByRole("dialog", {
+    name: "Biblioteca de ícones",
+    exact: true,
+  });
+  await expect(library).toBeVisible();
+  await expect(
+    library.getByRole("button", { name: "Inserir ícone" }),
+  ).toBeDisabled();
+  if (process.env.ICON_LIBRARY_SHOT)
+    await page.screenshot({ path: process.env.ICON_LIBRARY_SHOT });
+  const search = library.getByRole("searchbox", { name: "Buscar ícones" });
+  await library
+    .getByRole("button", { name: "Contato e redes", exact: true })
+    .click();
+  await search.fill("whats");
+  await expect(
+    library.getByRole("button", { name: "Telefone", exact: true }),
+  ).toHaveCount(0);
+  await library.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  await library.getByRole("button", { name: "Inserir ícone" }).click();
+  await expect(
+    editor.getByRole("button", { name: "WhatsApp", exact: true }),
+  ).toBeVisible();
+  await editor.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  await library.getByRole("button", { name: "Instagram", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(library).toHaveCount(0);
+  await expect(
+    editor.getByRole("button", { name: "WhatsApp", exact: true }),
+  ).toBeVisible();
+  await editor.getByRole("button", { name: "Remover ícone" }).click();
+  await expect(editor.getByLabel("Posição do ícone")).toHaveCount(0);
+  await editor
+    .getByRole("button", { name: "Selecionar ícone", exact: true })
+    .click();
+  await library.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  await library.getByRole("button", { name: "Inserir ícone" }).click();
   await editor.getByLabel("Posição do ícone").selectOption("right");
   if (process.env.BUTTON_SHOT)
     await page.screenshot({ path: process.env.BUTTON_SHOT });

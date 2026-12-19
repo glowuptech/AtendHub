@@ -3,12 +3,8 @@ import { useState } from "react";
 import useSWR from "swr";
 import { isPublicLink } from "@/features/client-links/model";
 import { Settings } from "lucide-react";
-import { ButtonIcon, iconName } from "./button-icons";
-import {
-  buttonIcons,
-  type ButtonTarget,
-  type Destination,
-} from "./button-targets";
+import { IconPicker } from "./icon-picker";
+import { type ButtonTarget, type Destination } from "./button-targets";
 import type { Block } from "./model";
 import styles from "./page.module.css";
 
@@ -149,38 +145,20 @@ export function ButtonSettings({
           </label>
         </div>
       )}
-      <label>
-        Ícone
-        <select
-          value={block.icon ?? ""}
-          onChange={(e) =>
-            change({ icon: (e.target.value || undefined) as Block["icon"] })
-          }
-        >
-          <option value="">Sem ícone</option>
-          {buttonIcons.map((icon) => (
-            <option key={icon} value={icon}>
-              {iconName(icon)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <IconPicker value={block.icon} change={(icon) => change({ icon })} />
       {block.icon && (
-        <div className={styles.linkSettings}>
-          <label>
-            Posição do ícone
-            <select
-              value={block.iconSide ?? "left"}
-              onChange={(e) =>
-                change({ iconSide: e.target.value as Block["iconSide"] })
-              }
-            >
-              <option value="left">Esquerda</option>
-              <option value="right">Direita</option>
-            </select>
-          </label>
-          <ButtonIcon name={block.icon} />
-        </div>
+        <label>
+          Posição do ícone
+          <select
+            value={block.iconSide ?? "left"}
+            onChange={(e) =>
+              change({ iconSide: e.target.value as Block["iconSide"] })
+            }
+          >
+            <option value="left">Esquerda</option>
+            <option value="right">Direita</option>
+          </select>
+        </label>
       )}
     </>
   );

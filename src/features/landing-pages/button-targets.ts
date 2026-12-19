@@ -9,6 +9,21 @@ export const buttonIcons = [
   "cart",
   "right",
   "down",
+  "up",
+  "left",
+  "chat",
+  "link",
+  "external",
+  "check",
+  "heart",
+  "star",
+  "clock",
+  "download",
+  "play",
+  "globe",
+  "form",
+  "gift",
+  "credit-card",
 ] as const;
 export const targetTypes = ["form", "bio", "landing", "anchor"] as const;
 export const anchorPattern = /^[A-Za-z][A-Za-z0-9_-]{0,79}$/;

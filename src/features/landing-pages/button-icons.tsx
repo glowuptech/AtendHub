@@ -1,5 +1,20 @@
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  MessageCircle,
+  Link2,
+  ExternalLink,
+  Check,
+  Heart,
+  Star,
+  Clock,
+  Download,
+  Play,
+  Globe,
+  ClipboardList,
+  Gift,
+  CreditCard,
   ArrowRight,
   CalendarDays,
   Mail,
@@ -8,6 +23,7 @@ import {
   ShoppingCart,
 } from "lucide-react";
 import { createElement } from "react";
+import type { buttonIcons } from "./button-targets";
 
 function Instagram() {
   return (
@@ -44,23 +60,44 @@ function WhatsApp() {
     </svg>
   );
 }
-import { buttonIcons } from "./button-targets";
-const catalog = {
-  phone: [Phone, "Telefone"],
-  whatsapp: [WhatsApp, "WhatsApp"],
-  instagram: [Instagram, "Instagram"],
-  mail: [Mail, "E-mail"],
-  calendar: [CalendarDays, "Calendário"],
-  pin: [MapPin, "Localização"],
-  cart: [ShoppingCart, "Carrinho"],
-  right: [ArrowRight, "Seta para direita"],
-  down: [ArrowDown, "Seta para baixo"],
+export type ButtonIconName = (typeof buttonIcons)[number];
+export const iconGroups = {
+  contact: "Contato e redes",
+  navigation: "Navegação",
+  actions: "Ações e serviços",
 } as const;
-export function iconName(icon: (typeof buttonIcons)[number]) {
-  return catalog[icon][1];
+
+export const iconCatalog = {
+  phone: [Phone, "Telefone", "contact"],
+  whatsapp: [WhatsApp, "WhatsApp", "contact"],
+  instagram: [Instagram, "Instagram", "contact"],
+  mail: [Mail, "E-mail", "contact"],
+  chat: [MessageCircle, "Conversa", "contact"],
+  pin: [MapPin, "Localização", "contact"],
+  globe: [Globe, "Site", "contact"],
+  right: [ArrowRight, "Seta para direita", "navigation"],
+  down: [ArrowDown, "Seta para baixo", "navigation"],
+  up: [ArrowUp, "Seta para cima", "navigation"],
+  left: [ArrowLeft, "Seta para esquerda", "navigation"],
+  link: [Link2, "Link", "navigation"],
+  external: [ExternalLink, "Link externo", "navigation"],
+  download: [Download, "Baixar", "navigation"],
+  calendar: [CalendarDays, "Calendário", "actions"],
+  clock: [Clock, "Horário", "actions"],
+  cart: [ShoppingCart, "Carrinho", "actions"],
+  form: [ClipboardList, "Formulário", "actions"],
+  check: [Check, "Confirmação", "actions"],
+  heart: [Heart, "Coração", "actions"],
+  star: [Star, "Estrela", "actions"],
+  play: [Play, "Reproduzir", "actions"],
+  gift: [Gift, "Presente", "actions"],
+  "credit-card": [CreditCard, "Cartão", "actions"],
+} as const;
+export function iconName(icon: ButtonIconName) {
+  return iconCatalog[icon][1];
 }
-export function ButtonIcon({ name }: { name: (typeof buttonIcons)[number] }) {
-  return createElement(catalog[name][0], {
+export function ButtonIcon({ name }: { name: ButtonIconName }) {
+  return createElement(iconCatalog[name][0], {
     width: "1em",
     height: "1em",
     "aria-hidden": true,
