@@ -91,7 +91,7 @@ const design = typography.extend({
   buttonPosition: z.enum(["left", "center", "right"]).optional(),
   buttonWidth: z.number().int().min(1).max(100).optional(),
   padding: z
-    .union([z.number().int().min(0).max(100), spacingSchema(0)])
+    .union([z.number().int().min(-1000).max(100), spacingSchema(-1000)])
     .optional(),
   margin: spacingSchema(-1000).optional(),
   radius: z.number().int().min(0).max(100).optional(),
@@ -136,7 +136,10 @@ const sectionStyle = z.object({
     .refine((v) => !v || isPublicLink(v))
     .optional(),
   shade: z.number().int().min(0).max(90).optional(),
-  padding: z.number().int().min(0).max(160),
+  padding: z.number().int().min(-160).max(160),
+  margin: spacingSchema(-1000).optional(),
+  elementGap: z.number().int().min(0).max(120).optional(),
+  columnGap: z.number().int().min(0).max(120).optional(),
   width: z.number().int().min(320).max(1600),
   reverseMobile: z.boolean(),
   align: z.enum(["left", "center", "right"]),

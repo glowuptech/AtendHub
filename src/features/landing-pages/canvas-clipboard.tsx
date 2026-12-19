@@ -6,7 +6,13 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { Copy, ClipboardPaste, Paintbrush } from "lucide-react";
+import {
+  Copy,
+  ClipboardPaste,
+  Paintbrush,
+  CopyPlus,
+  Trash2,
+} from "lucide-react";
 import {
   allSections,
   mobileDesign,
@@ -63,6 +69,9 @@ function pasteStyle(source: Source, target: Source, mobile: boolean) {
       photo,
       shade,
       padding,
+      margin,
+      elementGap,
+      columnGap,
       width,
       align,
       reverseMobile,
@@ -78,6 +87,9 @@ function pasteStyle(source: Source, target: Source, mobile: boolean) {
         photo,
         shade,
         padding,
+        margin,
+        elementGap,
+        columnGap,
         width,
         align,
         reverseMobile,
@@ -95,12 +107,16 @@ export function CanvasClipboard({
   enabled,
   edit,
   children,
+  modifyElement,
+  modifySection,
 }: {
   page: PageData;
   enabled: boolean;
   mobile: boolean;
   edit: (fn: (p: PageData) => void) => void;
   children: ReactNode;
+  modifyElement: (id: string, action: "duplicate" | "delete") => void;
+  modifySection: (id: string, action: "duplicate" | "delete") => void;
 }) {
   const [clipboard, setClipboard] = useState<Source>();
   const [menu, setMenu] = useState<{ target: Target; x: number; y: number }>();
@@ -148,7 +164,7 @@ export function CanvasClipboard({
             : undefined,
       },
       x: Math.max(0, Math.min(e.clientX, window.innerWidth - 212)),
-      y: Math.max(0, Math.min(e.clientY, window.innerHeight - 174)),
+      y: Math.max(0, Math.min(e.clientY, window.innerHeight - 213)),
     });
   }
   const at = menu && locate(page, menu.target);
@@ -186,6 +202,23 @@ export function CanvasClipboard({
     });
     closeMenu();
   }
+  function modify(action: "duplicate" | "delete") {
+    if (!at) return;
+    closeMenu();
+    if (at.source.kind === "section") modifySection(at.source.value.id, action);
+    else modifyElement(at.source.value.id, action);
+  }
+  const canDuplicate =
+    at &&
+    (at.source.kind === "section"
+      ? page.sections.length < 40
+      : at.root.columns
+          .concat(at.section.columns)
+          .some(
+            (column) =>
+              column.length < 40 &&
+              column.some((b) => b.id === at.source.value.id),
+          ));
   function closeMenu() {
     setMenu(undefined);
     trigger.current?.focus({ preventScroll: true });
@@ -205,6 +238,12 @@ export function CanvasClipboard({
             if (!e.currentTarget.contains(e.relatedTarget)) setMenu(undefined);
           }}
           onKeyDown={(e) => {
+            if (e.key === "Delete") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!e.repeat) modify("delete");
+              return;
+            }
             if (e.key === "Escape") {
               e.preventDefault();
               closeMenu();
@@ -257,6 +296,24 @@ export function CanvasClipboard({
           >
             <Paintbrush size={15} />
             Colar estilo
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!canDuplicate}
+            onClick={() => modify("duplicate")}
+          >
+            <CopyPlus size={15} />
+            Duplicar
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.menuDanger}
+            onClick={() => modify("delete")}
+          >
+            <Trash2 size={15} />
+            Excluir
           </button>
         </div>
       )}

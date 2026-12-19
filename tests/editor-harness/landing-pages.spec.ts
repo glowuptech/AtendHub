@@ -967,3 +967,74 @@ test("configura fundos clássicos, gradiente no hover, vídeo e apresentação",
     .selectOption("right");
   await expect(firstSection.locator('[data-transition="right"]')).toBeVisible();
 });
+
+test("duplica no menu, confirma Delete e compacta a página sem reservar espaço aos controles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const canvas = editor.getByRole("complementary");
+  const title = canvas.getByRole("heading", {
+    name: "Conheça nosso atendimento",
+  });
+  await title.click({ button: "right" });
+  const menu = editor.getByRole("menu", { name: "Ações de edição" });
+  await expect(
+    menu.getByRole("menuitem", { name: "Excluir", exact: true }),
+  ).toBeVisible();
+  if (process.env.COMPACT_SHOT)
+    await page.screenshot({ path: process.env.COMPACT_SHOT });
+  await menu.getByRole("menuitem", { name: "Duplicar", exact: true }).click();
+  await expect(title).toHaveCount(2);
+  await title.last().click();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveCount(2);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveCount(1);
+  await title.click();
+  await editor.getByRole("button", { name: "Avançado", exact: true }).click();
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Cima", exact: true })
+    .fill("-12");
+  await expect(title).toHaveCSS("padding-top", "0px");
+  await expect(title).toHaveCSS("margin-top", "-12px");
+  await canvas
+    .getByRole("button", { name: "Editar seção 1", exact: true })
+    .click();
+  const layout = editor.locator('details[id^="lp-section-"][open]').last();
+  await layout
+    .getByRole("spinbutton", { name: "Espaçamento vertical (px)" })
+    .fill("0");
+  await layout
+    .getByRole("spinbutton", { name: "Espaço entre elementos (px)" })
+    .fill("0");
+  const section = canvas.locator("section").first();
+  await expect(section).toHaveCSS("padding-top", "0px");
+  const height = await section.evaluate(
+    (e) => e.getBoundingClientRect().height,
+  );
+  await editor.getByRole("button", { name: "Visualizar", exact: true }).click();
+  expect(
+    await section.evaluate((e) => e.getBoundingClientRect().height),
+  ).toBeCloseTo(height, 0);
+  await editor
+    .getByRole("button", { name: "Editar página", exact: true })
+    .click();
+  await canvas.getByText("Falar com a equipe", { exact: true }).click();
+  const url = await editor
+    .getByLabel("URL HTTPS", { exact: true })
+    .boundingBox();
+  const gear = await editor
+    .getByRole("button", { name: "Configurar destino do botão" })
+    .boundingBox();
+  expect(gear!.y).toBeCloseTo(url!.y, 0);
+  expect(gear!.height).toBeCloseTo(url!.height, 0);
+});

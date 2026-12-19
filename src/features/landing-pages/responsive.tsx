@@ -12,6 +12,8 @@ const labels: Record<Keys, string> = {
   hoverBackdrop: "Fundo ao passar o mouse",
   imageDisplay: "Enquadramento da imagem",
   font: "Fonte",
+  elementGap: "Espaço entre elementos",
+  columnGap: "Espaço entre colunas",
   buttonGap: "Espaçamento do ícone",
   buttonBorder: "Tipo de borda do botão",
   buttonBorderWidth: "Espessura da borda",

@@ -1,4 +1,8 @@
 import {
+  contractedMargin,
+  renderedPadding,
+} from "../../src/features/landing-pages/spacing";
+import {
   imagePosition,
   imageSize,
   videoSource,
@@ -226,4 +230,20 @@ it("resolve posição de imagem e aceita apenas origens e formatos de vídeo com
   expect(
     videoSource("https://www.youtube.com.example.test/watch?v=dQw4w9WgXcQ"),
   ).toBeNull();
+});
+
+it("salva espaçamentos negativos e combina a retração com a margem do elemento", () => {
+  const { draft } = initial("Serviço");
+  const section = draft.sections[0];
+  section.padding = -20;
+  section.margin = { linked: false, top: -12 };
+  section.elementGap = 0;
+  section.columns[0][0].design = {
+    padding: { linked: false, top: -12 },
+    margin: { linked: false, top: 5 },
+  };
+  expect(schema.parse(draft)).toEqual(draft);
+  expect(renderedPadding(-12)).toBe(0);
+  expect(contractedMargin(-12, 5)).toBe(-7);
+  expect(contractedMargin(8)).toBe(0);
 });

@@ -24,3 +24,12 @@ export function uniform(value?: number): Spacing {
 export function resolveSpacing(value?: number | Spacing): Spacing {
   return typeof value === "object" ? value : uniform(value);
 }
+
+export function contractedMargin(padding?: number, margin?: number) {
+  return padding !== undefined && padding < 0
+    ? (margin ?? 0) + padding
+    : (margin ?? (padding === undefined ? undefined : 0));
+}
+export function renderedPadding(padding?: number) {
+  return padding === undefined ? undefined : Math.max(0, padding);
+}

@@ -50,7 +50,7 @@ export function ButtonSettings({
       <div className={styles.linkSettings}>
         {kind === "url" ? (
           <label>
-            URL HTTPS
+            <span>URL HTTPS</span>
             <input
               value={block.url}
               onChange={(e) => change({ url: e.target.value })}
@@ -59,7 +59,7 @@ export function ButtonSettings({
         ) : (
           <div>
             <strong>Destino do botão</strong>
-            <div>{selectedLabel ?? labels[kind]}</div>
+            <span>{selectedLabel ?? labels[kind]}</span>
           </div>
         )}
         <button

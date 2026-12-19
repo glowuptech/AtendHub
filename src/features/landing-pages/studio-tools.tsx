@@ -845,7 +845,7 @@ export function Inspector({
                       <SpacingControl
                         mark={mark("padding")}
                         title="Padding"
-                        min={0}
+                        min={-1000}
                         value={design.padding}
                         onChange={(padding) => apply({ padding })}
                       />

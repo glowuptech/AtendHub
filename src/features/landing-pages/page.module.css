@@ -1404,3 +1404,79 @@
   display: grid;
   gap: 8px;
 }
+
+.row {
+  gap: var(--lp-column-gap, 28px);
+}
+.column {
+  gap: var(--lp-element-gap, 16px);
+  position: relative;
+}
+.studio .column > .dropzone {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  min-height: 26px;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  background: #fcfbffef;
+  color: #504365;
+}
+.studio
+  .column
+  > .dropzone:not(:hover):not(:focus-visible):not([data-target="true"])
+  > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.studio [data-empty-row="true"] > .column {
+  min-height: 30px;
+}
+.studio [data-empty-row="true"] > .column > .dropzone {
+  left: 0;
+}
+.studio [data-empty-row="true"] > .column[data-empty] > .dropzone > span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  overflow: visible;
+  white-space: normal;
+}
+.studio .linkSettings {
+  grid-template-rows: auto auto;
+  align-items: stretch;
+  row-gap: 4px;
+}
+.studio .linkSettings > label,
+.studio .linkSettings > div {
+  display: contents;
+}
+.studio .linkSettings > label > span,
+.studio .linkSettings > div > strong {
+  grid-area: 1 / 1;
+}
+.studio .linkSettings > label > input,
+.studio .linkSettings > div > span {
+  grid-area: 2 / 1;
+  margin: 0;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+.studio .linkSettings > div > span {
+  display: flex;
+  align-items: center;
+}
+.studio .linkSettings > button {
+  grid-area: 2 / 2;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+.studio .contextMenu .menuDanger {
+  color: #9b2f46;
+}

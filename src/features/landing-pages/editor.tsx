@@ -42,7 +42,8 @@ import { getBackground } from "./background-style";
 import { createClient } from "@/lib/supabase/client";
 import { landingVideoBucket, landingVideoLimit } from "./video-upload";
 import { ColorPicker } from "./color-picker";
-import { StyleSections } from "./inspector-controls";
+import { NumericStyle, StyleSections } from "./inspector-controls";
+import { SpacingControl } from "./spacing-control";
 import { ImageField, type UploadImage } from "./image-field";
 import { deviceMark, DeviceSettings } from "./responsive";
 import { CanvasClipboard } from "./canvas-clipboard";
@@ -376,6 +377,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     });
   }
   function editSection(id: string) {
+    setSelected("");
     setTool("structure");
     requestAnimationFrame(() => {
       const panel = document.getElementById(
@@ -448,6 +450,58 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     setSelected("");
     setTool("library");
   }
+  function modifyElement(
+    id: string,
+    action: "duplicate" | "delete",
+    ask = true,
+  ) {
+    if (busy || clean) return;
+    const block = sections
+      .flatMap((s) => s.columns.flat())
+      .find((b) => b.id === id);
+    if (!block) return;
+    if (
+      action === "delete" &&
+      ask &&
+      !window.confirm(
+        `Excluir ${names[block.type].toLowerCase()}${block.type === "group" ? " e seu conteúdo" : ""}?`,
+      )
+    )
+      return;
+    edit((p) => {
+      for (const section of allSections(p))
+        for (const column of section.columns) {
+          const index = column.findIndex((b) => b.id === id);
+          if (index < 0) continue;
+          if (action === "delete") {
+            column.splice(index, 1);
+            if (selected === id || block.type === "group") {
+              setSelected("");
+              setTool("library");
+            }
+          } else if (column.length < 40) {
+            const copy = duplicateBlock(column[index]);
+            if (copy.type === "group")
+              copy.inner = cloneSection(copy.inner) as typeof copy.inner;
+            column.splice(index + 1, 0, copy);
+            setTarget({
+              sectionId: section.id,
+              column: section.columns.indexOf(column),
+            });
+            if (copy.type === "group") editSection(copy.inner.id);
+            else setTool("element");
+            setSelected(copy.id);
+          }
+          return;
+        }
+    });
+  }
+  function modifySection(id: string, action: "duplicate" | "delete") {
+    const index = page?.sections.findIndex((s) => s.id === id) ?? -1;
+    if (index < 0 || busy || clean) return;
+    if (action === "delete") deleteSection(index);
+    else if (page && page.sections.length < 40) duplicateSection(index);
+  }
   function moveSection(from: number, to: number) {
     edit((p) => {
       const [s] = p.sections.splice(from, 1);
@@ -459,6 +513,27 @@ export function LandingEditor({ clientId }: { clientId: string }) {
       ref={dialog}
       className={styles.editorDialog}
       aria-label="Montador de landing pages"
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Delete" ||
+          event.repeat ||
+          !selected ||
+          busy ||
+          clean ||
+          event.defaultPrevented
+        )
+          return;
+        if (
+          event.target instanceof Element &&
+          (event.target.closest("dialog") !== event.currentTarget ||
+            event.target.closest(
+              'input,textarea,select,[contenteditable],[role="dialog"]:not(dialog)',
+            ))
+        )
+          return;
+        event.preventDefault();
+        modifyElement(selected, "delete");
+      }}
       onCancel={(event) => {
         event.preventDefault();
         closeEditor();
@@ -648,30 +723,8 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                     if (b) Object.assign(b, patch);
                   })
                 }
-                duplicate={() =>
-                  edit((p) => {
-                    for (const sec of allSections(p))
-                      for (const col of sec.columns) {
-                        const at = col.findIndex((b) => b.id === selected);
-                        if (at >= 0) {
-                          const copy = duplicateBlock(col[at]);
-                          col.splice(at + 1, 0, copy);
-                          setSelected(copy.id);
-                          return;
-                        }
-                      }
-                  })
-                }
-                remove={() =>
-                  edit((p) => {
-                    for (const sec of allSections(p))
-                      sec.columns = sec.columns.map((col) =>
-                        col.filter((b) => b.id !== selected),
-                      );
-                    setTool("library");
-                    setSelected("");
-                  })
-                }
+                duplicate={() => modifyElement(selected, "duplicate")}
+                remove={() => modifyElement(selected, "delete", false)}
               />
             )}
             {tool === "page" && (
@@ -935,23 +988,49 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                     <option value="right">Direita</option>
                                   </select>
                                 </label>
-                                <label>
-                                  <span>
-                                    Espaçamento vertical · {s.padding}px
-                                    {mark("padding")}
-                                  </span>
-                                  <input
-                                    type="range"
-                                    min="0"
-                                    max="160"
-                                    value={s.padding}
-                                    onChange={(e) =>
-                                      updateStyle({
-                                        padding: Number(e.target.value),
-                                      })
-                                    }
-                                  />
-                                </label>
+                                <NumericStyle
+                                  label="Espaçamento vertical"
+                                  min={-160}
+                                  max={160}
+                                  fallback={56}
+                                  value={s.padding}
+                                  mark={mark("padding")}
+                                  change={(padding) =>
+                                    updateStyle({
+                                      padding:
+                                        padding ?? (mobile ? undefined : 56),
+                                    })
+                                  }
+                                />
+                                <NumericStyle
+                                  label="Espaço entre elementos"
+                                  min={0}
+                                  max={120}
+                                  fallback={16}
+                                  value={s.elementGap}
+                                  mark={mark("elementGap")}
+                                  change={(elementGap) =>
+                                    updateStyle({ elementGap })
+                                  }
+                                />
+                                <NumericStyle
+                                  label="Espaço entre colunas"
+                                  min={0}
+                                  max={120}
+                                  fallback={28}
+                                  value={s.columnGap}
+                                  mark={mark("columnGap")}
+                                  change={(columnGap) =>
+                                    updateStyle({ columnGap })
+                                  }
+                                />
+                                <SpacingControl
+                                  title="Margem da seção"
+                                  min={-1000}
+                                  value={s.margin}
+                                  mark={mark("margin")}
+                                  onChange={(margin) => updateStyle({ margin })}
+                                />
                                 <label>
                                   <span>
                                     Largura máxima · {s.width}px{mark("width")}
@@ -1237,6 +1316,8 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                 page={page}
                 enabled={!clean && !busy}
                 edit={edit}
+                modifyElement={modifyElement}
+                modifySection={modifySection}
               >
                 <LandingView
                   mobile={mobile}
@@ -1327,14 +1408,18 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                 e.target === e.currentTarget
                               ) {
                                 e.stopPropagation();
-                                if (b.type === "group") editSection(b.inner.id);
-                                else pick(b.id, si, ci);
+                                if (b.type === "group") {
+                                  editSection(b.inner.id);
+                                  setSelected(b.id);
+                                } else pick(b.id, si, ci);
                               }
                             }}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (b.type === "group") editSection(b.inner.id);
-                              else pick(b.id, si, ci);
+                              if (b.type === "group") {
+                                editSection(b.inner.id);
+                                setSelected(b.id);
+                              } else pick(b.id, si, ci);
                             }}
                           >
                             {content}
@@ -1383,7 +1468,8 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                               target.column === ci
                             }
                           >
-                            <Plus size={14} /> Adicionar elemento
+                            <Plus size={14} aria-hidden="true" />{" "}
+                            <span>Adicionar elemento</span>
                           </button>
                         )
                   }

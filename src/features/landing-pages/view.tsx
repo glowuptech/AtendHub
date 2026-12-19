@@ -13,7 +13,7 @@ import {
 import { ButtonIcon } from "./button-icons";
 import { anchorPattern, type Destination } from "./button-targets";
 import { responsiveStyles } from "./responsive";
-import { resolveSpacing } from "./spacing";
+import { contractedMargin, renderedPadding, resolveSpacing } from "./spacing";
 import { isPublicLink } from "@/features/client-links/model";
 import { fontInfo } from "./fonts";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
@@ -57,14 +57,14 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     color: d?.ink,
     backgroundColor: d?.fill,
     textAlign: d?.textAlign,
-    paddingTop: padding.top,
-    paddingRight: padding.right,
-    paddingBottom: padding.bottom,
-    paddingLeft: padding.left,
-    marginTop: margin?.top,
-    marginRight: margin?.right,
-    marginBottom: margin?.bottom,
-    marginLeft: margin?.left,
+    paddingTop: renderedPadding(padding.top),
+    paddingRight: renderedPadding(padding.right),
+    paddingBottom: renderedPadding(padding.bottom),
+    paddingLeft: renderedPadding(padding.left),
+    marginTop: contractedMargin(padding.top, margin?.top),
+    marginRight: contractedMargin(padding.right, margin?.right),
+    marginBottom: contractedMargin(padding.bottom, margin?.bottom),
+    marginLeft: contractedMargin(padding.left, margin?.left),
     borderRadius: type === "button" ? undefined : d?.radius,
     fontWeight: d?.weight,
   };
@@ -451,7 +451,13 @@ export function LandingView({
     const sectionStyle = (v: Section) =>
       ({
         color: v.color,
-        paddingBlock: v.padding,
+        paddingBlock: renderedPadding(v.padding),
+        marginTop: contractedMargin(v.padding, v.margin?.top),
+        marginBottom: contractedMargin(v.padding, v.margin?.bottom),
+        marginLeft: v.margin?.left,
+        marginRight: v.margin?.right,
+        "--lp-element-gap": (v.elementGap ?? 16) + "px",
+        "--lp-column-gap": (v.columnGap ?? 28) + "px",
         textAlign: v.align,
         "--items": { left: "start", center: "center", right: "end" }[v.align],
       }) as CSSProperties;
@@ -520,12 +526,20 @@ export function LandingView({
         <div
           className={styles.row + " " + styles.backdropContent}
           data-reverse={s.reverseMobile}
+          data-empty-row={
+            renderColumnTools && s.columns.every((col) => !col.length)
+              ? "true"
+              : undefined
+          }
           {...responsiveStyles(s.id + "-row", rowStyle, rowMobile, rules)}
         >
           {s.columns.map((col, i) => (
             <div
               data-lp-column={renderColumnTools ? i : undefined}
               className={styles.column}
+              data-empty={
+                renderColumnTools && col.length === 0 ? "true" : undefined
+              }
               key={i}
             >
               {col.map((b, index) => {
