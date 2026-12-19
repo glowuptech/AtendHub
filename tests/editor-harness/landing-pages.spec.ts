@@ -1038,3 +1038,121 @@ test("duplica no menu, confirma Delete e compacta a página sem reservar espaço
   expect(gear!.y).toBeCloseTo(url!.y, 0);
   expect(gear!.height).toBeCloseTo(url!.height, 0);
 });
+
+test("configura cabeçalho com logotipo, navegação móvel, âncora e CTA fixo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  const logo = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1kAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const logoUrl = "https://storage.example.test/logo.png";
+  let saved: Entry["draft"] | undefined;
+  await page.route("https://storage.example.test/logo.png", (route) =>
+    route.fulfill({
+      path: "public/logos/horizonte-demo.svg",
+      contentType: "image/svg+xml",
+    }),
+  );
+  await page.route("**/landing-images", (route) =>
+    route.fulfill({ json: { url: logoUrl } }),
+  );
+  await page.route("**/landing-pages", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    const request = route.request().postDataJSON();
+    saved = request.draft;
+    return route.fulfill({
+      json: { ...request, revision: 1, published_slug: request.draft.slug },
+    });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await preview
+    .getByRole("button", { name: "Adicionar à seção 2, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Âncora", exact: true }).click();
+  await editor.getByLabel("Nome da âncora").fill("atendimento");
+  await editor.getByRole("button", { name: "Cabeçalho", exact: true }).click();
+  await editor.getByRole("button", { name: "Adicionar cabeçalho" }).click();
+  await editor.getByLabel("Nome da marca").fill("Clínica Aurora");
+  await editor
+    .getByLabel(/^Logotipo/)
+    .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logo });
+  await expect(
+    preview.getByRole("img", { name: "Clínica Aurora" }),
+  ).toHaveAttribute("src", logoUrl);
+  await editor.getByRole("button", { name: "Adicionar link" }).click();
+  const item = editor
+    .locator('details:has(> summary:text-is("Links do menu")) > details')
+    .first();
+  await item.locator("summary").click();
+  await item.getByLabel("Texto do link").fill("Atendimento");
+  await item
+    .getByRole("button", { name: "Configurar destino do link" })
+    .click();
+  await item
+    .getByRole("combobox", { name: "Tipo de destino", exact: true })
+    .selectOption("anchor");
+  await item
+    .getByRole("combobox", { name: "Destino", exact: true })
+    .selectOption({ label: "#atendimento" });
+  await editor.getByText("Botão de ação (CTA)", { exact: true }).click();
+  await editor.getByRole("button", { name: "Adicionar CTA" }).click();
+  const cta = editor.locator(
+    'details:has(> summary:text-is("Botão de ação (CTA)"))',
+  );
+  await cta.getByLabel("Texto do link").fill("Agendar consulta");
+  await cta.getByLabel("URL HTTPS").fill("https://example.com/agendar");
+  await editor.getByText("Aparência e celular", { exact: true }).click();
+  await editor.getByLabel("Fixar no topo ao rolar").check();
+  await editor
+    .getByRole("combobox", { name: "Menu no celular" })
+    .selectOption("both");
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await expect(
+    preview.getByText("Agendar consulta", { exact: true }),
+  ).toBeVisible();
+  const toggle = preview.getByRole("button", { name: "Abrir menu" });
+  await toggle.click();
+  await expect(
+    preview
+      .getByRole("navigation", { name: "Menu principal" })
+      .getByText("Atendimento", { exact: true }),
+  ).toBeVisible();
+  if (process.env.HEADER_SHOT)
+    await page.screenshot({ path: process.env.HEADER_SHOT });
+  await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(editor.getByRole("status")).toHaveText("Página publicada.");
+  expect(saved?.header?.sticky).toBe(true);
+  await page.evaluate(
+    (p) => sessionStorage.setItem("published-landing", JSON.stringify(p)),
+    saved,
+  );
+  await page.goto("/tests/editor-harness/index.html?public-landing");
+  const publicMenu = page.getByRole("navigation", { name: "Menu principal" });
+  await expect(
+    publicMenu.getByRole("link", { name: "Atendimento" }),
+  ).toHaveAttribute("href", "#atendimento");
+  await expect(
+    page.getByRole("link", { name: "Agendar consulta" }),
+  ).toHaveAttribute("href", "https://example.com/agendar");
+  await page.setViewportSize({ width: 390, height: 320 });
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await publicMenu.getByRole("link", { name: "Atendimento" }).click();
+  await expect(page).toHaveURL(/#atendimento$/);
+  await expect(publicMenu).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Abrir menu" }),
+  ).toBeInViewport();
+  expect(
+    await page
+      .getByRole("banner")
+      .evaluate((el) => getComputedStyle(el).position),
+  ).toBe("sticky");
+});

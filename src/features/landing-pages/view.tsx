@@ -1,3 +1,4 @@
+import { LandingMenu } from "./header-view";
 import { BackgroundMotion } from "./background-motion";
 import {
   backdropStyle,
@@ -628,10 +629,33 @@ export function LandingView({
   const css = preview
     ? (mobile ? rules : desktopRules).join("")
     : `@media(max-width:600px){${rules.join("")}}@media(width > 600px){${desktopRules.join("")}}`;
+  const header = page.header;
+  const resolveHeaderLink = (
+    item: NonNullable<typeof header>["items"][number],
+  ) => {
+    const href = buttonHref(item, anchors, links);
+    return {
+      item,
+      href:
+        preview && (!href?.startsWith("#") || !!renderBlock) ? undefined : href,
+    };
+  };
+  const landingStyle = {
+    ...theme.style,
+    "--lp-anchor-offset": header?.sticky ? header.height + 12 + "px" : "16px",
+  } as CSSProperties;
   return (
-    <div className={styles.landing} {...theme}>
+    <div className={styles.landing} {...theme} style={landingStyle}>
       {faces && <style>{faces}</style>}
       {css && <style>{css}</style>}
+      {header && (
+        <LandingMenu
+          header={header}
+          links={header.items.map(resolveHeaderLink)}
+          cta={header.cta ? resolveHeaderLink(header.cta) : undefined}
+          mobile={preview ? !!mobile : undefined}
+        />
+      )}
       {nodes}
     </div>
   );

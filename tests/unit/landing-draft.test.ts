@@ -1,4 +1,8 @@
 import {
+  newLandingHeader,
+  newHeaderLink,
+} from "../../src/features/landing-pages/header-model";
+import {
   contractedMargin,
   renderedPadding,
 } from "../../src/features/landing-pages/spacing";
@@ -18,6 +22,7 @@ import { expect, it } from "vitest";
 import {
   cloneSection,
   validateButtonTargets,
+  needsLandingDestinations,
   element,
   draftSchema,
   initial,
@@ -246,4 +251,33 @@ it("salva espaçamentos negativos e combina a retração com a margem do element
   expect(renderedPadding(-12)).toBe(0);
   expect(contractedMargin(-12, 5)).toBe(-7);
   expect(contractedMargin(8)).toBe(0);
+});
+
+it("salva cabeçalho opcional e valida o menu e CTA contra os destinos da página", () => {
+  const { draft } = initial("Serviço");
+  expect(schema.parse(draft).header).toBeUndefined();
+  const anchor = { ...element("anchor"), anchorName: "agenda" };
+  draft.sections[0].columns[0].push(anchor);
+  draft.sections[1].columns[0][0].url = "https://example.com";
+  draft.header = newLandingHeader("Clínica Aurora");
+  draft.header.background = "#ffffffcc";
+  draft.header.items = [
+    {
+      ...newHeaderLink("Agenda"),
+      buttonTarget: { kind: "anchor", id: anchor.id },
+    },
+  ];
+  const formId = crypto.randomUUID();
+  draft.header.cta = {
+    ...newHeaderLink("Agendar"),
+    buttonTarget: { kind: "form", id: formId },
+  };
+  expect(schema.parse(draft).header).toEqual(draft.header);
+  expect(needsLandingDestinations(draft)).toBe(true);
+  expect(validateButtonTargets(draft, [])).toContain("cabeçalho");
+  expect(
+    validateButtonTargets(draft, [
+      { kind: "form", id: formId, label: "Agenda", href: "/f/agenda" },
+    ]),
+  ).toBeUndefined();
 });
