@@ -57,6 +57,8 @@ function pasteStyle(source: Source, target: Source, mobile: boolean) {
   if (from && to) {
     const {
       background,
+      backdrop,
+      hoverBackdrop,
       color,
       photo,
       shade,
@@ -66,16 +68,21 @@ function pasteStyle(source: Source, target: Source, mobile: boolean) {
       reverseMobile,
     } = mobile ? { ...from, ...from.mobileStyle } : from;
     const dest = mobile ? (to.mobileStyle ??= {}) : to;
-    Object.assign(dest, {
-      background,
-      color,
-      photo,
-      shade,
-      padding,
-      width,
-      align,
-      reverseMobile,
-    });
+    Object.assign(
+      dest,
+      structuredClone({
+        background,
+        backdrop,
+        hoverBackdrop,
+        color,
+        photo,
+        shade,
+        padding,
+        width,
+        align,
+        reverseMobile,
+      }),
+    );
   } else if (source.kind === "element" && target.kind === "element") {
     if (mobile)
       target.value.mobileDesign = structuredClone(mobileDesign(source.value));

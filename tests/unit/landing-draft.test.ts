@@ -1,4 +1,10 @@
 import {
+  imagePosition,
+  imageSize,
+  videoSource,
+} from "../../src/features/landing-pages/background-model";
+import { getBackground } from "../../src/features/landing-pages/background-style";
+import {
   pickerHex,
   readPickerColor,
 } from "../../src/features/landing-pages/color-value";
@@ -176,4 +182,48 @@ it("preserva HEX com transparência e recusa valores que não são cores hexadec
     expect(pickerHex(readPickerColor(hex))).toBe(hex);
   draft.accent = "rgb(11 22 33)";
   expect(draftSchema.safeParse(draft).success).toBe(false);
+});
+
+it("lê fundos legados e conserva os fundos independentes na publicação", () => {
+  const { draft } = initial("Serviço");
+  const section = draft.sections[0];
+  section.photo = "https://example.com/original.jpg";
+  expect(getBackground(section, false)?.photo).toBe(section.photo);
+  section.hoverBackdrop = {
+    type: "gradient",
+    color: "#ff004480",
+    second: "#001122",
+    endStop: 72,
+  };
+  section.mobileStyle = {
+    backdrop: {
+      type: "slides",
+      slides: ["https://example.com/slide.webp"],
+      loop: false,
+      transition: "right",
+    },
+  };
+  const saved = schema.parse(draft).sections[0];
+  expect(getBackground(saved, true)?.type).toBe("slides");
+  expect(getBackground(saved, true, true)).toEqual(section.hoverBackdrop);
+});
+it("resolve posição de imagem e aceita apenas origens e formatos de vídeo compatíveis", () => {
+  expect(imagePosition({ position: "custom", x: 20, y: 80 })).toBe("20% 80%");
+  expect(imageSize({ repeat: "repeat-x" })).toBe("auto");
+  expect(imageSize({ fit: "custom", scale: 55 })).toBe("55% auto");
+  expect(videoSource("https://youtu.be/dQw4w9WgXcQ")).toEqual({
+    kind: "youtube",
+    id: "dQw4w9WgXcQ",
+  });
+  expect(videoSource("https://player.vimeo.com/video/123?h=abc")).toEqual({
+    kind: "vimeo",
+    id: "123",
+    hash: "abc",
+  });
+  expect(videoSource("https://cdn.example.com/background.webm")).toMatchObject({
+    kind: "file",
+  });
+  expect(
+    videoSource("https://www.youtube.com.example.test/watch?v=dQw4w9WgXcQ"),
+  ).toBeNull();
 });

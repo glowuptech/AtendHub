@@ -1,3 +1,4 @@
+import { backdropSchema, imageDisplaySchema } from "./background-model";
 import { landingColorPattern } from "./color-value";
 import {
   anchorPattern,
@@ -63,6 +64,7 @@ const typography = z.object({
   shadowBlur: z.number().min(0).max(30).optional(),
 });
 const design = typography.extend({
+  imageDisplay: imageDisplaySchema.optional(),
   reviewText: typography.optional(),
   reviewName: typography.optional(),
   reviewTitle: typography.optional(),
@@ -126,6 +128,8 @@ const leaf = z.object({
   event: z.enum(["", "Contact", "InitiateCheckout", "ViewContent"]),
 });
 const sectionStyle = z.object({
+  backdrop: backdropSchema.optional(),
+  hoverBackdrop: backdropSchema.nullable().optional(),
   photo: z
     .string()
     .max(2048)
@@ -210,6 +214,11 @@ export type Typography = z.infer<typeof typography>;
 export type Block = z.infer<typeof block>;
 export function mobileDesign(block: Block): NonNullable<Block["design"]> {
   const merged = { ...block.design, ...block.mobileDesign };
+  if (block.mobileDesign?.imageDisplay)
+    merged.imageDisplay = {
+      ...block.design?.imageDisplay,
+      ...block.mobileDesign.imageDisplay,
+    };
   for (const key of ["reviewText", "reviewName", "reviewTitle"] as const)
     if (block.mobileDesign?.[key])
       merged[key] = { ...block.design?.[key], ...block.mobileDesign[key] };

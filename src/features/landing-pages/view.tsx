@@ -1,3 +1,15 @@
+import { BackgroundMotion } from "./background-motion";
+import {
+  backdropStyle,
+  getBackground,
+  hoverBackgroundVars,
+} from "./background-style";
+import {
+  cssImage,
+  imagePosition,
+  imageSize,
+  type ImageDisplay,
+} from "./background-model";
 import { ButtonIcon } from "./button-icons";
 import { anchorPattern, type Destination } from "./button-targets";
 import { responsiveStyles } from "./responsive";
@@ -313,10 +325,40 @@ function content(
         </a>
       );
     }
-    case "image":
-      return isPublicLink(b.url) ? (
-        <img {...attrs} src={b.url} alt={b.text} loading="lazy" />
-      ) : null;
+    case "image": {
+      if (!isPublicLink(b.url)) return null;
+      if (!b.design?.imageDisplay && !phoneDesign.imageDisplay)
+        return <img {...attrs} src={b.url} alt={b.text} loading="lazy" />;
+      const displayStyle = (display?: ImageDisplay): CSSProperties =>
+        ({
+          backgroundImage: cssImage(b.url),
+          backgroundPosition: imagePosition(display),
+          backgroundSize: imageSize(display),
+          backgroundRepeat: display?.repeat ?? "no-repeat",
+          aspectRatio: display?.ratio ?? "auto",
+          "--lp-image-flow":
+            display?.ratio && display.ratio !== "auto" ? "absolute" : "static",
+          maxWidth:
+            display?.resolution && display.resolution !== "original"
+              ? Number(display.resolution)
+              : "100%",
+        }) as CSSProperties;
+      return (
+        <div
+          className={styles.fittedImage}
+          role={b.text ? "img" : undefined}
+          aria-label={b.text || undefined}
+          {...responsiveStyles(
+            b.id + "-image",
+            { ...base, ...displayStyle(b.design?.imageDisplay) },
+            { ...mobile, ...displayStyle(phoneDesign.imageDisplay) },
+            rules,
+          )}
+        >
+          <img src={b.url} alt="" aria-hidden="true" loading="lazy" />
+        </div>
+      );
+    }
     case "video":
       return isPublicLink(b.url) ? (
         <video
@@ -394,15 +436,20 @@ export function LandingView({
   const desktopRules: string[] = [];
   function renderSection(s: Section, sectionIndex: number): ReactNode {
     const small = { ...s, ...s.mobileStyle };
+    const desktopBackground = getBackground(s, false)!;
+    const phoneBackground = getBackground(s, true)!;
+    const desktopHover = getBackground(s, false, true);
+    const phoneHover = getBackground(s, true, true);
+    const animated = [
+      desktopBackground,
+      phoneBackground,
+      desktopHover,
+      phoneHover,
+    ].some(
+      (bg) => bg && (bg.mouse || bg.type === "video" || bg.type === "slides"),
+    );
     const sectionStyle = (v: Section) =>
       ({
-        backgroundColor: v.background,
-        backgroundImage:
-          v.photo && /^https:\/\//i.test(v.photo)
-            ? `linear-gradient(rgb(0 0 0 / ${v.shade ?? 35}%),rgb(0 0 0 / ${v.shade ?? 35}%)),url(${JSON.stringify(v.photo)})`
-            : "none",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
         color: v.color,
         paddingBlock: v.padding,
         textAlign: v.align,
@@ -410,8 +457,16 @@ export function LandingView({
       }) as CSSProperties;
     const sectionAttrs = responsiveStyles(
       s.id,
-      sectionStyle(s),
-      sectionStyle(small),
+      {
+        ...sectionStyle(s),
+        ...backdropStyle(desktopBackground),
+        ...hoverBackgroundVars(desktopHover),
+      },
+      {
+        ...sectionStyle(small),
+        ...backdropStyle(phoneBackground),
+        ...hoverBackgroundVars(phoneHover),
+      },
       rules,
     );
     if (s.hideDesktop)
@@ -443,14 +498,27 @@ export function LandingView({
     }
     return (
       <section
+        className={styles.backdropSection}
         data-lp-section={renderSectionTools ? s.id : undefined}
         data-visibility={s.id}
         key={s.id}
         {...sectionAttrs}
       >
+        {(desktopHover || phoneHover) && (
+          <div className={styles.backgroundHover} aria-hidden="true" />
+        )}
+        {animated && (
+          <BackgroundMotion
+            desktop={desktopBackground}
+            phone={phoneBackground}
+            desktopHover={desktopHover}
+            phoneHover={phoneHover}
+            previewPhone={preview ? !!mobile : undefined}
+          />
+        )}
         {renderSectionTools?.(sectionIndex)}
         <div
-          className={styles.row}
+          className={styles.row + " " + styles.backdropContent}
           data-reverse={s.reverseMobile}
           {...responsiveStyles(s.id + "-row", rowStyle, rowMobile, rules)}
         >

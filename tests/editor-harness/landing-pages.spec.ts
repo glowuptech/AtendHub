@@ -383,7 +383,7 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
     if (route.request().method() === "GET") return route.fulfill({ json: [] });
     const record = route.request().postDataJSON();
     const group = record.draft.sections[0].columns[0][0];
-    expect(group.inner.photo).toBe(urls[1]);
+    expect(group.inner.backdrop.photo).toBe(urls[1]);
     expect(group.inner.columns[0][0].url).toBe(urls[0]);
     return route.fulfill({ json: { ...record, revision: 1 } });
   });
@@ -403,6 +403,19 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
   await editor.getByLabel(/^Imagem do elemento/).setInputFiles(file);
   const preview = editor.getByRole("complementary");
   await expect(preview.locator("img")).toHaveAttribute("src", urls[0]);
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("combobox", { name: "Repetir", exact: true })
+    .selectOption("repeat-x");
+  await editor
+    .getByRole("combobox", { name: "Posição", exact: true })
+    .selectOption("custom");
+  await editor
+    .getByRole("spinbutton", { name: "Eixo horizontal (%)", exact: true })
+    .fill("20");
+  const fittedImage = preview.getByRole("img", { name: "Imagem", exact: true });
+  await expect(fittedImage).toHaveCSS("background-repeat", "repeat-x");
+  await expect(fittedImage).toHaveCSS("background-position", "20% 50%");
   if (process.env.IMAGE_UPLOAD_SHOT)
     await page.screenshot({ path: process.env.IMAGE_UPLOAD_SHOT });
   await preview.getByRole("button", { name: "Bloco", exact: true }).click();
@@ -865,4 +878,92 @@ test("a cor aceita HEX com opacidade e restaura a cor herdada", async ({
   await hex.press("Escape");
   await expect(picker).toBeHidden();
   await expect(editor).toBeVisible();
+});
+
+test("configura fundos clássicos, gradiente no hover, vídeo e apresentação", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  const jpg = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1kAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const urls = [
+    "https://storage.example.test/primeiro.png",
+    "https://storage.example.test/segundo.png",
+  ];
+  let uploads = 0;
+  await page.route("https://storage.example.test/**", (route) =>
+    route.fulfill({ body: jpg, contentType: "image/png" }),
+  );
+  await page.route("**/landing-images", (route) =>
+    route.fulfill({ json: { url: urls[uploads++] } }),
+  );
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({
+      body: "<title>Vídeo de teste</title>",
+      contentType: "text/html",
+    }),
+  );
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  const firstSection = preview.locator("section[data-lp-section]").first();
+  await preview
+    .getByRole("button", { name: "Editar seção 1", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Fundo e cores", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Ao passar o mouse", exact: true })
+    .click();
+  await editor.getByRole("button", { name: "Gradiente", exact: true }).click();
+  await chooseColor(editor, "Segunda cor", "#E12060");
+  await firstSection.hover();
+  await expect(firstSection.locator('[class*="backgroundHover"]')).toHaveCSS(
+    "background-image",
+    /linear-gradient.*225, 32, 96/,
+  );
+  if (process.env.BACKDROP_SHOT)
+    await page.screenshot({ path: process.env.BACKDROP_SHOT });
+  await editor.getByRole("button", { name: "Normal", exact: true }).click();
+  await editor.getByRole("button", { name: "Vídeo", exact: true }).click();
+  await editor
+    .getByLabel("Link do vídeo")
+    .fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await editor.getByLabel("Início (segundos)").fill("10");
+  await editor.getByLabel("Término (segundos)").fill("25");
+  const frame = firstSection.locator('iframe[title="Vídeo de fundo"]');
+  await expect(frame).toHaveAttribute(
+    "src",
+    /youtube-nocookie.*start=10.*end=25/,
+  );
+  await editor
+    .getByRole("button", { name: "Ver celular", exact: true })
+    .click();
+  await expect(frame).toHaveCount(0);
+  await editor
+    .getByRole("button", { name: "Ver desktop", exact: true })
+    .click();
+  await editor
+    .getByRole("button", { name: "Apresentação", exact: true })
+    .click();
+  const file = { name: "slide.png", mimeType: "image/png", buffer: jpg };
+  await editor.getByLabel(/Adicionar slide/).setInputFiles(file);
+  await expect(editor.getByLabel(/^Slide 1/)).toBeVisible();
+  await editor.getByLabel(/Adicionar slide/).setInputFiles(file);
+  await expect(editor.getByLabel(/^Slide 2/)).toBeVisible();
+  await editor
+    .getByRole("spinbutton", { name: "Duração do slide (ms)", exact: true })
+    .fill("1000");
+  await editor
+    .getByRole("combobox", { name: "Transição", exact: true })
+    .selectOption("right");
+  await expect(firstSection.locator('[data-transition="right"]')).toBeVisible();
 });

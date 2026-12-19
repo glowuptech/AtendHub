@@ -1258,3 +1258,149 @@
     100% 100%,
     8px 8px;
 }
+
+.backdropSection {
+  isolation: isolate;
+  overflow: clip;
+}
+.backdropSection .sectionQuickActions,
+.backdropSection .sectionHandle {
+  z-index: 2;
+}
+.backdropContent {
+  position: relative;
+  z-index: 1;
+}
+.backgroundHover,
+.backgroundMotion,
+.backgroundSlide,
+.backgroundVideo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.backgroundHover {
+  display: none;
+  background-color: var(--lp-hover-background-color);
+  background-image: var(--lp-hover-background-image);
+  background-size: var(--lp-hover-background-size);
+  background-position: var(--lp-hover-background-position);
+  background-repeat: var(--lp-hover-background-repeat);
+  background-attachment: var(--lp-hover-background-attachment);
+}
+@media (hover: hover) {
+  .backdropSection:hover > .backgroundHover {
+    display: var(--lp-hover-display, none);
+  }
+}
+.backgroundMotion {
+  overflow: hidden;
+}
+.backgroundVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.backgroundFrame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, 178cqh);
+  height: max(100%, 56.25cqw);
+  border: 0;
+  pointer-events: none;
+}
+.backgroundMotion {
+  container-type: size;
+}
+.backgroundSlide[data-transition="fade"] {
+  animation: lpFade var(--lp-slide-time, 500ms) both;
+}
+.backgroundSlide[data-transition="right"] {
+  --lp-slide-x: -100%;
+  animation: lpSlide var(--lp-slide-time, 500ms) both;
+}
+.backgroundSlide[data-transition="left"] {
+  --lp-slide-x: 100%;
+  animation: lpSlide var(--lp-slide-time, 500ms) both;
+}
+.backgroundSlide[data-transition="up"] {
+  --lp-slide-y: 100%;
+  animation: lpSlide var(--lp-slide-time, 500ms) both;
+}
+.backgroundSlide[data-transition="down"] {
+  --lp-slide-y: -100%;
+  animation: lpSlide var(--lp-slide-time, 500ms) both;
+}
+.backgroundSlide[data-zoom="true"] {
+  animation: lpZoom var(--lp-slide-duration, 5000ms) linear both;
+}
+@keyframes lpFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lpSlide {
+  from {
+    translate: var(--lp-slide-x, 0) var(--lp-slide-y, 0);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes lpZoom {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backgroundSlide[data-transition],
+  .backgroundSlide[data-zoom="true"] {
+    animation: none;
+  }
+}
+.fittedImage {
+  width: 100%;
+  position: relative;
+}
+.fittedImage img {
+  display: block;
+  visibility: hidden;
+  height: auto;
+  position: var(--lp-image-flow, static);
+  inset: 0;
+}
+.widget:has(> .fittedImage) {
+  width: 100%;
+}
+.backgroundEditor {
+  display: grid;
+  gap: 10px;
+}
+.backgroundKinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.studio .backgroundKinds button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 6px;
+}
+.studio .backgroundKinds button[aria-pressed="true"] {
+  background: #eee8fc;
+  color: #483181;
+  border-color: #a890d4;
+}
+.slideList {
+  display: grid;
+  gap: 8px;
+}

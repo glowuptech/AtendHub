@@ -1,3 +1,4 @@
+import { videoSource } from "@/features/landing-pages/background-model";
 import { z } from "zod";
 import { access, fail, type Context } from "@/features/onboarding/access";
 import { integrationAdmin } from "@/features/whatsapp/server";
@@ -76,6 +77,19 @@ async function handler(request: Request, context: Context) {
         400,
       );
     published = ready.data;
+    const backgrounds = allSections(published).flatMap((s) => [
+      s.backdrop,
+      s.hoverBackdrop,
+      s.mobileStyle?.backdrop,
+      s.mobileStyle?.hoverBackdrop,
+    ]);
+    for (const bg of backgrounds) {
+      if (bg?.type !== "video" || !bg.video) continue;
+      if (!videoSource(bg.video))
+        return fail("Revise o link do vídeo de fundo.", 400);
+      if (bg.end !== undefined && bg.end <= (bg.start ?? 0))
+        return fail("O término do vídeo deve ser depois do início.", 400);
+    }
     const blocks = allSections(draft).flatMap((s) => s.columns.flat());
     if (!blocks.some((b) => b.type === "h1" && b.text.trim()))
       return fail("Inclua um título H1 para publicar.", 400);

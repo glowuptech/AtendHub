@@ -37,6 +37,10 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { BackgroundEditor } from "./background-editor";
+import { getBackground } from "./background-style";
+import { createClient } from "@/lib/supabase/client";
+import { landingVideoBucket, landingVideoLimit } from "./video-upload";
 import { ColorPicker } from "./color-picker";
 import { StyleSections } from "./inspector-controls";
 import { ImageField, type UploadImage } from "./image-field";
@@ -148,6 +152,44 @@ export function LandingEditor({ clientId }: { clientId: string }) {
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Falha ao enviar a imagem.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+  const uploadVideo: UploadImage = async (file, apply) => {
+    if (busy) return;
+    if (
+      file.size > landingVideoLimit ||
+      !["video/mp4", "video/webm"].includes(file.type)
+    ) {
+      notify("Selecione um vídeo MP4 ou WebM de até 50 MB.");
+      return;
+    }
+    setUploading(true);
+    notify("Enviando vídeo…");
+    try {
+      const ticket = await request(
+        "/api/clients/" + clientId + "/landing-video-upload",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: file.type, size: file.size }),
+        },
+      );
+      const result = await createClient()
+        .storage.from(landingVideoBucket)
+        .uploadToSignedUrl(ticket.path, ticket.token, file, {
+          contentType: file.type,
+          cacheControl: "31536000",
+        });
+      if (result.error)
+        throw Error("Não foi possível enviar o vídeo ao Storage.");
+      apply(ticket.url);
+      notify("Vídeo adicionado. Salve as alterações.");
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Falha ao enviar o vídeo.",
       );
     } finally {
       setUploading(false);
@@ -437,7 +479,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
               </strong>
               <span role="status">
                 {uploading
-                  ? "Enviando imagem…"
+                  ? "Enviando mídia…"
                   : saving
                     ? "Salvando…"
                     : notice ||
@@ -948,59 +990,35 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                             content: (
                               <>
                                 {" "}
-                                <ImageField
-                                  mark={mark("photo")}
-                                  label="Imagem de fundo"
-                                  value={s.photo}
-                                  upload={uploadImage}
-                                  change={(url) => updateStyle({ photo: url })}
+                                <BackgroundEditor
+                                  normal={getBackground(base, mobile)!}
+                                  hover={getBackground(base, mobile, true)}
+                                  uploadImage={uploadImage}
+                                  uploadVideo={uploadVideo}
+                                  change={(hover, value) =>
+                                    updateStyle(
+                                      hover
+                                        ? {
+                                            hoverBackdrop: mobile
+                                              ? (value ?? null)
+                                              : value,
+                                          }
+                                        : { backdrop: value },
+                                    )
+                                  }
                                 />
-                                {s.photo && (
-                                  <label>
-                                    <span>
-                                      Escurecer imagem · {s.shade ?? 35}%
-                                      {mark("shade")}
-                                    </span>
-                                    <input
-                                      type="range"
-                                      min="0"
-                                      max="90"
-                                      value={s.shade ?? 35}
-                                      onChange={(e) =>
-                                        updateStyle({
-                                          shade: Number(e.target.value),
-                                        })
-                                      }
-                                    />
-                                  </label>
-                                )}
-                                {(["background", "color"] as const).map((k) => (
-                                  <ColorPicker
-                                    key={k}
-                                    label={
-                                      k === "background"
-                                        ? "Cor de fundo"
-                                        : "Cor do texto"
-                                    }
-                                    value={s[k]}
-                                    fallback={
-                                      k === "background" ? "#ffffff" : "#18313c"
-                                    }
-                                    mark={mark(k)}
-                                    change={(value) =>
-                                      updateStyle({ [k]: value })
-                                    }
-                                    reset={() =>
-                                      updateStyle({
-                                        [k]: mobile
-                                          ? undefined
-                                          : k === "background"
-                                            ? "#ffffff"
-                                            : "#18313c",
-                                      })
-                                    }
-                                  />
-                                ))}
+                                <ColorPicker
+                                  label="Cor do texto"
+                                  value={s.color}
+                                  fallback="#18313c"
+                                  mark={mark("color")}
+                                  change={(color) => updateStyle({ color })}
+                                  reset={() =>
+                                    updateStyle({
+                                      color: mobile ? undefined : "#18313c",
+                                    })
+                                  }
+                                />
                               </>
                             ),
                           },

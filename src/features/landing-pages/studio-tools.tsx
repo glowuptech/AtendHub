@@ -1,4 +1,5 @@
 "use client";
+import { ImageDisplayControls } from "./image-display-controls";
 import { ColorPicker } from "./color-picker";
 import { ButtonSettings } from "./button-settings";
 import { TextRevision } from "./text-revision";
@@ -740,6 +741,27 @@ export function Inspector({
                                   {buttonAppearance}
                                   {alignment}
                                 </>
+                              ),
+                            },
+                          ]
+                        : []),
+                      ...(b.type === "image"
+                        ? [
+                            {
+                              label: "Enquadramento",
+                              content: (
+                                <ImageDisplayControls
+                                  element
+                                  value={design.imageDisplay}
+                                  change={(patch) =>
+                                    apply({
+                                      imageDisplay: {
+                                        ...b[key]?.imageDisplay,
+                                        ...patch,
+                                      },
+                                    })
+                                  }
+                                />
                               ),
                             },
                           ]
