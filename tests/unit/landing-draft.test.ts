@@ -1,3 +1,7 @@
+import {
+  pickerHex,
+  readPickerColor,
+} from "../../src/features/landing-pages/color-value";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
@@ -152,4 +156,24 @@ it("valida o destino do botão e mantém o vínculo do botão com a âncora dupl
   draft.sections.pop();
   draft.sections[0].columns[0].shift();
   expect(validateButtonTargets(draft, [])).toContain("destino de cada botão");
+});
+
+it("preserva HEX com transparência e recusa valores que não são cores hexadecimais", () => {
+  const { draft } = initial("Serviço");
+  draft.accent = "#357abc80";
+  draft.sections[0].background = "#aabbcc20";
+  draft.sections[0].columns[0][0].design = { ink: "#fd004400" };
+  expect(schema.parse(draft)).toEqual(draft);
+  for (const hex of [
+    "#000000",
+    "#ffffff",
+    "#ff0000",
+    "#00ff00",
+    "#0000ff",
+    "#357abc80",
+    "#fd004400",
+  ])
+    expect(pickerHex(readPickerColor(hex))).toBe(hex);
+  draft.accent = "rgb(11 22 33)";
+  expect(draftSchema.safeParse(draft).success).toBe(false);
 });

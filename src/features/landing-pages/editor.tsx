@@ -5,6 +5,7 @@ import { useClientOrigin } from "@/features/client-domains/settings";
 import { profileFonts } from "@/lib/profile-fonts";
 import {
   allSections,
+  defaultLandingAccent,
   anchorsOn,
   duplicateBlock,
   cloneSection,
@@ -36,6 +37,7 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { ColorPicker } from "./color-picker";
 import { StyleSections } from "./inspector-controls";
 import { ImageField, type UploadImage } from "./image-field";
 import { deviceMark, DeviceSettings } from "./responsive";
@@ -687,28 +689,29 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       ))}
                     </select>
                   </label>
-                  <label>
-                    <span>
-                      Cor dos botões
-                      {deviceMark(mobile, page.mobileTheme?.accent)}
-                    </span>
-                    <input
-                      type="color"
-                      value={
-                        (mobile && page.mobileTheme?.accent) || page.accent
-                      }
-                      onChange={(e) =>
-                        edit((p) => {
-                          if (mobile)
-                            p.mobileTheme = {
-                              ...p.mobileTheme,
-                              accent: e.target.value,
-                            };
-                          else p.accent = e.target.value;
-                        })
-                      }
-                    />
-                  </label>
+                  <ColorPicker
+                    label="Cor dos botões"
+                    value={
+                      mobile
+                        ? (page.mobileTheme?.accent ?? page.accent)
+                        : page.accent
+                    }
+                    fallback={defaultLandingAccent}
+                    mark={deviceMark(mobile, page.mobileTheme?.accent)}
+                    change={(accent) =>
+                      edit((p) => {
+                        if (mobile)
+                          p.mobileTheme = { ...p.mobileTheme, accent };
+                        else p.accent = accent;
+                      })
+                    }
+                    reset={() =>
+                      edit((p) => {
+                        if (mobile) delete p.mobileTheme?.accent;
+                        else p.accent = defaultLandingAccent;
+                      })
+                    }
+                  />
                   <label>
                     <input
                       type="checkbox"
@@ -972,21 +975,31 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                   </label>
                                 )}
                                 {(["background", "color"] as const).map((k) => (
-                                  <label key={k}>
-                                    <span>
-                                      {k === "background"
+                                  <ColorPicker
+                                    key={k}
+                                    label={
+                                      k === "background"
                                         ? "Cor de fundo"
-                                        : "Cor do texto"}
-                                      {mark(k)}
-                                    </span>
-                                    <input
-                                      type="color"
-                                      value={s[k]}
-                                      onChange={(e) =>
-                                        updateStyle({ [k]: e.target.value })
-                                      }
-                                    />
-                                  </label>
+                                        : "Cor do texto"
+                                    }
+                                    value={s[k]}
+                                    fallback={
+                                      k === "background" ? "#ffffff" : "#18313c"
+                                    }
+                                    mark={mark(k)}
+                                    change={(value) =>
+                                      updateStyle({ [k]: value })
+                                    }
+                                    reset={() =>
+                                      updateStyle({
+                                        [k]: mobile
+                                          ? undefined
+                                          : k === "background"
+                                            ? "#ffffff"
+                                            : "#18313c",
+                                      })
+                                    }
+                                  />
                                 ))}
                               </>
                             ),

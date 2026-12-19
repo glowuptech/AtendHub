@@ -1,3 +1,4 @@
+import { landingColorPattern } from "./color-value";
 import {
   anchorPattern,
   buttonIcons,
@@ -42,7 +43,7 @@ const types = [
   "divider",
   "spacer",
 ] as const;
-const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+const color = z.string().regex(landingColorPattern);
 const typography = z.object({
   font: z.string().max(180).refine(knownFont).optional(),
   letterSpacing: z.number().min(-2).max(12).optional(),
@@ -342,6 +343,7 @@ export const templates = [
   "Oferta",
   "Confirmação",
 ] as const;
+export const defaultLandingAccent = "#365d5a";
 export function initial(template: string): Entry {
   const id = crypto.randomUUID();
   const section = newSection();
@@ -406,7 +408,7 @@ export function initial(template: string): Entry {
       pixel: "",
       indexable: true,
       font: "system",
-      accent: "#365d5a",
+      accent: defaultLandingAccent,
       sections: template === "Em branco" ? [newSection()] : [section, action],
     },
   };

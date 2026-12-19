@@ -1,5 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import type { Entry } from "../../src/features/landing-pages/model";
+
+async function chooseColor(editor: Locator, label: string, hex: string) {
+  await editor.getByRole("button", { name: label, exact: true }).click();
+  const picker = editor.getByRole("dialog", { name: label, exact: true });
+  await picker.getByLabel("HEX", { exact: true }).fill(hex);
+  await picker.getByLabel("HEX", { exact: true }).press("Enter");
+  await picker.getByLabel("HEX", { exact: true }).press("Escape");
+}
 
 test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async ({
   page,
@@ -617,14 +625,14 @@ test("revisa título com IA sem substituir o original e aplica sombra e hover", 
     .fill("6");
   await expect(title).toHaveCSS("text-shadow", "rgb(0, 0, 0) 0px 1px 6px");
   await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
-  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#15803d");
+  await chooseColor(editor, "Cor do texto ao passar o mouse", "#15803d");
   await title.hover();
   await expect(title).toHaveCSS("color", "rgb(21, 128, 61)");
   await canvas.getByText("Falar com a equipe", { exact: true }).click();
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
   await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
-  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#ffffff");
-  await editor.getByLabel("Cor do botão ao passar o mouse").fill("#a21caf");
+  await chooseColor(editor, "Cor do texto ao passar o mouse", "#ffffff");
+  await chooseColor(editor, "Cor do botão ao passar o mouse", "#a21caf");
   const button = canvas.getByText("Falar com a equipe", { exact: true });
   await button.hover();
   await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -809,4 +817,52 @@ test("publica botão com âncora renomeada, ícone e acesso a formulário", asyn
   await expect(formButton).toHaveAttribute("href", "/f/ficha");
   await expect(formButton).toHaveAttribute("target", "_blank");
   await expect(formButton).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+test("a cor aceita HEX com opacidade e restaura a cor herdada", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const title = editor
+    .getByRole("complementary")
+    .getByRole("heading", { level: 1 });
+  const inherited = await title.evaluate((el) => getComputedStyle(el).color);
+  await title.click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Cor do texto", exact: true })
+    .click();
+  const picker = editor.getByRole("dialog", {
+    name: "Cor do texto",
+    exact: true,
+  });
+  const hex = picker.getByLabel("HEX", { exact: true });
+  await hex.fill("#E12060");
+  await hex.press("Enter");
+  await picker
+    .getByRole("slider", { name: "Opacidade", exact: true })
+    .fill("50");
+  await expect(hex).toHaveValue("#E1206080");
+  await expect(title).toHaveCSS("color", "rgba(225, 32, 96, 0.5)");
+  await picker.getByRole("button", { name: "Copiar HEX" }).click();
+  await expect(picker.getByRole("status")).toHaveText("Código copiado.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "#E1206080",
+  );
+  if (process.env.COLOR_SHOT)
+    await page.screenshot({ path: process.env.COLOR_SHOT });
+  await picker.getByRole("button", { name: "Restaurar cor original" }).click();
+  await expect(title).toHaveCSS("color", inherited);
+  await hex.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(editor).toBeVisible();
 });

@@ -1,4 +1,5 @@
 "use client";
+import { ColorPicker } from "./color-picker";
 import { ButtonSettings } from "./button-settings";
 import { TextRevision } from "./text-revision";
 import { resolveSpacing, sides } from "./spacing";
@@ -238,18 +239,16 @@ export function Inspector({
     label: string,
     fallback: string,
   ) => (
-    <label>
-      <span>
-        {label}
-        {mark(prop)}
-      </span>
-      <input
-        type="color"
-        value={design[prop] ?? fallback}
-        onChange={(e) => apply({ [prop]: e.target.value })}
-      />
-    </label>
+    <ColorPicker
+      label={label}
+      value={design[prop]}
+      fallback={fallback}
+      mark={mark(prop)}
+      change={(value) => apply({ [prop]: value })}
+      reset={() => apply({ [prop]: undefined })}
+    />
   );
+
   const corners = (
     <NumericStyle
       label="Raio dos cantos"
@@ -315,44 +314,30 @@ export function Inspector({
               ...(b.type === "button" ? ["hoverFill" as const] : []),
             ] as const
           ).map((prop) => (
-            <div key={prop}>
-              <label>
-                {prop === "hoverInk"
+            <ColorPicker
+              key={prop}
+              label={
+                prop === "hoverInk"
                   ? "Cor do texto ao passar o mouse"
-                  : "Cor do botão ao passar o mouse"}
-                {mark(prop)}
-                <input
-                  type="color"
-                  value={
-                    design[prop] ??
-                    (prop === "hoverFill" ? "#5943aa" : "#202633")
-                  }
-                  onChange={(e) => apply({ [prop]: e.target.value })}
-                />
-              </label>
-              {design[prop] && (
-                <button
-                  type="button"
-                  onClick={() => apply({ [prop]: undefined })}
-                >
-                  {prop === "hoverInk"
-                    ? "Restaurar cor do texto"
-                    : "Restaurar cor do botão"}
-                </button>
-              )}
-            </div>
+                  : "Cor do botão ao passar o mouse"
+              }
+              value={design[prop]}
+              fallback={prop === "hoverFill" ? "#5943aa" : "#202633"}
+              mark={mark(prop)}
+              change={(value) => apply({ [prop]: value })}
+              reset={() => apply({ [prop]: undefined })}
+            />
           ))}
         </>
       ) : (
         <>
-          <label>
-            Cor do texto
-            <input
-              type="color"
-              value={value.ink ?? (b.type === "button" ? "#ffffff" : "#202633")}
-              onChange={(e) => update({ ink: e.target.value })}
-            />
-          </label>
+          <ColorPicker
+            label="Cor do texto"
+            value={value.ink}
+            fallback={b.type === "button" ? "#ffffff" : "#202633"}
+            change={(ink) => update({ ink })}
+            reset={() => update({ ink: undefined })}
+          />
           {root &&
             b.type === "button" &&
             color("fill", "Cor de fundo", "#5943aa")}
@@ -368,19 +353,15 @@ export function Inspector({
         />
       </PencilPanel>
       <PencilPanel label="Sombra do texto">
-        <label>
-          Cor da sombra
-          <input
-            type="color"
-            value={value.shadowColor ?? "#000000"}
-            onChange={(e) =>
-              update({
-                shadowColor: e.target.value,
-                shadowBlur: value.shadowBlur ?? 3,
-              })
-            }
-          />
-        </label>
+        <ColorPicker
+          label="Cor da sombra"
+          value={value.shadowColor}
+          fallback="#000000"
+          change={(shadowColor) =>
+            update({ shadowColor, shadowBlur: value.shadowBlur ?? 3 })
+          }
+          reset={() => update({ shadowColor: undefined })}
+        />
         <NumericStyle
           label="Desfoque da sombra"
           min={0}
@@ -412,32 +393,21 @@ export function Inspector({
     <>
       {hover &&
         color("hoverBorderColor", "Cor da borda ao passar o mouse", "#5943aa")}
-      <label>
-        {hover
-          ? "Cor final do degradê ao passar o mouse"
-          : "Cor final do degradê"}
-        <input
-          type="color"
-          value={
-            (hover ? design.hoverGradient : design.buttonGradient) ?? "#463385"
-          }
-          onChange={(e) =>
-            apply({
-              [hover ? "hoverGradient" : "buttonGradient"]: e.target.value,
-            })
-          }
-        />
-      </label>
-      {(hover ? design.hoverGradient : design.buttonGradient) && (
-        <button
-          type="button"
-          onClick={() =>
-            apply({ [hover ? "hoverGradient" : "buttonGradient"]: undefined })
-          }
-        >
-          Remover degradê
-        </button>
-      )}
+      <ColorPicker
+        label={
+          hover
+            ? "Cor final do degradê ao passar o mouse"
+            : "Cor final do degradê"
+        }
+        value={hover ? design.hoverGradient : design.buttonGradient}
+        fallback="#463385"
+        change={(value) =>
+          apply({ [hover ? "hoverGradient" : "buttonGradient"]: value })
+        }
+        reset={() =>
+          apply({ [hover ? "hoverGradient" : "buttonGradient"]: undefined })
+        }
+      />
       <NumericStyle
         label={hover ? "Sombra ao passar o mouse" : "Sombra da caixa"}
         min={0}

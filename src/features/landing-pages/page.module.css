@@ -1115,3 +1115,146 @@
     padding-inline: 12px;
   }
 }
+
+.colorField {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.studio .colorTrigger {
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.colorChecker {
+  width: 20px;
+  height: 20px;
+  display: block;
+  border-radius: 3px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#d8d4e0 0% 25%, #fff 0% 50%) 0 0 / 8px
+    8px;
+}
+.colorChecker > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #18122626;
+  border-radius: inherit;
+  box-sizing: border-box;
+}
+.colorPopover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: min(272px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  box-sizing: border-box;
+  overflow: auto;
+  border: 1px solid #ddd5ed;
+  border-radius: 10px;
+  box-shadow: 0 12px 34px #2112353d;
+  background: white;
+  color: #252332;
+}
+.colorPopover header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  background: #f7f4fd;
+  border-bottom: 1px solid #e9e1f5;
+}
+.colorPopover header strong {
+  flex: 1;
+  font-size: 12px;
+}
+.studio .colorPopover button {
+  padding: 4px;
+  display: grid;
+  place-items: center;
+}
+.colorPopoverBody {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+.colorPlane {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  height: 132px;
+  border-radius: 4px;
+  background-image:
+    linear-gradient(0deg, black, transparent),
+    linear-gradient(90deg, white, transparent);
+}
+.colorPlane > span {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 2px 1px #0008;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.colorRange {
+  font-size: 12px;
+}
+.colorRange small {
+  color: #53496d;
+}
+.studio .colorPopover input[type="range"] {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 10px;
+  padding: 0;
+  margin: 3px 0;
+  border: 0;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.studio .colorPopover .hueRange {
+  background: linear-gradient(90deg, red, #ff0, #0f0, #0ff, blue, #f0f, red);
+}
+.studio .colorPopover .alphaRange {
+  background-color: #dedbe5;
+  background-size: 100% 100%;
+}
+.colorPopover input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  background: white;
+  border: 1px solid #76628e;
+  border-radius: 50%;
+}
+.colorPopover input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: white;
+  border: 1px solid #76628e;
+  border-radius: 50%;
+}
+.hexField {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+}
+.studio .hexField input {
+  font: 13px monospace;
+  min-width: 0;
+  padding: 5px 7px;
+}
+.studio .colorPopover .alphaRange {
+  background-size:
+    100% 100%,
+    8px 8px;
+}
