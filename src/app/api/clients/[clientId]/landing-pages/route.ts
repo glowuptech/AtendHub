@@ -3,10 +3,13 @@ import { access, fail, type Context } from "@/features/onboarding/access";
 import { integrationAdmin } from "@/features/whatsapp/server";
 import {
   allSections,
+  validateButtonTargets,
   designFonts,
   draftSchema,
   schema,
 } from "@/features/landing-pages/model";
+
+import { landingDestinations } from "@/features/landing-pages/destinations-server";
 
 const input = z.object({
   id: z.uuid(),
@@ -76,15 +79,23 @@ async function handler(request: Request, context: Context) {
     const blocks = allSections(draft).flatMap((s) => s.columns.flat());
     if (!blocks.some((b) => b.type === "h1" && b.text.trim()))
       return fail("Inclua um título H1 para publicar.", 400);
-    if (
-      blocks.some(
-        (b) => ["button", "image", "video"].includes(b.type) && !b.url,
-      )
-    )
-      return fail(
-        "Envie as imagens e informe os links dos botões e vídeos.",
-        400,
+    if (blocks.some((b) => ["image", "video"].includes(b.type) && !b.url))
+      return fail("Envie as imagens e informe os links dos vídeos.", 400);
+    try {
+      const linked = blocks.some(
+        (b) =>
+          b.type === "button" &&
+          b.buttonTarget &&
+          b.buttonTarget.kind !== "anchor",
       );
+      const destinations = linked
+        ? await landingDestinations(scope.organization_id, scope.client_id)
+        : [];
+      const invalid = validateButtonTargets(published, destinations);
+      if (invalid) return fail(invalid, 400);
+    } catch {
+      return fail("Não foi possível verificar os destinos dos botões.", 503);
+    }
   }
   const values = {
     draft,

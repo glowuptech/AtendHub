@@ -9,6 +9,15 @@ type Keys =
   | keyof NonNullable<PageData["mobileTheme"]>;
 const labels: Record<Keys, string> = {
   font: "Fonte",
+  buttonGap: "Espaçamento do ícone",
+  buttonBorder: "Tipo de borda do botão",
+  buttonBorderWidth: "Espessura da borda",
+  buttonRadius: "Cantos do botão",
+  buttonGradient: "Degradê do botão",
+  hoverGradient: "Degradê ao passar o mouse",
+  buttonShadow: "Sombra do botão",
+  hoverShadow: "Sombra ao passar o mouse",
+  hoverBorderColor: "Borda ao passar o mouse",
   hoverInk: "Cor do texto ao passar o mouse",
   hoverFill: "Fundo ao passar o mouse",
   shadowX: "Deslocamento horizontal",

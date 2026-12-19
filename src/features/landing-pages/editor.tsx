@@ -5,6 +5,8 @@ import { useClientOrigin } from "@/features/client-domains/settings";
 import { profileFonts } from "@/lib/profile-fonts";
 import {
   allSections,
+  anchorsOn,
+  duplicateBlock,
   cloneSection,
   layouts,
   element,
@@ -588,6 +590,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
             )}
             {tool === "element" && current && (
               <Inspector
+                anchors={anchorsOn(page)}
                 mobile={mobile}
                 uploadImage={uploadImage}
                 clientId={clientId}
@@ -607,7 +610,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                       for (const col of sec.columns) {
                         const at = col.findIndex((b) => b.id === selected);
                         if (at >= 0) {
-                          const copy = { ...col[at], id: crypto.randomUUID() };
+                          const copy = duplicateBlock(col[at]);
                           col.splice(at + 1, 0, copy);
                           setSelected(copy.id);
                           return;
@@ -1023,11 +1026,17 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                     )
                                   }
                                 >
-                                  {names[b.type]} · {b.text.slice(0, 25)}
+                                  {names[b.type]} ·{" "}
+                                  {b.type === "anchor"
+                                    ? b.anchorName || "Sem nome"
+                                    : b.text.slice(0, 25)}
                                 </summary>
-                                {!["group", "divider", "spacer"].includes(
-                                  b.type,
-                                ) && (
+                                {![
+                                  "group",
+                                  "divider",
+                                  "spacer",
+                                  "anchor",
+                                ].includes(b.type) && (
                                   <label>
                                     {b.type === "image"
                                       ? "Texto alternativo"
@@ -1042,6 +1051,17 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                     />
                                   </label>
                                 )}
+                                {(b.type === "anchor" ||
+                                  b.type === "button") && (
+                                  <button
+                                    type="button"
+                                    onClick={() => pick(b.id, i, j)}
+                                  >
+                                    {b.type === "anchor"
+                                      ? "Editar âncora"
+                                      : "Editar botão"}
+                                  </button>
+                                )}
                                 {b.type === "image" && (
                                   <ImageField
                                     label="Imagem do elemento"
@@ -1050,7 +1070,8 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                                     change={(url) => update({ url })}
                                   />
                                 )}
-                                {["button", "video"].includes(b.type) && (
+                                {(b.type === "video" ||
+                                  (b.type === "button" && !b.buttonTarget)) && (
                                   <label>
                                     URL HTTPS
                                     <input
@@ -1286,6 +1307,14 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                             }}
                           >
                             {content}
+                            {b.type === "anchor" && (
+                              <span className={styles.anchorBadge}>
+                                Âncora
+                                {b.anchorName
+                                  ? " · #" + b.anchorName
+                                  : " sem nome"}
+                              </span>
+                            )}
                             {!b.url && ["image", "video"].includes(b.type) && (
                               <span>
                                 {names[b.type]} ·{" "}

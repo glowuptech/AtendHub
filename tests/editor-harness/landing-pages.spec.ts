@@ -680,3 +680,96 @@ test("abre o editor em tela cheia com os comandos no topo e retorna ao cliente",
     page.getByRole("heading", { name: "Landing pages", exact: true }),
   ).toBeVisible();
 });
+
+test("publica botão com âncora renomeada, ícone e acesso a formulário", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  const form = {
+    id: "00000000-0000-4000-8000-000000000090",
+    kind: "form",
+    label: "Ficha de cadastro",
+    href: "/f/ficha",
+  };
+  let draft: Entry["draft"] | undefined;
+  await page.route("**/landing-destinations", (route) =>
+    route.fulfill({ json: [form] }),
+  );
+  await page.route("**/landing-pages", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    const request = route.request().postDataJSON();
+    draft = request.draft;
+    return route.fulfill({
+      json: { ...request, revision: 1, published_slug: request.draft.slug },
+    });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await preview
+    .getByRole("button", { name: "Adicionar à seção 2, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Âncora", exact: true }).click();
+  await editor.getByLabel("Nome da âncora").fill("contato");
+  await preview.getByText("Falar com a equipe", { exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Configurar destino do botão" })
+    .click();
+  await editor.getByLabel("Tipo de destino").selectOption("anchor");
+  await editor
+    .getByRole("combobox", { name: "Destino", exact: true })
+    .selectOption({ label: "#contato" });
+  await editor
+    .getByRole("combobox", { name: "Ícone", exact: true })
+    .selectOption("whatsapp");
+  await editor.getByLabel("Posição do ícone").selectOption("right");
+  if (process.env.BUTTON_SHOT)
+    await page.screenshot({ path: process.env.BUTTON_SHOT });
+  await preview.getByText("Âncora · #contato").click();
+  await editor.getByLabel("Nome da âncora").fill("agendamento");
+  await preview
+    .getByRole("button", { name: "Adicionar à seção 2, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Botão", exact: true }).click();
+  await editor.getByLabel("Texto do botão").fill("Preencher ficha");
+  await editor
+    .getByRole("button", { name: "Configurar destino do botão" })
+    .click();
+  await editor.getByLabel("Tipo de destino").selectOption("form");
+  await editor
+    .getByRole("combobox", { name: "Destino", exact: true })
+    .selectOption({ label: "Ficha de cadastro" });
+  await editor.getByLabel("Abrir em nova aba").check();
+  await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(editor.getByRole("status")).toHaveText("Página publicada.");
+  await page.evaluate(
+    ({ draft, form }) => {
+      sessionStorage.setItem("published-landing", JSON.stringify(draft));
+      sessionStorage.setItem(
+        "landing-test-destinations",
+        JSON.stringify([form]),
+      );
+    },
+    { draft, form },
+  );
+  await page.goto("/tests/editor-harness/index.html?public-landing");
+  const anchorButton = page.getByRole("link", { name: "Falar com a equipe" });
+  await expect(anchorButton).toHaveAttribute("href", "#agendamento");
+  await expect(anchorButton.locator("[data-icon-side=right] svg")).toHaveCount(
+    1,
+  );
+  await anchorButton.click();
+  await expect(page).toHaveURL(/#agendamento$/);
+  await expect(page.locator("#agendamento")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+  const formButton = page.getByRole("link", { name: "Preencher ficha" });
+  await expect(formButton).toHaveAttribute("href", "/f/ficha");
+  await expect(formButton).toHaveAttribute("target", "_blank");
+  await expect(formButton).toHaveAttribute("rel", "noopener noreferrer");
+});

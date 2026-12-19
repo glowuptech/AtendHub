@@ -937,3 +937,44 @@
     padding: 3px 5px;
   }
 }
+
+.linkSettings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.linkSettings button {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+}
+.iconCaption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lp-icon-gap, 8px);
+}
+.iconCaption[data-icon-side="right"] {
+  flex-direction: row-reverse;
+}
+.iconCaption svg {
+  flex-shrink: 0;
+}
+.landing .buttonStates:is(:hover, :focus-visible) {
+  background-image: var(--lp-hover-gradient) !important;
+  box-shadow: var(--lp-hover-shadow) !important;
+  border-color: var(--lp-hover-border) !important;
+}
+.column > .anchorMarker {
+  height: 0;
+  display: block;
+  margin-bottom: -16px;
+  scroll-margin-top: 16px;
+}
+.anchorBadge {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #eee9f9;
+  color: #483181;
+  font-size: 12px;
+}

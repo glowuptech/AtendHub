@@ -1,3 +1,9 @@
+import {
+  anchorPattern,
+  buttonIcons,
+  buttonTargetSchema,
+  type Destination,
+} from "./button-targets";
 import { resolveSpacing, spacingSchema } from "./spacing";
 import { knownFont } from "./fonts";
 import { z } from "zod";
@@ -7,6 +13,7 @@ import { profileFonts } from "@/lib/profile-fonts";
 
 export const names = {
   group: "Bloco",
+  anchor: "Âncora",
   testimonial: "Depoimento",
   h1: "Título H1",
   h2: "Título H2",
@@ -21,6 +28,7 @@ export const names = {
   spacer: "Espaçamento",
 };
 const types = [
+  "anchor",
   "testimonial",
   "h1",
   "h2",
@@ -65,6 +73,15 @@ const design = typography.extend({
   starColor: color.optional(),
   borderColor: color.optional(),
   fill: color.optional(),
+  buttonGap: z.number().int().min(0).max(48).optional(),
+  buttonBorder: z.enum(["none", "solid", "dashed", "dotted"]).optional(),
+  buttonBorderWidth: z.number().int().min(0).max(16).optional(),
+  buttonRadius: spacingSchema(0).optional(),
+  buttonGradient: color.optional(),
+  hoverGradient: color.optional(),
+  buttonShadow: z.number().int().min(0).max(40).optional(),
+  hoverShadow: z.number().int().min(0).max(40).optional(),
+  hoverBorderColor: color.optional(),
   hoverInk: color.optional(),
   hoverFill: color.optional(),
   textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
@@ -82,6 +99,12 @@ const leaf = z.object({
   design: design.optional(),
   mobileDesign: design.optional(),
   text: z.string().max(5000),
+  anchorName: z.string().max(80).optional(),
+  buttonTarget: buttonTargetSchema.optional(),
+  newTab: z.boolean().optional(),
+  icon: z.enum(buttonIcons).optional(),
+  iconSide: z.enum(["left", "right"]).optional(),
+
   review: z
     .object({
       name: z.string().max(120),
@@ -205,12 +228,75 @@ export function allSections(page: { sections: Section[] }): Section[] {
   );
   return [...page.sections, ...inner];
 }
+export function anchorsOn(page: PageData) {
+  return allSections(page)
+    .flatMap((section) => section.columns.flat())
+    .filter((block) => block.type === "anchor");
+}
+export function buttonHref(
+  block: Block,
+  anchors: Map<string, string>,
+  destinations: Map<string, string>,
+) {
+  const target = block.buttonTarget;
+  if (!target) return isPublicLink(block.url) ? block.url : undefined;
+  if (target.kind === "anchor") {
+    const name = anchors.get(target.id);
+    return name && anchorPattern.test(name) ? "#" + name : undefined;
+  }
+  return destinations.get(target.kind + ":" + target.id);
+}
+export function validateButtonTargets(
+  page: PageData,
+  destinations: Destination[],
+) {
+  const anchors = anchorsOn(page);
+  const byId = new Map(anchors.map((b) => [b.id, b.anchorName ?? ""]));
+  const names = Array.from(byId.values());
+  if (names.some((name) => !anchorPattern.test(name)))
+    return "Dê um nome válido a cada âncora antes de publicar.";
+  if (new Set(names).size !== names.length)
+    return "Use um nome diferente para cada âncora.";
+  const urls = new Map(destinations.map((d) => [d.kind + ":" + d.id, d.href]));
+  if (
+    allSections(page).some((s) =>
+      s.columns
+        .flat()
+        .some((b) => b.type === "button" && !buttonHref(b, byId, urls)),
+    )
+  )
+    return "Revise o destino de cada botão. Escolha uma âncora existente, um conteúdo publicado ou um link HTTPS.";
+}
+export function duplicateBlock(block: Block): Block {
+  const copy = structuredClone(block);
+  refreshBlockId(copy);
+  return copy;
+}
+function refreshBlockId(block: Block) {
+  block.id = crypto.randomUUID();
+  if (block.type === "anchor" && block.anchorName)
+    block.anchorName =
+      block.anchorName.slice(0, 67) + "-" + block.id.slice(0, 12);
+}
 export function cloneSection(section: Section): Section {
   const copy = structuredClone(section);
-  for (const s of allSections({ sections: [copy] })) {
+  const remap = new Map<string, string>();
+  const sections = allSections({ sections: [copy] });
+  for (const s of sections) {
     s.id = crypto.randomUUID();
-    for (const b of s.columns.flat()) b.id = crypto.randomUUID();
+    for (const b of s.columns.flat()) {
+      const old = b.id;
+      refreshBlockId(b);
+      if (b.type === "anchor") remap.set(old, b.id);
+    }
   }
+  for (const s of sections)
+    for (const b of s.columns.flat()) {
+      if (b.buttonTarget?.kind === "anchor") {
+        const id = remap.get(b.buttonTarget.id);
+        if (id) b.buttonTarget = { ...b.buttonTarget, id };
+      }
+    }
   return copy;
 }
 export const layouts = [

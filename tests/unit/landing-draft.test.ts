@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 import {
   cloneSection,
+  validateButtonTargets,
   element,
   draftSchema,
   initial,
@@ -126,4 +127,29 @@ it("preserva conteúdo e estilos independentes de um depoimento em um bloco", ()
     size: 22,
     weight: "700",
   });
+});
+
+it("valida o destino do botão e mantém o vínculo do botão com a âncora duplicada", () => {
+  const { draft } = initial("Em branco");
+  const anchor = { ...element("anchor"), anchorName: "sobre" };
+  const button = {
+    ...element("button", "Sobre"),
+    buttonTarget: { kind: "anchor" as const, id: anchor.id },
+  };
+  draft.sections[0].columns[0] = [anchor, button];
+  expect(validateButtonTargets(draft, [])).toBeUndefined();
+  expect(schema.parse(draft).sections[0].columns[0][1].buttonTarget).toEqual(
+    button.buttonTarget,
+  );
+  const duplicate = cloneSection(draft.sections[0]);
+  const [duplicateAnchor, duplicateButton] = duplicate.columns[0];
+  expect(duplicateAnchor.anchorName).not.toBe(anchor.anchorName);
+  expect(duplicateButton.buttonTarget?.id).toBe(duplicateAnchor.id);
+  draft.sections.push(duplicate);
+  expect(validateButtonTargets(draft, [])).toBeUndefined();
+  duplicateAnchor.anchorName = "sobre";
+  expect(validateButtonTargets(draft, [])).toContain("nome diferente");
+  draft.sections.pop();
+  draft.sections[0].columns[0].shift();
+  expect(validateButtonTargets(draft, [])).toContain("destino de cada botão");
 });

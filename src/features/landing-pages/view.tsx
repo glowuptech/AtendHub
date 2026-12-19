@@ -1,3 +1,5 @@
+import { ButtonIcon } from "./button-icons";
+import { anchorPattern, type Destination } from "./button-targets";
 import { responsiveStyles } from "./responsive";
 import { resolveSpacing } from "./spacing";
 import { isPublicLink } from "@/features/client-links/model";
@@ -6,6 +8,8 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
 import {
   mobileDesign,
+  anchorsOn,
+  buttonHref,
   designFonts,
   emptyReview,
   allSections,
@@ -49,11 +53,53 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     marginRight: margin?.right,
     marginBottom: margin?.bottom,
     marginLeft: margin?.left,
-    borderRadius: d?.radius,
+    borderRadius: type === "button" ? undefined : d?.radius,
     fontWeight: d?.weight,
   };
 }
-function content(b: Block, preview: boolean, rules: string[]) {
+function buttonStyle(d: Block["design"]): CSSProperties {
+  const corners = d?.buttonRadius;
+  const from = d?.fill ?? "var(--accent)";
+  const hoverFrom = d?.hoverFill ?? from;
+  const shadow = (n?: number) =>
+    n ? "0 3px " + n + "px rgb(28 18 52 / 24%)" : "none";
+  return {
+    borderStyle: d?.buttonBorder,
+    borderWidth:
+      d?.buttonBorder && d.buttonBorder !== "none"
+        ? (d.buttonBorderWidth ?? 1)
+        : undefined,
+    borderColor: d?.borderColor,
+    borderTopLeftRadius: corners?.top ?? d?.radius,
+    borderTopRightRadius: corners?.right ?? d?.radius,
+    borderBottomRightRadius: corners?.bottom ?? d?.radius,
+    borderBottomLeftRadius: corners?.left ?? d?.radius,
+    backgroundImage: d?.buttonGradient
+      ? "linear-gradient(120deg, " + from + ", " + d.buttonGradient + ")"
+      : "none",
+    boxShadow: shadow(d?.buttonShadow),
+    "--lp-icon-gap": (d?.buttonGap ?? 8) + "px",
+    "--lp-hover-gradient":
+      (d?.hoverGradient ?? (!d?.hoverFill ? d?.buttonGradient : undefined))
+        ? "linear-gradient(120deg, " +
+          hoverFrom +
+          ", " +
+          (d?.hoverGradient ?? d?.buttonGradient) +
+          ")"
+        : "none",
+    "--lp-hover-shadow": shadow(d?.hoverShadow ?? d?.buttonShadow),
+    "--lp-hover-border":
+      d?.hoverBorderColor ?? d?.borderColor ?? "currentColor",
+  } as CSSProperties;
+}
+
+function content(
+  b: Block,
+  preview: boolean,
+  rules: string[],
+  href?: string,
+  anchorPreview = false,
+) {
   const base = elementStyle(b.design, b.type);
   const phoneDesign = mobileDesign(b);
   const mobile = elementStyle(phoneDesign, b.type);
@@ -73,10 +119,14 @@ function content(b: Block, preview: boolean, rules: string[]) {
         d?.fill ??
         (b.type === "button" ? "var(--accent)" : "transparent"),
     }) as CSSProperties;
+  const styledBase =
+    b.type === "button" ? { ...base, ...buttonStyle(b.design) } : base;
+  const styledMobile =
+    b.type === "button" ? { ...mobile, ...buttonStyle(phoneDesign) } : mobile;
   const attrs = responsiveStyles(
     b.id,
-    hoverInk || hoverFill ? withHover(base, b.design) : base,
-    hoverInk || hoverFill ? withHover(mobile, phoneDesign) : mobile,
+    hoverInk || hoverFill ? withHover(styledBase, b.design) : styledBase,
+    hoverInk || hoverFill ? withHover(styledMobile, phoneDesign) : styledMobile,
     rules,
   );
   const listAttrs = responsiveStyles(
@@ -228,17 +278,41 @@ function content(b: Block, preview: boolean, rules: string[]) {
             ))}
         </ul>
       );
-    case "button":
+    case "anchor":
+      return b.anchorName && anchorPattern.test(b.anchorName) ? (
+        <span
+          id={b.anchorName}
+          className={styles.anchorMarker}
+          aria-hidden="true"
+        />
+      ) : null;
+    case "button": {
+      const local = href?.startsWith("#");
+      const showHref = !preview || (local && anchorPreview);
+      const newTab = showHref && href && !local && b.newTab;
       return (
         <a
           {...attrs}
-          className={styles.cta + " " + hoverClass}
-          href={preview ? undefined : b.url}
+          className={styles.cta + " " + styles.buttonStates + " " + hoverClass}
+          href={showHref ? href : undefined}
+          target={newTab ? "_blank" : undefined}
+          rel={newTab ? "noopener noreferrer" : undefined}
           data-lp-event={b.event}
         >
-          {b.text}
+          {b.icon ? (
+            <span
+              className={styles.iconCaption}
+              data-icon-side={b.iconSide ?? "left"}
+            >
+              <ButtonIcon name={b.icon} />
+              {b.text}
+            </span>
+          ) : (
+            b.text
+          )}
         </a>
       );
+    }
     case "image":
       return isPublicLink(b.url) ? (
         <img {...attrs} src={b.url} alt={b.text} loading="lazy" />
@@ -273,6 +347,7 @@ function content(b: Block, preview: boolean, rules: string[]) {
 }
 export function LandingView({
   page,
+  destinations = [],
   mobile,
   preview = false,
   renderBlock,
@@ -280,6 +355,7 @@ export function LandingView({
   renderColumnTools,
 }: {
   page: PageData;
+  destinations?: Destination[];
   mobile?: boolean;
   preview?: boolean;
   renderSectionTools?: (i: number) => ReactNode;
@@ -293,6 +369,10 @@ export function LandingView({
   renderColumnTools?: (section: number, column: number) => ReactNode;
 }) {
   const sections = allSections(page);
+  const anchors = new Map(
+    anchorsOn(page).map((b) => [b.id, b.anchorName ?? ""]),
+  );
+  const links = new Map(destinations.map((d) => [d.kind + ":" + d.id, d.href]));
   const families = new Set(
     sections
       .flatMap((s) => s.columns.flat())
@@ -384,7 +464,15 @@ export function LandingView({
                 const node =
                   b.type === "group"
                     ? renderSection(b.inner, sections.indexOf(b.inner))
-                    : content(b, preview, rules);
+                    : content(
+                        b,
+                        preview,
+                        rules,
+                        b.type === "button"
+                          ? buttonHref(b, anchors, links)
+                          : undefined,
+                        !renderBlock,
+                      );
                 const rendered = renderBlock
                   ? renderBlock(b, sectionIndex, i, index, node)
                   : node;

@@ -1,4 +1,5 @@
 "use client";
+import { ButtonSettings } from "./button-settings";
 import { TextRevision } from "./text-revision";
 import { resolveSpacing, sides } from "./spacing";
 import { SpacingControl } from "./spacing-control";
@@ -12,6 +13,7 @@ import {
 } from "./inspector-controls";
 import { useState } from "react";
 import {
+  Anchor,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -45,6 +47,7 @@ export const widgetMime = "application/x-landing-widget";
 export const blockMime = "application/x-landing-element";
 const icons = {
   group: PanelsTopLeft,
+  anchor: Anchor,
   testimonial: Quote,
   h1: Heading1,
   h2: Heading2,
@@ -165,6 +168,7 @@ function AlignmentInput({
   );
 }
 export function Inspector({
+  anchors,
   mobile,
   uploadImage,
   block: b,
@@ -176,6 +180,7 @@ export function Inspector({
   mobile: boolean;
   uploadImage: UploadImage;
   block: Block;
+  anchors: Block[];
   clientId: string;
   change: (patch: Partial<Block>) => void;
   duplicate: () => void;
@@ -223,7 +228,13 @@ export function Inspector({
   const reviewChange = (patch: Partial<typeof review>) =>
     change({ review: { ...review, ...patch } });
   const color = (
-    prop: "ink" | "fill" | "avatarColor" | "borderColor" | "starColor",
+    prop:
+      | "ink"
+      | "fill"
+      | "avatarColor"
+      | "borderColor"
+      | "starColor"
+      | "hoverBorderColor",
     label: string,
     fallback: string,
   ) => (
@@ -397,6 +408,46 @@ export function Inspector({
       </PencilPanel>
     </>
   );
+  const buttonAppearance = b.type === "button" && (
+    <>
+      {hover &&
+        color("hoverBorderColor", "Cor da borda ao passar o mouse", "#5943aa")}
+      <label>
+        {hover
+          ? "Cor final do degradê ao passar o mouse"
+          : "Cor final do degradê"}
+        <input
+          type="color"
+          value={
+            (hover ? design.hoverGradient : design.buttonGradient) ?? "#463385"
+          }
+          onChange={(e) =>
+            apply({
+              [hover ? "hoverGradient" : "buttonGradient"]: e.target.value,
+            })
+          }
+        />
+      </label>
+      {(hover ? design.hoverGradient : design.buttonGradient) && (
+        <button
+          type="button"
+          onClick={() =>
+            apply({ [hover ? "hoverGradient" : "buttonGradient"]: undefined })
+          }
+        >
+          Remover degradê
+        </button>
+      )}
+      <NumericStyle
+        label={hover ? "Sombra ao passar o mouse" : "Sombra da caixa"}
+        min={0}
+        max={40}
+        fallback={0}
+        value={hover ? design.hoverShadow : design.buttonShadow}
+        change={(n) => apply({ [hover ? "hoverShadow" : "buttonShadow"]: n })}
+      />
+    </>
+  );
   const reviewStyles = (part: "reviewText" | "reviewName" | "reviewTitle") =>
     textStyles(design[part] ?? {}, (patch) => {
       const next = { ...b[key]?.[part], ...patch };
@@ -419,7 +470,10 @@ export function Inspector({
     <>
       <h3>{names[b.type]}</h3>
       <div className={styles.tabs}>
-        {["Conteúdo", "Estilo", "Avançado"].map((t) => (
+        {(b.type === "anchor"
+          ? ["Conteúdo"]
+          : ["Conteúdo", "Estilo", "Avançado"]
+        ).map((t) => (
           <button
             type="button"
             aria-pressed={tab === t}
@@ -455,18 +509,46 @@ export function Inspector({
               </select>
             </label>
           )}
-          {!["spacer", "divider"].includes(b.type) && (
+          {!["spacer", "divider", "anchor"].includes(b.type) && (
             <label>
               {b.type === "image"
                 ? "Texto alternativo"
                 : b.type === "list"
                   ? "Um item por linha"
-                  : "Conteúdo"}
+                  : b.type === "button"
+                    ? "Texto do botão"
+                    : "Conteúdo"}
               <textarea
                 value={b.text}
                 onChange={(e) => change({ text: e.target.value })}
               />
             </label>
+          )}
+          {b.type === "anchor" && (
+            <label>
+              Nome da âncora
+              <input
+                placeholder="servicos"
+                maxLength={80}
+                value={b.anchorName ?? ""}
+                onChange={(e) =>
+                  change({
+                    anchorName: e.target.value.replace(/[^A-Za-z0-9_-]/g, ""),
+                  })
+                }
+              />
+              <small>
+                Comece com uma letra. Use letras, números, hífen ou sublinhado.
+              </small>
+            </label>
+          )}
+          {b.type === "button" && (
+            <ButtonSettings
+              block={b}
+              anchors={anchors}
+              change={change}
+              clientId={clientId}
+            />
           )}
           {revisable && (
             <TextRevision
@@ -534,7 +616,17 @@ export function Inspector({
               change={(url) => change({ url })}
             />
           )}
-          {["video", "button"].includes(b.type) && (
+          {b.icon && (
+            <NumericStyle
+              label="Espaçamento do ícone"
+              min={0}
+              max={48}
+              fallback={8}
+              value={design.buttonGap}
+              change={(buttonGap) => apply({ buttonGap })}
+            />
+          )}
+          {b.type === "video" && (
             <label>
               URL HTTPS
               <input
@@ -675,6 +767,7 @@ export function Inspector({
                               content: (
                                 <>
                                   {textStyles(design, apply, true)}
+                                  {buttonAppearance}
                                   {alignment}
                                 </>
                               ),
@@ -688,6 +781,50 @@ export function Inspector({
                             {color("fill", "Cor de fundo", "#ffffff")}
                             {b.type === "divider" &&
                               color("ink", "Cor do divisor", "#202633")}
+                            {b.type === "button" && (
+                              <>
+                                <label>
+                                  Tipo de borda
+                                  <select
+                                    value={design.buttonBorder ?? "none"}
+                                    onChange={(e) =>
+                                      apply({
+                                        buttonBorder: e.target
+                                          .value as typeof design.buttonBorder,
+                                      })
+                                    }
+                                  >
+                                    <option value="none">Sem borda</option>
+                                    <option value="solid">Sólida</option>
+                                    <option value="dashed">Tracejada</option>
+                                    <option value="dotted">Pontilhada</option>
+                                  </select>
+                                </label>
+                                {color(
+                                  "borderColor",
+                                  "Cor da borda",
+                                  "#5943aa",
+                                )}
+                                <NumericStyle
+                                  label="Espessura da borda"
+                                  min={0}
+                                  max={16}
+                                  fallback={1}
+                                  value={design.buttonBorderWidth}
+                                  change={(buttonBorderWidth) =>
+                                    apply({ buttonBorderWidth })
+                                  }
+                                />
+                                <SpacingControl
+                                  title="Cantos da borda"
+                                  min={0}
+                                  value={design.buttonRadius}
+                                  onChange={(buttonRadius) =>
+                                    apply({ buttonRadius })
+                                  }
+                                />
+                              </>
+                            )}
                             {corners}
                             {b.type === "spacer" && (
                               <NumericStyle
