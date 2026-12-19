@@ -13,6 +13,35 @@ async function openChat(page: Page, suffix = "") {
     page.getByRole("region", { name: "Conversa com Adriele", exact: true }),
   ).toBeVisible();
 }
+test("revisa o rascunho no inbox e só aplica a sugestão à versão revisada", async ({ page }) => {
+  await page.route("**/conversations/*/text-revision", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ text: "Poso te ajudar?" });
+    await route.fulfill({ json: { text: "Posso te ajudar?" } });
+  });
+  await openChat(page);
+  const chat = page.getByRole("region", { name: "Conversa com Adriele", exact: true });
+  const draft = chat.getByRole("textbox", { name: "Mensagem para Adriele" });
+  const revise = chat.getByRole("button", { name: "Revisar mensagem com IA" });
+  const suggestion = chat.getByRole("region", { name: "Sugestão da IA" });
+  const apply = suggestion.getByRole("button", { name: "Aplicar sugestão" });
+  await expect(revise).toBeDisabled();
+  await draft.fill("Poso te ajudar?");
+  await revise.click();
+  await expect(suggestion.getByText("Posso te ajudar?", { exact: true })).toBeVisible();
+  await expect(draft).toHaveValue("Poso te ajudar?");
+  await draft.fill("Novo rascunho");
+  await expect(apply).toBeDisabled();
+  await suggestion.getByRole("button", { name: "Descartar" }).click();
+  await expect(draft).toHaveValue("Novo rascunho");
+  await draft.fill("Poso te ajudar?");
+  await revise.click();
+  await apply.click();
+  await expect(draft).toHaveValue("Posso te ajudar?");
+  await expect(chat.getByRole("button", { name: "Enviar mensagem" })).toBeEnabled();
+  await expect(suggestion).toHaveCount(0);
+});
+
 test("consulta o histórico no horário escolhido sem fechar a ficha", async ({
   page,
 }) => {

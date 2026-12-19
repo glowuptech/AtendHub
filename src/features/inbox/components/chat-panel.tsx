@@ -12,6 +12,8 @@ import {
   WifiOff,
   Eye,
   ChevronDown,
+  LoaderCircle,
+  Sparkles,
 } from "lucide-react";
 import { EpisodeActions } from "./episode-actions";
 import { ChatShortcuts, type Shortcut } from "./chat-shortcuts";
@@ -55,6 +57,11 @@ export function ChatPanel({
     [error, setError] = useState(""),
     [retrying, setRetrying] = useState("");
   const messageHistory = useInboxMessages(conversation.id);
+  const revisionRequest = useRef<AbortController | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [revisionError, setRevisionError] = useState("");
+  const [revision, setRevision] = useState<{ original: string; text: string }>();
+  useEffect(() => () => revisionRequest.current?.abort(), []);
   const {
     messages,
     hasMore,
@@ -108,6 +115,9 @@ export function ChatPanel({
   async function submit() {
     const body = draft.trim();
     if (!body || sending || !conversation.canSend) return;
+    revisionRequest.current?.abort();
+    setRevision(undefined);
+    setRevisionError("");
     // A network failure keeps the same request id so a retry cannot create a duplicate message.
     if (attempt.current?.body !== body)
       attempt.current = { id: crypto.randomUUID(), body };
@@ -123,6 +133,39 @@ export function ChatPanel({
       );
     } finally {
       setSending(false);
+    }
+  }
+
+  async function reviseDraft() {
+    if (!draft.trim() || revisionRequest.current || sending || !conversation.canSend)
+      return;
+    const controller = new AbortController();
+    revisionRequest.current = controller;
+    setReviewing(true);
+    setRevision(undefined);
+    setRevisionError("");
+    try {
+      const response = await fetch(
+        `/api/inbox/conversations/${conversation.id}/text-revision`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: draft }),
+          signal: controller.signal,
+        },
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok || typeof body?.text !== "string")
+        throw new Error(body?.error ?? "Não foi possível revisar a mensagem.");
+      if (!controller.signal.aborted) setRevision({ original: draft, text: body.text });
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        setRevisionError(
+          cause instanceof Error ? cause.message : "Não foi possível revisar a mensagem.",
+        );
+    } finally {
+      revisionRequest.current = null;
+      setReviewing(false);
     }
   }
 
@@ -343,6 +386,21 @@ export function ChatPanel({
           >
             <Mic size={18} />
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Revisar mensagem com IA"
+            title="Revisar mensagem com IA"
+            disabled={blocked || sending || reviewing || !draft.trim()}
+            onClick={reviseDraft}
+          >
+            {reviewing ? (
+              <LoaderCircle size={18} className="animate-spin" />
+            ) : (
+              <Sparkles size={18} />
+            )}
+          </Button>
           <small>{blocked ? "Somente leitura" : "Texto · Enter envia"}</small>
           <Button
             type="submit"
@@ -353,6 +411,35 @@ export function ChatPanel({
             <Send size={18} />
           </Button>
         </div>
+        {reviewing && <p className="sr-only" role="status">Revisando mensagem…</p>}
+        {revisionError && (
+          <p className="inbox-send-error" role="alert">{revisionError}</p>
+        )}
+        {revision && (
+          <div className="inbox-draft-revision" role="region" aria-label="Sugestão da IA">
+            <strong role="status">Sugestão da IA</strong>
+            <p>{revision.text}</p>
+            {revision.original !== draft && <small>O rascunho mudou. Revise a versão atual.</small>}
+            <div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={blocked || sending || revision.original !== draft}
+                onClick={() => {
+                  onDraft(revision.text);
+                  setRevision(undefined);
+                  input.current?.focus();
+                }}
+              >
+                Aplicar sugestão
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setRevision(undefined)}>
+                Descartar
+              </Button>
+            </div>
+          </div>
+        )}
         {error && (
           <p className="inbox-send-error" role="alert">
             {error}

@@ -1,10 +1,11 @@
 import { z } from "zod";
 export const webhookDestinations = [
   {
-    id:"landingTextRevision",
-    title:"Revisão de texto de landing pages",
-    description:"Recebe um título ou parágrafo em português e devolve a revisão no campo text.",
-    events:["landing_page.text_revision.requested"],
+    id: "landingTextRevision",
+    title: "Revisão de texto com IA",
+    description:
+      "Recebe um rascunho da landing page ou do Inbox e devolve a revisão no campo text.",
+    events: ["landing_page.text_revision.requested", "inbox.text_revision.requested"],
   },
   {
     id: "creativeBriefGeneration",
