@@ -3,12 +3,17 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { clinicPortalContext } from "@/features/clinic-portal/context";
 import { CalendarScreen } from "@/features/clinic-portal/screens";
-import { calendarMonth, calendarPath } from "@/features/clinic-portal/calendar";
+import {
+  calendarMonth,
+  calendarPath,
+  portalHref,
+} from "@/features/clinic-portal/calendar";
+import { StaffClinicNav } from "@/features/clinic-portal/directory";
 import { monthSlots } from "@/features/clinic-portal/data";
 
-async function recordAttendance(form: FormData) {
+async function recordAttendance(selected: string | undefined, form: FormData) {
   "use server";
-  const ctx = await clinicPortalContext();
+  const ctx = await clinicPortalContext(selected);
   if (!ctx) redirect("/portal");
   const input = z
     .object({
@@ -18,45 +23,51 @@ async function recordAttendance(form: FormData) {
       expected: z.enum(["unknown", "present", "absent"]),
     })
     .safeParse(Object.fromEntries(form));
-  if (!input.success) redirect(calendarPath + "?status=erro");
+  if (!input.success)
+    redirect(portalHref(calendarPath, selected, undefined, "erro"));
   const { dia, id, attendance, expected } = input.data;
-  const destination = calendarPath + "?dia=" + dia + "&status=";
+
   const { error } = await ctx.session.rpc("atendhub_portal_attendance", {
     _client: ctx.client.id,
     _appointment: id,
     _expected: expected,
     _attendance: attendance,
   });
-  if (error) redirect(destination + "erro");
+  if (error) redirect(portalHref(calendarPath, selected, dia, "erro"));
   revalidatePath("/portal");
   revalidatePath(calendarPath);
-  redirect(destination + "salvo");
+  redirect(portalHref(calendarPath, selected, dia, "salvo"));
 }
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ dia?: string; status?: string }>;
+  searchParams: Promise<{ dia?: string; status?: string; cliente?: string }>;
 }) {
-  const ctx = await clinicPortalContext();
+  const query = await searchParams;
+  const ctx = await clinicPortalContext(query.cliente);
   if (!ctx) redirect("/portal");
-  const query = await searchParams,
-    now = new Date(),
+  const selected = ctx.internalSelection ? ctx.client.id : undefined;
+  const now = new Date(),
     month = calendarMonth(query.dia, now);
   const data = await monthSlots(ctx, month).catch(() => null);
-  if (data)
-    return (
-      <CalendarScreen
-        month={month}
-        slots={data}
-        saveAttendance={recordAttendance}
-        now={now.toISOString()}
-        status={query.status}
-      />
-    );
   return (
-    <p role="alert">
-      Não foi possível carregar os compromissos. Atualize a agenda para tentar
-      novamente.
-    </p>
+    <>
+      {selected && <StaffClinicNav client={ctx.client} current="calendar" />}
+      {data ? (
+        <CalendarScreen
+          month={month}
+          slots={data}
+          saveAttendance={recordAttendance.bind(null, selected)}
+          clientId={selected}
+          now={now.toISOString()}
+          status={query.status}
+        />
+      ) : (
+        <p role="alert">
+          Não foi possível carregar os compromissos. Atualize a agenda para
+          tentar novamente.
+        </p>
+      )}
+    </>
   );
 }

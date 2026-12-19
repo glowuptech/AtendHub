@@ -1,3 +1,5 @@
+import { ButtonIcon } from "./button-icons";
+import { anchorPattern, type Destination } from "./button-targets";
 import { responsiveStyles } from "./responsive";
 import { resolveSpacing } from "./spacing";
 import { isPublicLink } from "@/features/client-links/model";
@@ -6,6 +8,10 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { profileFontFamily } from "@/lib/profile-fonts";
 import {
   mobileDesign,
+  anchorsOn,
+  buttonHref,
+  designFonts,
+  emptyReview,
   allSections,
   type Section,
   type PageData,
@@ -22,6 +28,20 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     fontSize: d?.size,
     letterSpacing: d?.letterSpacing,
     lineHeight: d?.lineHeight,
+    wordSpacing: d?.wordSpacing,
+    textTransform: d?.textTransform,
+    fontStyle: d?.fontStyle,
+    textDecoration: d?.textDecoration,
+    textShadow:
+      d?.shadowBlur || d?.shadowX || d?.shadowY
+        ? (d.shadowX ?? 0) +
+          "px " +
+          (d.shadowY ?? 1) +
+          "px " +
+          (d.shadowBlur ?? 0) +
+          "px " +
+          (d.shadowColor ?? "#000000")
+        : "none",
     color: d?.ink,
     backgroundColor: d?.fill,
     textAlign: d?.textAlign,
@@ -33,14 +53,82 @@ function elementStyle(d: Block["design"], type: Block["type"]): CSSProperties {
     marginRight: margin?.right,
     marginBottom: margin?.bottom,
     marginLeft: margin?.left,
-    borderRadius: d?.radius,
+    borderRadius: type === "button" ? undefined : d?.radius,
     fontWeight: d?.weight,
   };
 }
-function content(b: Block, preview: boolean, rules: string[]) {
+function buttonStyle(d: Block["design"]): CSSProperties {
+  const corners = d?.buttonRadius;
+  const from = d?.fill ?? "var(--accent)";
+  const hoverFrom = d?.hoverFill ?? from;
+  const shadow = (n?: number) =>
+    n ? "0 3px " + n + "px rgb(28 18 52 / 24%)" : "none";
+  return {
+    borderStyle: d?.buttonBorder,
+    borderWidth:
+      d?.buttonBorder && d.buttonBorder !== "none"
+        ? (d.buttonBorderWidth ?? 1)
+        : undefined,
+    borderColor: d?.borderColor,
+    borderTopLeftRadius: corners?.top ?? d?.radius,
+    borderTopRightRadius: corners?.right ?? d?.radius,
+    borderBottomRightRadius: corners?.bottom ?? d?.radius,
+    borderBottomLeftRadius: corners?.left ?? d?.radius,
+    backgroundImage: d?.buttonGradient
+      ? "linear-gradient(120deg, " + from + ", " + d.buttonGradient + ")"
+      : "none",
+    boxShadow: shadow(d?.buttonShadow),
+    "--lp-icon-gap": (d?.buttonGap ?? 8) + "px",
+    "--lp-hover-gradient":
+      (d?.hoverGradient ?? (!d?.hoverFill ? d?.buttonGradient : undefined))
+        ? "linear-gradient(120deg, " +
+          hoverFrom +
+          ", " +
+          (d?.hoverGradient ?? d?.buttonGradient) +
+          ")"
+        : "none",
+    "--lp-hover-shadow": shadow(d?.hoverShadow ?? d?.buttonShadow),
+    "--lp-hover-border":
+      d?.hoverBorderColor ?? d?.borderColor ?? "currentColor",
+  } as CSSProperties;
+}
+
+function content(
+  b: Block,
+  preview: boolean,
+  rules: string[],
+  href?: string,
+  anchorPreview = false,
+) {
   const base = elementStyle(b.design, b.type);
-  const mobile = elementStyle(mobileDesign(b), b.type);
-  const attrs = responsiveStyles(b.id, base, mobile, rules);
+  const phoneDesign = mobileDesign(b);
+  const mobile = elementStyle(phoneDesign, b.type);
+  const hoverInk = !!(b.design?.hoverInk || phoneDesign.hoverInk);
+  const hoverFill = !!(b.design?.hoverFill || phoneDesign.hoverFill);
+  const hoverClass = [
+    hoverInk ? styles.hoverInk : "",
+    hoverFill ? styles.hoverFill : "",
+  ].join(" ");
+  const withHover = (style: CSSProperties, d: Block["design"]) =>
+    ({
+      ...style,
+      "--lp-hover-ink":
+        d?.hoverInk ?? d?.ink ?? (b.type === "button" ? "white" : "inherit"),
+      "--lp-hover-fill":
+        d?.hoverFill ??
+        d?.fill ??
+        (b.type === "button" ? "var(--accent)" : "transparent"),
+    }) as CSSProperties;
+  const styledBase =
+    b.type === "button" ? { ...base, ...buttonStyle(b.design) } : base;
+  const styledMobile =
+    b.type === "button" ? { ...mobile, ...buttonStyle(phoneDesign) } : mobile;
+  const attrs = responsiveStyles(
+    b.id,
+    hoverInk || hoverFill ? withHover(styledBase, b.design) : styledBase,
+    hoverInk || hoverFill ? withHover(styledMobile, phoneDesign) : styledMobile,
+    rules,
+  );
   const listAttrs = responsiveStyles(
     b.id + "-li",
     { lineHeight: base.lineHeight },
@@ -48,11 +136,134 @@ function content(b: Block, preview: boolean, rules: string[]) {
     rules,
   );
   switch (b.type) {
+    case "testimonial": {
+      const review = b.review ?? emptyReview;
+      const card = (design: Block["design"], style: CSSProperties) => ({
+        ...style,
+        borderColor: design?.borderColor ?? "#ded9e8",
+        maxWidth: design?.buttonWidth ? "100%" : 420,
+      });
+      const image = (design: Block["design"]) => {
+        const radius = design?.avatarRadius;
+        return {
+          width: design?.avatarSize ?? 44,
+          height: design?.avatarSize ?? 44,
+          borderTopLeftRadius: radius?.top ?? 24,
+          borderTopRightRadius: radius?.right ?? 24,
+          borderBottomRightRadius: radius?.bottom ?? 24,
+          borderBottomLeftRadius: radius?.left ?? 24,
+          borderStyle: design?.avatarBorder ?? "none",
+          borderColor: design?.avatarColor ?? "#d9d4e7",
+        };
+      };
+      const part = (key: "reviewText" | "reviewName" | "reviewTitle") =>
+        responsiveStyles(
+          b.id + key,
+          elementStyle(b.design?.[key], "text"),
+          elementStyle(phoneDesign[key], "text"),
+          rules,
+        );
+      const head = (design: Block["design"]): CSSProperties => ({
+        flexDirection: design?.avatarPosition === "top" ? "column" : "row",
+        alignItems:
+          design?.avatarPosition === "top"
+            ? {
+                left: "flex-start",
+                center: "center",
+                right: "flex-end",
+                justify: "flex-start",
+              }[design.textAlign ?? "left"]
+            : "center",
+      });
+      const date =
+        review.date && /^\d{4}-\d{2}-\d{2}$/.test(review.date)
+          ? review.date.split("-").reverse().join("/")
+          : "";
+      return (
+        <blockquote
+          className={styles.testimonial}
+          {...responsiveStyles(
+            b.id + "-review",
+            card(b.design, base),
+            card(phoneDesign, mobile),
+            rules,
+          )}
+        >
+          {(review.photo ||
+            review.name ||
+            review.title ||
+            date ||
+            review.source) && (
+            <div
+              className={styles.reviewHeader}
+              {...responsiveStyles(
+                b.id + "-head",
+                head(b.design),
+                head(phoneDesign),
+                rules,
+              )}
+            >
+              {isPublicLink(review.photo) && (
+                <img
+                  alt=""
+                  loading="lazy"
+                  src={review.photo}
+                  {...responsiveStyles(
+                    b.id + "-avatar",
+                    image(b.design),
+                    image(phoneDesign),
+                    rules,
+                  )}
+                />
+              )}
+              <div className={styles.reviewIdentity}>
+                {review.name && (
+                  <strong {...part("reviewName")}>{review.name}</strong>
+                )}
+                {review.title && (
+                  <span {...part("reviewTitle")}>{review.title}</span>
+                )}
+                {date && <time dateTime={review.date}>{date}</time>}
+              </div>
+              {review.source &&
+                (isPublicLink(b.url) && !preview ? (
+                  <a href={b.url}>{review.source}</a>
+                ) : (
+                  <span>{review.source}</span>
+                ))}
+            </div>
+          )}
+          {review.rating > 0 && (
+            <span
+              className={styles.reviewStars}
+              aria-label={review.rating + " de 5 estrelas"}
+              {...responsiveStyles(
+                b.id + "-rating",
+                { color: b.design?.starColor ?? "#bc7300" },
+                { color: phoneDesign.starColor ?? "#bc7300" },
+                rules,
+              )}
+            >
+              {"★".repeat(review.rating)}
+              {"☆".repeat(5 - review.rating)}
+            </span>
+          )}
+          {b.text && <p {...part("reviewText")}>{b.text}</p>}
+          {!review.source && isPublicLink(b.url) && !preview && (
+            <a href={b.url}>Ver depoimento original</a>
+          )}
+        </blockquote>
+      );
+    }
     case "h1":
     case "h2":
     case "h3": {
       const Tag = b.type;
-      return <Tag {...attrs}>{b.text}</Tag>;
+      return (
+        <Tag className={hoverClass} {...attrs}>
+          {b.text}
+        </Tag>
+      );
     }
     case "list":
       return (
@@ -67,17 +278,41 @@ function content(b: Block, preview: boolean, rules: string[]) {
             ))}
         </ul>
       );
-    case "button":
+    case "anchor":
+      return b.anchorName && anchorPattern.test(b.anchorName) ? (
+        <span
+          id={b.anchorName}
+          className={styles.anchorMarker}
+          aria-hidden="true"
+        />
+      ) : null;
+    case "button": {
+      const local = href?.startsWith("#");
+      const showHref = !preview || (local && anchorPreview);
+      const newTab = showHref && href && !local && b.newTab;
       return (
         <a
           {...attrs}
-          className={styles.cta}
-          href={preview ? undefined : b.url}
+          className={styles.cta + " " + styles.buttonStates + " " + hoverClass}
+          href={showHref ? href : undefined}
+          target={newTab ? "_blank" : undefined}
+          rel={newTab ? "noopener noreferrer" : undefined}
           data-lp-event={b.event}
         >
-          {b.text}
+          {b.icon ? (
+            <span
+              className={styles.iconCaption}
+              data-icon-side={b.iconSide ?? "left"}
+            >
+              <ButtonIcon name={b.icon} />
+              {b.text}
+            </span>
+          ) : (
+            b.text
+          )}
         </a>
       );
+    }
     case "image":
       return isPublicLink(b.url) ? (
         <img {...attrs} src={b.url} alt={b.text} loading="lazy" />
@@ -103,11 +338,16 @@ function content(b: Block, preview: boolean, rules: string[]) {
     case "spacer":
       return <div {...attrs} />;
     default:
-      return <p {...attrs}>{b.text}</p>;
+      return (
+        <p className={hoverClass} {...attrs}>
+          {b.text}
+        </p>
+      );
   }
 }
 export function LandingView({
   page,
+  destinations = [],
   mobile,
   preview = false,
   renderBlock,
@@ -115,6 +355,7 @@ export function LandingView({
   renderColumnTools,
 }: {
   page: PageData;
+  destinations?: Destination[];
   mobile?: boolean;
   preview?: boolean;
   renderSectionTools?: (i: number) => ReactNode;
@@ -128,10 +369,17 @@ export function LandingView({
   renderColumnTools?: (section: number, column: number) => ReactNode;
 }) {
   const sections = allSections(page);
+  const anchors = new Map(
+    anchorsOn(page).map((b) => [b.id, b.anchorName ?? ""]),
+  );
+  const links = new Map(destinations.map((d) => [d.kind + ":" + d.id, d.href]));
   const families = new Set(
     sections
       .flatMap((s) => s.columns.flat())
-      .flatMap((b) => [b.design?.font, b.mobileDesign?.font])
+      .flatMap((b) => [
+        ...designFonts(b.design),
+        ...designFonts(b.mobileDesign),
+      ])
       .filter((f): f is string => !!f),
   );
   const faces = Array.from(families)
@@ -216,7 +464,15 @@ export function LandingView({
                 const node =
                   b.type === "group"
                     ? renderSection(b.inner, sections.indexOf(b.inner))
-                    : content(b, preview, rules);
+                    : content(
+                        b,
+                        preview,
+                        rules,
+                        b.type === "button"
+                          ? buttonHref(b, anchors, links)
+                          : undefined,
+                        !renderBlock,
+                      );
                 const rendered = renderBlock
                   ? renderBlock(b, sectionIndex, i, index, node)
                   : node;
@@ -225,7 +481,7 @@ export function LandingView({
                   !b.mobileDesign?.textAlign &&
                   !design?.textAlign &&
                   !(
-                    b.type === "button" &&
+                    (b.type === "button" || b.type === "testimonial") &&
                     (design?.buttonPosition ||
                       design?.buttonWidth ||
                       b.mobileDesign?.buttonPosition ||
@@ -233,7 +489,7 @@ export function LandingView({
                   )
                 )
                   return <Fragment key={b.id}>{rendered}</Fragment>;
-                const button = b.type === "button";
+                const button = b.type === "button" || b.type === "testimonial";
                 return (
                   <div
                     key={b.id}

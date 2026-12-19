@@ -19,7 +19,11 @@ export async function updateSession(request: NextRequest) {
   if (isAppRoute && !user) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
-    login.searchParams.set("next", request.nextUrl.pathname);
+    const next = request.nextUrl.pathname.startsWith("/portal")
+      ? request.nextUrl.pathname + request.nextUrl.search
+      : request.nextUrl.pathname;
+    login.search = "";
+    login.searchParams.set("next", next);
     return NextResponse.redirect(login);
   }
   return response;

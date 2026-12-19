@@ -11,6 +11,7 @@ import {
   allSections,
   mobileDesign,
   cloneSection,
+  duplicateBlock,
   names,
   type Block,
   type PageData,
@@ -164,8 +165,7 @@ export function CanvasClipboard({
           cloneSection(clipboard.value),
         );
       else {
-        const copy = structuredClone(clipboard.value);
-        copy.id = crypto.randomUUID();
+        const copy = duplicateBlock(clipboard.value);
         if (copy.type === "group")
           copy.inner = cloneSection(copy.inner) as typeof copy.inner;
         dest.column.splice(

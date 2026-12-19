@@ -1,3 +1,9 @@
+import {
+  anchorPattern,
+  buttonIcons,
+  buttonTargetSchema,
+  type Destination,
+} from "./button-targets";
 import { resolveSpacing, spacingSchema } from "./spacing";
 import { knownFont } from "./fonts";
 import { z } from "zod";
@@ -7,6 +13,8 @@ import { profileFonts } from "@/lib/profile-fonts";
 
 export const names = {
   group: "Bloco",
+  anchor: "Âncora",
+  testimonial: "Depoimento",
   h1: "Título H1",
   h2: "Título H2",
   h3: "Título H3",
@@ -20,6 +28,8 @@ export const names = {
   spacer: "Espaçamento",
 };
 const types = [
+  "anchor",
+  "testimonial",
   "h1",
   "h2",
   "h3",
@@ -33,14 +43,48 @@ const types = [
   "spacer",
 ] as const;
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
-const design = z.object({
+const typography = z.object({
   font: z.string().max(180).refine(knownFont).optional(),
   letterSpacing: z.number().min(-2).max(12).optional(),
   lineHeight: z.number().min(0.8).max(3).optional(),
   size: z.number().int().min(10).max(120).optional(),
   ink: color.optional(),
+  weight: z.enum(["400", "500", "600", "700", "800"]).optional(),
+  wordSpacing: z.number().min(-5).max(30).optional(),
+  textTransform: z
+    .enum(["none", "uppercase", "lowercase", "capitalize"])
+    .optional(),
+  fontStyle: z.enum(["normal", "italic"]).optional(),
+  textDecoration: z.enum(["none", "underline", "line-through"]).optional(),
+  shadowColor: color.optional(),
+  shadowX: z.number().min(-30).max(30).optional(),
+  shadowY: z.number().min(-30).max(30).optional(),
+  shadowBlur: z.number().min(0).max(30).optional(),
+});
+const design = typography.extend({
+  reviewText: typography.optional(),
+  reviewName: typography.optional(),
+  reviewTitle: typography.optional(),
+  avatarSize: z.number().int().min(24).max(180).optional(),
+  avatarRadius: spacingSchema(0).optional(),
+  avatarBorder: z.enum(["none", "solid", "dashed", "dotted"]).optional(),
+  avatarColor: color.optional(),
+  avatarPosition: z.enum(["side", "top"]).optional(),
+  starColor: color.optional(),
+  borderColor: color.optional(),
   fill: color.optional(),
-  textAlign: z.enum(["left", "center", "right"]).optional(),
+  buttonGap: z.number().int().min(0).max(48).optional(),
+  buttonBorder: z.enum(["none", "solid", "dashed", "dotted"]).optional(),
+  buttonBorderWidth: z.number().int().min(0).max(16).optional(),
+  buttonRadius: spacingSchema(0).optional(),
+  buttonGradient: color.optional(),
+  hoverGradient: color.optional(),
+  buttonShadow: z.number().int().min(0).max(40).optional(),
+  hoverShadow: z.number().int().min(0).max(40).optional(),
+  hoverBorderColor: color.optional(),
+  hoverInk: color.optional(),
+  hoverFill: color.optional(),
+  textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
   buttonPosition: z.enum(["left", "center", "right"]).optional(),
   buttonWidth: z.number().int().min(1).max(100).optional(),
   padding: z
@@ -48,7 +92,6 @@ const design = z.object({
     .optional(),
   margin: spacingSchema(-1000).optional(),
   radius: z.number().int().min(0).max(100).optional(),
-  weight: z.enum(["400", "500", "600", "700", "800"]).optional(),
 });
 const leaf = z.object({
   id: z.uuid(),
@@ -56,6 +99,25 @@ const leaf = z.object({
   design: design.optional(),
   mobileDesign: design.optional(),
   text: z.string().max(5000),
+  anchorName: z.string().max(80).optional(),
+  buttonTarget: buttonTargetSchema.optional(),
+  newTab: z.boolean().optional(),
+  icon: z.enum(buttonIcons).optional(),
+  iconSide: z.enum(["left", "right"]).optional(),
+
+  review: z
+    .object({
+      name: z.string().max(120),
+      title: z.string().max(140),
+      date: z.string().max(10),
+      source: z.string().max(40),
+      rating: z.number().int().min(0).max(5),
+      photo: z
+        .string()
+        .max(2048)
+        .refine((v) => !v || isPublicLink(v)),
+    })
+    .optional(),
   url: z
     .string()
     .max(2048)
@@ -143,9 +205,13 @@ export const draftSchema = publishedFields
   .refine(validLayout);
 export type PageData = z.infer<typeof schema>;
 export type Section = z.infer<typeof section>;
+export type Typography = z.infer<typeof typography>;
 export type Block = z.infer<typeof block>;
 export function mobileDesign(block: Block): NonNullable<Block["design"]> {
   const merged = { ...block.design, ...block.mobileDesign };
+  for (const key of ["reviewText", "reviewName", "reviewTitle"] as const)
+    if (block.mobileDesign?.[key])
+      merged[key] = { ...block.design?.[key], ...block.mobileDesign[key] };
   for (const key of ["padding", "margin"] as const) {
     const override = block.mobileDesign?.[key];
     if (override && typeof override === "object" && !override.linked) {
@@ -162,12 +228,75 @@ export function allSections(page: { sections: Section[] }): Section[] {
   );
   return [...page.sections, ...inner];
 }
+export function anchorsOn(page: PageData) {
+  return allSections(page)
+    .flatMap((section) => section.columns.flat())
+    .filter((block) => block.type === "anchor");
+}
+export function buttonHref(
+  block: Block,
+  anchors: Map<string, string>,
+  destinations: Map<string, string>,
+) {
+  const target = block.buttonTarget;
+  if (!target) return isPublicLink(block.url) ? block.url : undefined;
+  if (target.kind === "anchor") {
+    const name = anchors.get(target.id);
+    return name && anchorPattern.test(name) ? "#" + name : undefined;
+  }
+  return destinations.get(target.kind + ":" + target.id);
+}
+export function validateButtonTargets(
+  page: PageData,
+  destinations: Destination[],
+) {
+  const anchors = anchorsOn(page);
+  const byId = new Map(anchors.map((b) => [b.id, b.anchorName ?? ""]));
+  const names = Array.from(byId.values());
+  if (names.some((name) => !anchorPattern.test(name)))
+    return "Dê um nome válido a cada âncora antes de publicar.";
+  if (new Set(names).size !== names.length)
+    return "Use um nome diferente para cada âncora.";
+  const urls = new Map(destinations.map((d) => [d.kind + ":" + d.id, d.href]));
+  if (
+    allSections(page).some((s) =>
+      s.columns
+        .flat()
+        .some((b) => b.type === "button" && !buttonHref(b, byId, urls)),
+    )
+  )
+    return "Revise o destino de cada botão. Escolha uma âncora existente, um conteúdo publicado ou um link HTTPS.";
+}
+export function duplicateBlock(block: Block): Block {
+  const copy = structuredClone(block);
+  refreshBlockId(copy);
+  return copy;
+}
+function refreshBlockId(block: Block) {
+  block.id = crypto.randomUUID();
+  if (block.type === "anchor" && block.anchorName)
+    block.anchorName =
+      block.anchorName.slice(0, 67) + "-" + block.id.slice(0, 12);
+}
 export function cloneSection(section: Section): Section {
   const copy = structuredClone(section);
-  for (const s of allSections({ sections: [copy] })) {
+  const remap = new Map<string, string>();
+  const sections = allSections({ sections: [copy] });
+  for (const s of sections) {
     s.id = crypto.randomUUID();
-    for (const b of s.columns.flat()) b.id = crypto.randomUUID();
+    for (const b of s.columns.flat()) {
+      const old = b.id;
+      refreshBlockId(b);
+      if (b.type === "anchor") remap.set(old, b.id);
+    }
   }
+  for (const s of sections)
+    for (const b of s.columns.flat()) {
+      if (b.buttonTarget?.kind === "anchor") {
+        const id = remap.get(b.buttonTarget.id);
+        if (id) b.buttonTarget = { ...b.buttonTarget, id };
+      }
+    }
   return copy;
 }
 export const layouts = [
@@ -321,4 +450,21 @@ export function presetSection(
     ];
   }
   return s;
+}
+
+export const emptyReview = {
+  name: "",
+  title: "",
+  date: "",
+  source: "",
+  rating: 5,
+  photo: "",
+};
+export function designFonts(value: Block["design"]) {
+  return [
+    value?.font,
+    value?.reviewText?.font,
+    value?.reviewName?.font,
+    value?.reviewTitle?.font,
+  ];
 }

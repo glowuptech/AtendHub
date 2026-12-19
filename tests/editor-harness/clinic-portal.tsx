@@ -1,4 +1,8 @@
 import {
+  PortalDirectory,
+  StaffClinicNav,
+} from "../../src/features/clinic-portal/directory";
+import {
   CalendarScreen,
   OverviewScreen,
 } from "../../src/features/clinic-portal/screens";
@@ -27,6 +31,27 @@ export function ClinicPortalFixture() {
     professional: { name: "Dra. Helena Alves" },
     lead: { name },
   }));
+  const clinic = {
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "Dra. Ana Luiza",
+  };
+  const panel = location.pathname.startsWith("/portal");
+  const selected = panel && q.get("cliente") === clinic.id;
+  if (panel && !selected)
+    return (
+      <main className={styles.portal}>
+        <PortalDirectory
+          clients={[
+            clinic,
+            {
+              id: "00000000-0000-4000-8000-000000000002",
+              name: "Clínica Horizonte",
+            },
+          ]}
+        />
+      </main>
+    );
+  const agenda = q.has("agenda") || location.pathname.endsWith("/agendamentos");
   return (
     <main className={styles.portal}>
       <header>
@@ -36,10 +61,17 @@ export function ClinicPortalFixture() {
           <a href="?clinic-portal&agenda">Agenda</a>
         </nav>
       </header>
-      {q.has("agenda") ? (
+      {selected && (
+        <StaffClinicNav
+          client={clinic}
+          current={agenda ? "calendar" : "overview"}
+        />
+      )}
+      {agenda ? (
         <CalendarScreen
           month={month}
           slots={slots}
+          clientId={selected ? clinic.id : undefined}
           now="2026-12-16T17:00:00Z"
           saveAttendance={async () => {}}
         />
@@ -48,6 +80,7 @@ export function ClinicPortalFixture() {
           month={month}
           counts={[36, 29, 18, 8, 2]}
           upcoming={slots}
+          clientId={selected ? clinic.id : undefined}
         />
       )}
     </main>

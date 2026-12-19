@@ -174,9 +174,14 @@ export function ClientDomainSettings({ clientId }: { clientId: string }) {
           )}
         </div>
       )}
+      <p>
+        <a href={"/portal?cliente=" + encodeURIComponent(clientId)}>
+          Abrir portal no painel
+        </a>
+      </p>
       {saved && data.origin && (
         <p>
-          <a href={data.origin + "/portal"}>Abrir portal do cliente</a>
+          <a href={data.origin + "/portal"}>Abrir endereço da clínica</a>
         </p>
       )}
       {data.canEdit && <PortalAccessSettings clientId={clientId} />}

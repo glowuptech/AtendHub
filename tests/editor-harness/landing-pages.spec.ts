@@ -58,6 +58,7 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     .getByRole("textbox", { name: "URL HTTPS", exact: true })
     .fill("https://example.com/checkout");
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
   const picker = editor.getByLabel("Fonte do elemento");
   await picker.selectOption("Playfair Display");
   const preview = editor.getByRole("complementary");
@@ -76,16 +77,18 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
     name: "Espaçamento entre linhas",
   });
   await letters.fill("2");
-  await lines.fill("1.8");
   const caption = preview.getByText("Quero contratar", { exact: true });
   await expect(caption).toHaveCSS("letter-spacing", "2px");
-  expect(
-    await caption.evaluate(
-      (el) =>
-        parseFloat(getComputedStyle(el).lineHeight) /
-        parseFloat(getComputedStyle(el).fontSize),
-    ),
-  ).toBeCloseTo(1.8);
+  await lines.fill("1.8");
+  await expect
+    .poll(() =>
+      caption.evaluate(
+        (el) =>
+          parseFloat(getComputedStyle(el).lineHeight) /
+          parseFloat(getComputedStyle(el).fontSize),
+      ),
+    )
+    .toBeCloseTo(1.8);
   if (process.env.TYPE_SHOT)
     await editor.screenshot({ path: process.env.TYPE_SHOT });
   await editor
@@ -145,6 +148,7 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   ).toBe(1);
   await picker.selectOption("Playfair Display");
   const cta = preview.getByText("Quero contratar", { exact: true });
+  await editor.getByRole("button", { name: "Avançado", exact: true }).click();
   await editor
     .getByRole("spinbutton", { name: "Padding · Cima", exact: true })
     .fill("14");
@@ -173,14 +177,17 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   await expect(cta).toHaveCSS("margin", "8px");
   await expect(cta).toHaveCSS("padding-right", "32px");
   await editor
-    .getByRole("combobox", { name: "Texto dentro do botão" })
-    .selectOption("right");
-  await editor
-    .getByRole("combobox", { name: "Posição do botão na coluna" })
-    .selectOption("center");
+    .getByRole("group", { name: "Posição do botão na coluna" })
+    .getByRole("button", { name: "Centro", exact: true })
+    .click();
   await editor
     .getByRole("spinbutton", { name: "Largura do botão (%)" })
     .fill("85");
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("group", { name: "Texto dentro do botão" })
+    .getByRole("button", { name: "Direita", exact: true })
+    .click();
   await expect(cta).toHaveCSS("text-align", "right");
   await expect(cta.locator("../..")).toHaveCSS("justify-self", "center");
   if (process.env.ALIGN_SHOT)
@@ -190,6 +197,7 @@ test("cria uma oferta, edita pela prévia, publica e reabre o rascunho", async (
   if (process.env.FONT_SHOT)
     await editor.screenshot({ path: process.env.FONT_SHOT });
 
+  await editor.getByRole("button", { name: "Aparência", exact: true }).click();
   await editor
     .getByRole("spinbutton", { name: "Raio dos cantos (px)" })
     .fill("24");
@@ -391,6 +399,9 @@ test("envia imagem do elemento e fundo do bloco e guarda os dois no rascunho", a
     await page.screenshot({ path: process.env.IMAGE_UPLOAD_SHOT });
   await preview.getByRole("button", { name: "Bloco", exact: true }).click();
   const panel = editor.locator('details[id^="lp-section-"][open]').last();
+  await panel
+    .getByRole("button", { name: "Fundo e cores", exact: true })
+    .click();
   await panel.getByLabel(/^Imagem de fundo/).setInputFiles(file);
   await expect(preview.locator("section section")).toHaveCSS(
     "background-image",
@@ -417,6 +428,7 @@ test("rolar o painel até o fim mantém a seção na mesma posição", async ({
   const preview = editor.getByRole("complementary");
   await preview.getByText("Quero contratar", { exact: true }).click();
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
   const panel = editor.locator("fieldset").first();
   const section = preview.locator("section").last();
   await panel.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -469,6 +481,7 @@ test("o celular herda estilos por propriedade e respeita a visibilidade após pu
   const heading = canvas.getByRole("heading", { level: 1 });
   await heading.click();
   await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
   const size = editor.getByRole("spinbutton", {
     name: "Tamanho da fonte (px)",
     exact: true,
@@ -513,4 +526,287 @@ test("o celular herda estilos por propriedade e respeita a visibilidade após pu
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(publicHeading).toHaveCSS("font-size", "26px");
   await expect(page.getByText("Quero contratar")).toBeVisible();
+});
+
+test("edita um depoimento e mantém tipografia independente por parte e dispositivo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (r) => r.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByLabel("Template", { exact: true }).selectOption("Em branco");
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await editor.getByRole("button", { name: "Depoimento", exact: true }).click();
+  await editor
+    .getByRole("textbox", { name: "Conteúdo", exact: true })
+    .fill("A equipe me orientou com clareza e cuidado em todas as etapas.");
+  await editor
+    .getByRole("textbox", { name: "Nome", exact: true })
+    .fill("Renata Almeida");
+  await editor
+    .getByRole("textbox", { name: "Título ou cargo", exact: true })
+    .fill("Paciente");
+  await editor.getByRole("combobox", { name: "Avaliação" }).selectOption("4");
+  const name = preview.getByText("Renata Almeida");
+  await expect(preview.getByLabel("4 de 5 estrelas")).toBeVisible();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Nome", exact: true }).click();
+  await editor.getByRole("button", { name: "Editar tipografia" }).click();
+  const size = editor.getByRole("spinbutton", {
+    name: "Tamanho da fonte (px)",
+    exact: true,
+  });
+  await size.fill("28");
+  await expect(name).toHaveCSS("font-size", "28px");
+  await editor.getByRole("button", { name: "Ver celular" }).click();
+  await editor
+    .getByRole("slider", { name: "Tamanho da fonte", exact: true })
+    .fill("22");
+  await expect(size).toHaveValue("22");
+  await expect(name).toHaveCSS("font-size", "22px");
+  if (process.env.REVIEW_SHOT)
+    await page.screenshot({ path: process.env.REVIEW_SHOT });
+  await editor.getByRole("button", { name: "Ver desktop" }).click();
+  await expect(name).toHaveCSS("font-size", "28px");
+  await editor.getByRole("button", { name: "Imagem", exact: true }).click();
+  await expect(size).toHaveCount(0);
+});
+
+test("revisa título com IA sem substituir o original e aplica sombra e hover", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  await page.route("**/landing-pages", (route) => route.fulfill({ json: [] }));
+  await page.route("**/landing-text-revision", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      elementType: "h1",
+      text: "Conheça nosso atendimento",
+    });
+    return route.fulfill({ json: { text: "Conheça o nosso atendimento" } });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const canvas = editor.getByRole("complementary");
+  const title = canvas.getByRole("heading", { level: 1 });
+  await title.click();
+  await editor.getByRole("button", { name: "Editar com IA" }).click();
+  await expect(editor.getByText("Sugestão da IA")).toBeVisible();
+  await expect(title).toHaveText("Conheça nosso atendimento");
+  if (process.env.REVISION_SHOT)
+    await page.screenshot({ path: process.env.REVISION_SHOT });
+  await editor.getByRole("button", { name: "Aplicar sugestão" }).click();
+  await expect(title).toHaveText("Conheça o nosso atendimento");
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor
+    .getByRole("group", { name: "Alinhamento do texto" })
+    .getByRole("button", { name: "Centro" })
+    .click();
+  await expect(title).toHaveCSS("text-align", "center");
+  await editor.getByRole("button", { name: "Editar sombra do texto" }).click();
+  await editor
+    .getByRole("spinbutton", { name: "Desfoque da sombra (px)" })
+    .fill("6");
+  await expect(title).toHaveCSS("text-shadow", "rgb(0, 0, 0) 0px 1px 6px");
+  await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
+  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#15803d");
+  await title.hover();
+  await expect(title).toHaveCSS("color", "rgb(21, 128, 61)");
+  await canvas.getByText("Falar com a equipe", { exact: true }).click();
+  await editor.getByRole("button", { name: "Estilo", exact: true }).click();
+  await editor.getByRole("button", { name: "Ao passar o mouse" }).click();
+  await editor.getByLabel("Cor do texto ao passar o mouse").fill("#ffffff");
+  await editor.getByLabel("Cor do botão ao passar o mouse").fill("#a21caf");
+  const button = canvas.getByText("Falar com a equipe", { exact: true });
+  await button.hover();
+  await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(button).toHaveCSS("background-color", "rgb(162, 28, 175)");
+});
+
+test("abre o editor em tela cheia com os comandos no topo e retorna ao cliente", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/landing-pages", (r) => r.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const modal = page.getByRole("dialog", { name: "Montador de landing pages" });
+  await expect(modal).toBeVisible();
+  expect(await modal.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 1440,
+    height: 900,
+  });
+  const bar = modal.locator("header").first();
+  await expect(
+    bar.getByRole("button", { name: "Salvar rascunho" }),
+  ).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Publicar" })).toBeVisible();
+  await bar.getByRole("button", { name: "Ver celular" }).click();
+  await expect(
+    bar.getByRole("button", { name: "Ver celular" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Ver desktop" }).click();
+  if (process.env.FULL_EDITOR_SHOT)
+    await page.screenshot({ path: process.env.FULL_EDITOR_SHOT });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await modal.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 390,
+    height: 844,
+  });
+  await expect(bar.getByRole("button", { name: "Publicar" })).toBeInViewport();
+  await expect(modal.getByRole("complementary")).toBeInViewport();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await bar.getByRole("button", { name: "← Páginas" }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Landing pages", exact: true }),
+  ).toBeVisible();
+});
+
+test("publica botão com âncora renomeada, ícone e acesso a formulário", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  const form = {
+    id: "00000000-0000-4000-8000-000000000090",
+    kind: "form",
+    label: "Ficha de cadastro",
+    href: "/f/ficha",
+  };
+  let draft: Entry["draft"] | undefined;
+  await page.route("**/landing-destinations", (route) =>
+    route.fulfill({ json: [form] }),
+  );
+  await page.route("**/landing-pages", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    const request = route.request().postDataJSON();
+    draft = request.draft;
+    return route.fulfill({
+      json: { ...request, revision: 1, published_slug: request.draft.slug },
+    });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const preview = editor.getByRole("complementary");
+  await preview
+    .getByRole("button", { name: "Adicionar à seção 2, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Âncora", exact: true }).click();
+  await editor.getByLabel("Nome da âncora").fill("contato");
+  await preview.getByText("Falar com a equipe", { exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Configurar destino do botão" })
+    .click();
+  await editor.getByLabel("Tipo de destino").selectOption("anchor");
+  await editor
+    .getByRole("combobox", { name: "Destino", exact: true })
+    .selectOption({ label: "#contato" });
+  await editor
+    .getByRole("button", { name: "Selecionar ícone", exact: true })
+    .click();
+  const library = page.getByRole("dialog", {
+    name: "Biblioteca de ícones",
+    exact: true,
+  });
+  await expect(library).toBeVisible();
+  await expect(
+    library.getByRole("button", { name: "Inserir ícone" }),
+  ).toBeDisabled();
+  if (process.env.ICON_LIBRARY_SHOT)
+    await page.screenshot({ path: process.env.ICON_LIBRARY_SHOT });
+  const search = library.getByRole("searchbox", { name: "Buscar ícones" });
+  await library
+    .getByRole("button", { name: "Contato e redes", exact: true })
+    .click();
+  await search.fill("whats");
+  await expect(
+    library.getByRole("button", { name: "Telefone", exact: true }),
+  ).toHaveCount(0);
+  await library.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  await library.getByRole("button", { name: "Inserir ícone" }).click();
+  await expect(
+    editor.getByRole("button", { name: "WhatsApp", exact: true }),
+  ).toBeVisible();
+  await editor.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  await library.getByRole("button", { name: "Instagram", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(library).toHaveCount(0);
+  await expect(
+    editor.getByRole("button", { name: "WhatsApp", exact: true }),
+  ).toBeVisible();
+  await editor.getByRole("button", { name: "Remover ícone" }).click();
+  await expect(editor.getByLabel("Posição do ícone")).toHaveCount(0);
+  await editor
+    .getByRole("button", { name: "Selecionar ícone", exact: true })
+    .click();
+  await library.getByRole("button", { name: "WhatsApp", exact: true }).click();
+  await library.getByRole("button", { name: "Inserir ícone" }).click();
+  await editor.getByLabel("Posição do ícone").selectOption("right");
+  if (process.env.BUTTON_SHOT)
+    await page.screenshot({ path: process.env.BUTTON_SHOT });
+  await preview.getByText("Âncora · #contato").click();
+  await editor.getByLabel("Nome da âncora").fill("agendamento");
+  await preview
+    .getByRole("button", { name: "Adicionar à seção 2, coluna 1" })
+    .click();
+  await editor.getByRole("button", { name: "Botão", exact: true }).click();
+  await editor.getByLabel("Texto do botão").fill("Preencher ficha");
+  await editor
+    .getByRole("button", { name: "Configurar destino do botão" })
+    .click();
+  await editor.getByLabel("Tipo de destino").selectOption("form");
+  await editor
+    .getByRole("combobox", { name: "Destino", exact: true })
+    .selectOption({ label: "Ficha de cadastro" });
+  await editor.getByLabel("Abrir em nova aba").check();
+  await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(editor.getByRole("status")).toHaveText("Página publicada.");
+  await page.evaluate(
+    ({ draft, form }) => {
+      sessionStorage.setItem("published-landing", JSON.stringify(draft));
+      sessionStorage.setItem(
+        "landing-test-destinations",
+        JSON.stringify([form]),
+      );
+    },
+    { draft, form },
+  );
+  await page.goto("/tests/editor-harness/index.html?public-landing");
+  const anchorButton = page.getByRole("link", { name: "Falar com a equipe" });
+  await expect(anchorButton).toHaveAttribute("href", "#agendamento");
+  await expect(anchorButton.locator("[data-icon-side=right] svg")).toHaveCount(
+    1,
+  );
+  await anchorButton.click();
+  await expect(page).toHaveURL(/#agendamento$/);
+  await expect(page.locator("#agendamento")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+  const formButton = page.getByRole("link", { name: "Preencher ficha" });
+  await expect(formButton).toHaveAttribute("href", "/f/ficha");
+  await expect(formButton).toHaveAttribute("target", "_blank");
+  await expect(formButton).toHaveAttribute("rel", "noopener noreferrer");
 });

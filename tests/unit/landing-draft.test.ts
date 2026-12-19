@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 import {
   cloneSection,
+  validateButtonTargets,
   element,
   draftSchema,
   initial,
@@ -100,4 +101,55 @@ it("conserva apenas as propriedades específicas de celular no rascunho e na pub
     bottom: 32,
     left: 6,
   });
+});
+
+it("preserva conteúdo e estilos independentes de um depoimento em um bloco", () => {
+  const { draft } = initial("Serviço");
+  const group = element("group");
+  if (group.type !== "group") throw Error("Esperado um bloco");
+  group.inner.columns[0].push({
+    ...element("testimonial", "Atendimento muito cuidadoso."),
+    review: {
+      name: "Renata",
+      title: "Paciente",
+      date: "2026-11-14",
+      source: "Google",
+      rating: 4,
+      photo: "https://example.com/retrato.webp",
+    },
+    design: { reviewName: { size: 28, weight: "700" }, avatarSize: 42 },
+    mobileDesign: { reviewName: { size: 22 } },
+  } as (typeof group.inner.columns)[number][number]);
+  draft.sections[0].columns[0].push(group);
+  const result = schema.parse(draft);
+  expect(draftSchema.parse(draft)).toEqual(result);
+  expect(mobileDesign(group.inner.columns[0][0]).reviewName).toEqual({
+    size: 22,
+    weight: "700",
+  });
+});
+
+it("valida o destino do botão e mantém o vínculo do botão com a âncora duplicada", () => {
+  const { draft } = initial("Em branco");
+  const anchor = { ...element("anchor"), anchorName: "sobre" };
+  const button = {
+    ...element("button", "Sobre"),
+    buttonTarget: { kind: "anchor" as const, id: anchor.id },
+  };
+  draft.sections[0].columns[0] = [anchor, button];
+  expect(validateButtonTargets(draft, [])).toBeUndefined();
+  expect(schema.parse(draft).sections[0].columns[0][1].buttonTarget).toEqual(
+    button.buttonTarget,
+  );
+  const duplicate = cloneSection(draft.sections[0]);
+  const [duplicateAnchor, duplicateButton] = duplicate.columns[0];
+  expect(duplicateAnchor.anchorName).not.toBe(anchor.anchorName);
+  expect(duplicateButton.buttonTarget?.id).toBe(duplicateAnchor.id);
+  draft.sections.push(duplicate);
+  expect(validateButtonTargets(draft, [])).toBeUndefined();
+  duplicateAnchor.anchorName = "sobre";
+  expect(validateButtonTargets(draft, [])).toContain("nome diferente");
+  draft.sections.pop();
+  draft.sections[0].columns[0].shift();
+  expect(validateButtonTargets(draft, [])).toContain("destino de cada botão");
 });
