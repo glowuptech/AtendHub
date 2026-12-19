@@ -1039,6 +1039,68 @@ test("duplica no menu, confirma Delete e compacta a página sem reservar espaço
   expect(gear!.height).toBeCloseTo(url!.height, 0);
 });
 
+test("quebra o texto dentro da caixa quando o padding lateral é negativo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1420, height: 980 });
+  let draft: Entry["draft"] | undefined;
+  await page.route("**/landing-pages", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    const request = route.request().postDataJSON();
+    draft = request.draft;
+    return route.fulfill({
+      json: { ...request, revision: 1, published_slug: request.draft.slug },
+    });
+  });
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page.getByRole("button", { name: "Landing pages", exact: true }).click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const editor = page.getByRole("region", { name: "Editor de landing page" });
+  const copy =
+    "Veja como funciona o atendimento e entre em contato com nossa equipe.";
+  const paragraph = editor
+    .getByRole("complementary")
+    .getByText(copy, { exact: true });
+  const original = (await paragraph.boundingBox())!;
+  await paragraph.click();
+  await editor.getByRole("button", { name: "Avançado", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Desvincular lados · Padding" })
+    .click();
+  await editor
+    .getByRole("spinbutton", { name: "Padding · Direita", exact: true })
+    .fill("-150");
+
+  const wrapped = (node: HTMLElement) => {
+    const box = node.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = Array.from(range.getClientRects());
+    return (
+      lines.length > 1 &&
+      lines.every(
+        (line) => line.left >= box.left - 1 && line.right <= box.right + 1,
+      )
+    );
+  };
+  await expect.poll(() => paragraph.evaluate(wrapped)).toBe(true);
+  const narrower = (await paragraph.boundingBox())!;
+  expect(original.width - narrower.width).toBeCloseTo(150, 0);
+  await expect(paragraph).toHaveCSS("outline-style", "solid");
+  await editor.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(editor.getByRole("status")).toHaveText("Página publicada.");
+  await page.evaluate(
+    (p) => sessionStorage.setItem("published-landing", JSON.stringify(p)),
+    draft,
+  );
+  await page.goto("/tests/editor-harness/index.html?public-landing");
+  const published = page.getByText(copy, { exact: true });
+  await expect.poll(() => published.evaluate(wrapped)).toBe(true);
+  expect((await published.boundingBox())!.width).toBeCloseTo(narrower.width, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => published.evaluate(wrapped)).toBe(true);
+});
+
 test("configura cabeçalho com logotipo, navegação móvel, âncora e CTA fixo", async ({
   page,
 }) => {

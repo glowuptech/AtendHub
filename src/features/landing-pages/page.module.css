@@ -296,9 +296,19 @@
 .widget > * {
   margin: 0;
 }
-.widget:hover,
-.widget:focus-visible,
-.widget[data-selected="true"] {
+.textFrame {
+  min-width: 0;
+  max-width: 100%;
+  display: flow-root;
+}
+.textFrame > * {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  margin: 0;
+}
+.widget:is(:hover, :focus-visible, [data-selected="true"]):not(:has(> .textFrame)),
+.widget:is(:hover, :focus-visible, [data-selected="true"]) > .textFrame > * {
   outline: 2px solid #37a890;
   outline-offset: 4px;
 }
