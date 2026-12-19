@@ -630,3 +630,53 @@ test("revisa título com IA sem substituir o original e aplica sombra e hover", 
   await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(button).toHaveCSS("background-color", "rgb(162, 28, 175)");
 });
+
+test("abre o editor em tela cheia com os comandos no topo e retorna ao cliente", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/landing-pages", (r) => r.fulfill({ json: [] }));
+  await page.goto("/tests/editor-harness/index.html?client-profile");
+  await page
+    .getByRole("button", { name: "Landing pages", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Criar página" }).click();
+  const modal = page.getByRole("dialog", { name: "Montador de landing pages" });
+  await expect(modal).toBeVisible();
+  expect(await modal.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 1440,
+    height: 900,
+  });
+  const bar = modal.locator("header").first();
+  await expect(
+    bar.getByRole("button", { name: "Salvar rascunho" }),
+  ).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Publicar" })).toBeVisible();
+  await bar.getByRole("button", { name: "Ver celular" }).click();
+  await expect(
+    bar.getByRole("button", { name: "Ver celular" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Ver desktop" }).click();
+  if (process.env.FULL_EDITOR_SHOT)
+    await page.screenshot({ path: process.env.FULL_EDITOR_SHOT });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await modal.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 390,
+    height: 844,
+  });
+  await expect(bar.getByRole("button", { name: "Publicar" })).toBeInViewport();
+  await expect(modal.getByRole("complementary")).toBeInViewport();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await bar.getByRole("button", { name: "← Páginas" }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Landing pages", exact: true }),
+  ).toBeVisible();
+});
