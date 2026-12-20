@@ -29,7 +29,6 @@ import {
   emptyMetrics,
   percentage,
   primaryResult,
-  cadastrosOf,
 } from "./metrics";
 import {
   stagePrefixes,
@@ -862,8 +861,9 @@ function Campaigns({
             "Alcance",
             "Cliques no link",
             "CTR",
-"Cadastros",
-  "Qualificados",
+            "Cadastros Meta",
+            "CRM atribuído",
+            "Qualificados",
             "Custo/qualificado",
           ]}
         >
@@ -891,7 +891,8 @@ function Campaigns({
                 <td>
                   {percent(percentage(m.link_clicks ?? null, m.impressions))}
                 </td>
-                <td>{displayNumber(cadastrosOf(m))}</td>
+                <td>{displayNumber(m.form_leads)}</td>
+                <td>{displayNumber(data.attributionAvailable ? m.crmLeads : null)}</td>
                 <td>
                   {displayNumber(
                     data.attributionAvailable ? m.appointments : null,
@@ -1031,7 +1032,7 @@ function MetricDetails({
     <Table headers={["Indicador", "Valor"]}>
       {[
         ["Investimento", money(m.spend, currency)],
-        ["Cadastros", displayNumber(cadastrosOf(m))],
+        ["Cadastros Meta", displayNumber(m.form_leads)],
         ["Leads atribuídos CRM", displayNumber(available ? m.crmLeads : null)],
         ["Agendamentos CRM", displayNumber(available ? m.appointments : null)],
         [
@@ -1234,7 +1235,7 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
           impressions: ad.metrics.impressions,
           clicks: ad.metrics.link_clicks ?? null,
           reach: reach.data?.[ad.ad_id] ?? null,
-          leads: cadastrosOf(ad.metrics),
+          leads: ad.metrics.form_leads,
           conversations: ad.metrics.whatsapp_conversations,
         },
       })),
@@ -1346,7 +1347,8 @@ function Creatives({ data, path }: { data: MediaReport; path: string }) {
                       ),
                     ),
                   ],
-                  ["Cadastros", displayNumber(c.metrics?.leads ?? null)],
+                  ["Cadastros Meta", displayNumber(c.metrics?.leads ?? null)],
+                  ["CRM atribuído", displayNumber(crm?.crmLeads ?? null)],
                   ["Agendamentos", displayNumber(crm?.appointments ?? null)],
                   [
                     "Custo por qualificado",
