@@ -93,10 +93,24 @@ beforeAll(async () => {
   await db.query("insert into atendhub_campaign_plans values($1,$2,$3)", [planA, org, clientA]);
   await db.query("insert into atendhub_campaign_plans values($1,$2,$3)", [planB, org, clientA]);
   await db.exec(await readFile("supabase/migrations/20261207010000_campaign_maps.sql", "utf8"));
+  await db.exec(await readFile("supabase/migrations/20261219010000_campaign_map_meta_exports.sql", "utf8"));
 });
 
 afterAll(async () => {
   await db?.close();
+});
+
+it("reserva a exportação uma vez por nó, exige o escopo do plano e restringe o acesso", async () => {
+  const insert = "insert into atendhub_campaign_map_meta_exports (plan_id, organization_id, client_id, node_id, account_id, payload_key) values ($1,$2,$3,$4,'act_42','payload')";
+  const params = [planA, org, clientA, uuid(505)];
+  await asRole("service_role", async () => {
+    await db.query(insert, params);
+    await expect(db.query(insert, params)).rejects.toMatchObject({ code: "23505" });
+    await expect(db.query(insert, [planA, org, uuid(999), uuid(506)])).rejects.toMatchObject({ code: "23503" });
+  });
+  await asRole("authenticated", async () => {
+    await expect(db.query("select * from atendhub_campaign_map_meta_exports")).rejects.toMatchObject({ code: "42501" });
+  });
 });
 
 it("cria o mapa do planejamento com revisão 1 e reabre a mesma revisão", async () => {

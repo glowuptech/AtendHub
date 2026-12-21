@@ -9,6 +9,7 @@ import { sessionOrganizationContext } from "@/lib/supabase/organization-session"
 import { getMetaAccess } from "@/features/paid-media/meta-credentials";
 import { estimatePlanningAudience, MetaError, readPlanningAudiences } from "@/features/paid-media/meta";
 import { identifiers } from "@/features/paid-media/model";
+import { campaignExportInput, exportCampaignMap } from "@/features/paid-media/campaign-map-export";
 
 export const maxDuration = 120;
 const json = NextResponse.json;
@@ -138,6 +139,31 @@ async function route(request: Request) {
     if (!plan.data) return json({ error: "Planejamento indisponível para este cliente." }, { status: 404 });
     const table = admin.from("atendhub_campaign_maps");
     const scope = { plan_id: planId.data, organization_id: auth.organizationId, client_id: client.data };
+    if (request.method === "POST" && kind === "meta-create") {
+      requireAdmin(auth);
+      const input = campaignExportInput.safeParse(await request.json().catch(() => null));
+      if (!input.success) return json({ error: "Confira a conta, a campanha e a categoria especial." }, { status: 400 });
+      const { accountId } = input.data;
+      const [map, accountLink] = await Promise.all([
+        table.select("document,revision").match(scope).maybeSingle(),
+        admin.from("atendhub_meta_account_clients").select("account_id").match({
+          organization_id: auth.organizationId, client_id: client.data, account_id: accountId,
+        }).maybeSingle(),
+      ]);
+      if (map.error || accountLink.error) throw map.error ?? accountLink.error;
+      if (!accountLink.data) return json({ error: "Conta indisponível para este cliente." }, { status: 403 });
+      if (map.data?.revision !== input.data.revision)
+        return json({ error: "O mapa foi alterado. Reabra o planejamento e confira a versão atual." }, { status: 409 });
+      const document = documentInput.safeParse(map.data.document);
+      if (!document.success) return json({ error: "Salve um mapa válido antes de criar na Meta." }, { status: 400 });
+      const account = await admin.from("atendhub_meta_accounts").select("currency").match({
+        organization_id: auth.organizationId, account_id: accountId,
+      }).single();
+      if (account.error || !account.data) throw account.error;
+      const access = await getMetaAccess(admin, auth.organizationId);
+      const result = await exportCampaignMap(admin, scope, access, account.data.currency, document.data, input.data);
+      return json(result, { headers: { "Cache-Control": "no-store" } });
+    }
     const prefix = `${auth.organizationId}/${client.data}/${planId.data}/`;
     const storage = admin.storage.from(creativeBucket);
     const validPath = (path: string) => path.startsWith(prefix) && creativePath.test(path.slice(prefix.length));
