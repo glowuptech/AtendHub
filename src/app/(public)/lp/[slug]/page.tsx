@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { integrationAdmin } from "@/features/whatsapp/server";
 import { tenantSlug, slugPattern } from "@/features/client-domains/model";
 import { tenantAtHost } from "@/features/client-domains/server";
-import { allSections, schema } from "@/features/landing-pages/model";
+import {
+  needsLandingDestinations,
+  schema,
+} from "@/features/landing-pages/model";
 import { LandingView } from "@/features/landing-pages/view";
 import { LandingPixel } from "@/features/landing-pages/pixel";
 
@@ -43,16 +46,7 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function Page({ params }: Props) {
   const { page: p, organizationId, clientId } = await load((await params).slug);
-  const linked = allSections(p).some((s) =>
-    s.columns
-      .flat()
-      .some(
-        (b) =>
-          b.type === "button" &&
-          b.buttonTarget &&
-          b.buttonTarget.kind !== "anchor",
-      ),
-  );
+  const linked = needsLandingDestinations(p);
   const destinations = linked
     ? await landingDestinations(organizationId, clientId).catch(() => [])
     : [];

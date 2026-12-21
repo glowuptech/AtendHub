@@ -15,15 +15,19 @@ const labels = {
   landing: "Landing page",
   anchor: "Âncora desta página",
 };
-export function ButtonSettings({
+type LinkFields = Pick<Block, "url" | "buttonTarget" | "newTab">;
+
+export function DestinationSettings({
   block,
   anchors,
   change,
   clientId,
+  label = "botão",
 }: {
-  block: Block;
+  block: LinkFields;
   anchors: Block[];
-  change: (patch: Partial<Block>) => void;
+  change: (patch: Partial<LinkFields>) => void;
+  label?: string;
   clientId: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -58,14 +62,14 @@ export function ButtonSettings({
           </label>
         ) : (
           <div>
-            <strong>Destino do botão</strong>
+            <strong>Destino do {label}</strong>
             <span>{selectedLabel ?? labels[kind]}</span>
           </div>
         )}
         <button
           type="button"
-          aria-label="Configurar destino do botão"
-          title="Configurar destino do botão"
+          aria-label={"Configurar destino do " + label}
+          title={"Configurar destino do " + label}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -145,6 +149,28 @@ export function ButtonSettings({
           </label>
         </div>
       )}
+    </>
+  );
+}
+export function ButtonSettings({
+  block,
+  anchors,
+  change,
+  clientId,
+}: {
+  block: Block;
+  anchors: Block[];
+  change: (patch: Partial<Block>) => void;
+  clientId: string;
+}) {
+  return (
+    <>
+      <DestinationSettings
+        block={block}
+        anchors={anchors}
+        change={change}
+        clientId={clientId}
+      />
       <IconPicker value={block.icon} change={(icon) => change({ icon })} />
       {block.icon && (
         <label>

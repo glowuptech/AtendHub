@@ -25,6 +25,7 @@ import {
 import { Library, Inspector, widgetMime, blockMime } from "./studio-tools";
 import {
   LayoutGrid,
+  Menu,
   Layers,
   Settings2,
   Plus,
@@ -37,6 +38,8 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { HeaderEditor } from "./header-editor";
+import { newLandingHeader } from "./header-model";
 import { BackgroundEditor } from "./background-editor";
 import { getBackground } from "./background-style";
 import { createClient } from "@/lib/supabase/client";
@@ -69,7 +72,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
   const busy = saving || uploading;
   const [template, setTemplate] = useState("Serviço");
   const [tool, setTool] = useState<
-    "library" | "structure" | "page" | "element"
+    "library" | "structure" | "page" | "element" | "header"
   >("library");
   const [selected, setSelected] = useState("");
   const [target, setTarget] = useState({ sectionId: "", column: 0 });
@@ -651,6 +654,7 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                   ["library", "Elementos", LayoutGrid],
                   ["structure", "Estrutura", Layers],
                   ["page", "Página", Settings2],
+                  ["header", "Cabeçalho", Menu],
                 ] as const
               ).map(([key, title, Icon]) => (
                 <button
@@ -725,6 +729,31 @@ export function LandingEditor({ clientId }: { clientId: string }) {
                 }
                 duplicate={() => modifyElement(selected, "duplicate")}
                 remove={() => modifyElement(selected, "delete", false)}
+              />
+            )}
+            {tool === "header" && (
+              <HeaderEditor
+                value={page.header}
+                name={page.name}
+                anchors={anchorsOn(page)}
+                clientId={clientId}
+                uploadImage={uploadImage}
+                create={() =>
+                  edit((p) => {
+                    p.header = newLandingHeader(p.name);
+                  })
+                }
+                change={(patch) =>
+                  edit((p) => {
+                    if (p.header) Object.assign(p.header, patch);
+                  })
+                }
+                remove={() => {
+                  if (window.confirm("Remover o cabeçalho desta página?"))
+                    edit((p) => {
+                      delete p.header;
+                    });
+                }}
               />
             )}
             {tool === "page" && (

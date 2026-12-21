@@ -1,3 +1,4 @@
+import { landingHeaderSchema } from "./header-model";
 import { backdropSchema, imageDisplaySchema } from "./background-model";
 import { landingColorPattern } from "./color-value";
 import {
@@ -170,6 +171,7 @@ const section = innerSection.extend({
   columns: z.array(z.array(block).max(40)).min(1).max(4),
 });
 const publishedFields = z.object({
+  header: landingHeaderSchema.optional(),
   name: z.string().trim().min(1).max(100),
   slug: z.string().regex(slugPattern),
   description: z.string().max(300),
@@ -247,7 +249,7 @@ export function anchorsOn(page: PageData) {
     .filter((block) => block.type === "anchor");
 }
 export function buttonHref(
-  block: Block,
+  block: Pick<Block, "url" | "buttonTarget">,
   anchors: Map<string, string>,
   destinations: Map<string, string>,
 ) {
@@ -258,6 +260,20 @@ export function buttonHref(
     return name && anchorPattern.test(name) ? "#" + name : undefined;
   }
   return destinations.get(target.kind + ":" + target.id);
+}
+export function headerLinks(page: PageData) {
+  if (!page.header) return [];
+  return page.header.cta
+    ? [...page.header.items, page.header.cta]
+    : page.header.items;
+}
+export function needsLandingDestinations(page: PageData) {
+  const buttons = allSections(page)
+    .flatMap((s) => s.columns.flat())
+    .filter((b) => b.type === "button");
+  return [...buttons, ...headerLinks(page)].some(
+    (b) => b.buttonTarget && b.buttonTarget.kind !== "anchor",
+  );
 }
 export function validateButtonTargets(
   page: PageData,
@@ -271,6 +287,12 @@ export function validateButtonTargets(
   if (new Set(names).size !== names.length)
     return "Use um nome diferente para cada âncora.";
   const urls = new Map(destinations.map((d) => [d.kind + ":" + d.id, d.href]));
+  if (
+    headerLinks(page).some(
+      (link) => !link.text.trim() || !buttonHref(link, byId, urls),
+    )
+  )
+    return "Informe o texto e um destino válido para cada link do cabeçalho.";
   if (
     allSections(page).some((s) =>
       s.columns

@@ -58,8 +58,15 @@
 .ai-review .image-generation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ai-review .image-generation-grid img{max-height:360px;aspect-ratio:4/5;object-fit:contain;background:#f4f1f8}
 @media(max-width:740px){.ad-editor .ad-preview-toggle:not([hidden]){display:inline-block}.ad-editor #ad-feed-preview:not(.mobile-preview-open){display:none}.ai-review-grid:not(.briefs),.ai-review .image-generation-grid{grid-template-columns:minmax(0,1fr)}.ai-review-header,.ai-review-footer{flex-wrap:wrap}}
+#meta-create-dialog{width:min(540px,92vw);max-height:90dvh;overflow:auto}
+#meta-create-dialog label{display:grid;gap:5px;margin:12px 0;font-weight:600}
+#meta-create-dialog select,#meta-create-dialog input{width:100%;padding:8px;border:1px solid #ddd7e8;border-radius:7px}
+#meta-create-dialog fieldset{border:0;margin:0;padding:0;min-width:0}
+#meta-create-dialog footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px}
+#meta-create-result li{margin:5px 0;overflow-wrap:anywhere}
+#meta-create-result a{display:inline-block;margin-top:8px;color:#513796;font-weight:650}
 </style>
-<header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button></header>
+<header><span class="title" id="planner-client">Carregando planejamento…</span><button id="save">Salvar rascunho</button><button id="publish" class="primary">Publicar planejamento</button><button id="meta-create" type="button" hidden>Criar campanha na Meta</button></header>
 <nav class="view-tabs" aria-label="Visão do planejamento"><button id="map-view" aria-pressed="true">Mapa da campanha</button><button id="strategy-view" aria-pressed="false">Estratégia do cliente</button></nav>
 <main id="map-panel"><aside class="library"><h2>Adicionar ao plano</h2><div id="library"></div></aside><section class="middle"><div class="tools"><select id="stage" aria-label="Etapa para adicionar nós"></select><button id="connect" aria-pressed="false">Conectar</button><button id="less" aria-label="Reduzir zoom">−</button><button id="more" aria-label="Aumentar zoom">+</button><button id="home">Início</button><span id="status" class="status" role="status">Arraste o fundo para navegar.</span></div><div id="viewport" class="viewport"><div id="surface"><div id="board" class="board"></div></div></div><details class="map-budget" open><summary>Orçamento do planejamento</summary><div id="map-budget-content"></div></details></section></main>
 <section id="strategy-panel" hidden aria-label="Estratégia do cliente"></section>
@@ -72,6 +79,27 @@
  <form method="dialog"><button aria-label="Fechar prévia">Fechar ×</button></form>
  <h2 id="creative-preview-title">Prévia do criativo</h2>
  <div id="creative-preview-body"></div>
+</dialog>
+<dialog id="meta-create-dialog" aria-labelledby="meta-create-title">
+ <h2 id="meta-create-title">Criar campanha pausada na Meta</h2>
+ <p>Os itens criados ficam pausados. Você pode completar as pendências no Gerenciador de Anúncios.</p>
+ <form id="meta-create-form">
+  <fieldset id="meta-create-fields">
+   <label>Campanha do mapa<select id="meta-create-node" required></select></label>
+   <label>Nome na Meta<input id="meta-create-name" maxlength="250" required></label>
+   <label>Conta de anúncios<select id="meta-create-account" required></select></label>
+   <label>Categoria especial<select id="meta-create-category" required>
+    <option value="">Selecionar</option><option value="NONE">Nenhuma</option>
+    <option value="HOUSING">Habitação</option><option value="EMPLOYMENT">Emprego</option>
+    <option value="CREDIT">Crédito</option><option value="FINANCIAL_PRODUCTS_SERVICES">Produtos e serviços financeiros</option>
+    <option value="ISSUES_ELECTIONS_POLITICS">Temas sociais, eleições ou política</option>
+   </select></label>
+   <div id="meta-create-country-field" hidden><label>País da categoria (código de 2 letras)<input id="meta-create-country" value="BR" pattern="[A-Za-z]{2}" maxlength="2"></label></div>
+  </fieldset>
+  <p id="meta-create-status" role="status"></p>
+  <section id="meta-create-result" hidden aria-label="Resultado da criação"></section>
+  <footer><button id="meta-create-close" type="button">Fechar</button><button id="meta-create-submit" class="primary" type="submit">Criar pausada</button></footer>
+ </form>
 </dialog>
 <script>
 window.addEventListener('message',event=>{
@@ -1060,6 +1088,7 @@ function adSettings(node){
   '<label for="ad-name">Nome do anúncio</label><div class="name-row"><input id="ad-name" readonly><button id="copy-ad" type="button">Copiar</button></div>'+
   '<section class="ad-step-panel"><h3>Mídia</h3>'+select('Formato',adFormats)+
   '<label>Nome do criativo<input data-ad-field="Nome do criativo"></label><div id="creative-attachments"></div>'+
+  '<label>ID do criativo na Meta <span class="muted">Opcional. Vincula um criativo já existente na conta.</span><input data-ad-field="ID do criativo na Meta" inputmode="numeric" maxlength="30"></label>'+
   '<div id="video-production"><label class="check-row"><input type="checkbox" data-ad-field="Criar vídeo">O vídeo ainda precisa ser criado</label>'+
   '<div id="video-brief"><p class="muted" id="video-production-status">Roteiro e orientações salvos no planejamento.</p>'+area('Roteiro')+area('Orientações para o vídeo')+'</div></div></section>'+
   '<section class="ad-step-panel"><h3>Texto do anúncio</h3>'+area('Direcionamento do criativo')+area('Legenda')+
@@ -1274,6 +1303,84 @@ find('home').onclick=()=>{zoom=1;stage.value='0';fitBoard();viewport.scrollTo(0,
 find('save').onclick=()=>persist(false);
 find('publish').onclick=()=>persist(true);
 for(const id of ['save','publish','connect'])find(id).disabled=!canEdit;
+const metaCreateDialog=find('meta-create-dialog');
+const metaCreateNode=find('meta-create-node'),metaCreateAccount=find('meta-create-account');
+const metaCreateCategory=find('meta-create-category'),metaCreateCountry=find('meta-create-country');
+const metaCreateStatus=find('meta-create-status'),metaCreateResult=find('meta-create-result');
+let metaCreating=false;
+find('meta-create').hidden=!canEdit;
+function fillMetaCampaign(){
+ const node=nodes.find(item=>item.id===metaCreateNode.value);
+ find('meta-create-name').value=node?campaignName(node).slice(0,250):'';
+ const planned=node?.values['Conta de anúncios'];
+ metaCreateAccount.value=accounts.some(account=>account.id===planned)?planned:accounts.length===1?accounts[0].id:'';
+}
+metaCreateNode.onchange=fillMetaCampaign;
+metaCreateCategory.onchange=()=>{
+ const special=!!metaCreateCategory.value&&metaCreateCategory.value!=='NONE';
+ find('meta-create-country-field').hidden=!special;
+ metaCreateCountry.required=special;
+};
+find('meta-create').onclick=()=>{
+ const campaigns=nodes.filter(item=>item.type==='campaign');
+ metaCreateNode.replaceChildren(...campaigns.map(node=>new Option(campaignName(node),node.id)));
+ metaCreateAccount.replaceChildren(new Option('Selecionar',''),...accounts.map(account=>new Option(account.name,account.id)));
+ if(campaigns.some(node=>node.id===selected))metaCreateNode.value=selected;
+ fillMetaCampaign();
+ metaCreateResult.hidden=true;
+ find('meta-create-fields').disabled=!accounts.length||!campaigns.length;
+ find('meta-create-submit').disabled=!accounts.length||!campaigns.length;
+ metaCreateStatus.textContent=!campaigns.length?'Adicione uma campanha ao mapa.':!accounts.length?'Vincule uma conta de anúncios da Meta a este cliente.':'';
+ metaCreateDialog.showModal();
+};
+find('meta-create-close').onclick=()=>metaCreateDialog.close();
+metaCreateDialog.addEventListener('cancel',event=>{if(metaCreating)event.preventDefault();});
+function appendMetaList(title,items){
+ if(!items.length)return;
+ const heading=document.createElement('h3');heading.textContent=title;
+ const list=document.createElement('ul');
+ items.forEach(item=>{const line=document.createElement('li');line.textContent=item;list.append(line);});
+ metaCreateResult.append(heading,list);
+}
+find('meta-create-form').onsubmit=async event=>{
+ event.preventDefault();
+ if(metaCreating)return;
+ const node=nodes.find(item=>item.id===metaCreateNode.value);
+ if(!node?.values['Objetivo Meta']){metaCreateStatus.textContent='Defina o objetivo da campanha no mapa.';return;}
+ metaCreating=true;
+ metaCreateResult.hidden=true;
+ find('meta-create-fields').disabled=true;
+ find('meta-create-close').disabled=true;
+ find('meta-create-submit').disabled=true;
+ metaCreateStatus.textContent='Salvando o mapa…';
+ try{
+  if(!await persist(false))throw new Error(find('status').textContent);
+  metaCreateStatus.textContent='Criando a estrutura pausada na Meta…';
+  const response=await fetch(stateUrl+'&kind=meta-create',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    revision,campaignNodeId:node.id,accountId:metaCreateAccount.value,name:find('meta-create-name').value,
+    category:metaCreateCategory.value,categoryCountry:metaCreateCountry.required?metaCreateCountry.value.trim().toUpperCase():undefined
+   })
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error);
+  metaCreateStatus.textContent='Campanha disponível na Meta.';
+  metaCreateResult.replaceChildren();
+  appendMetaList('Itens pausados',result.created.map(item=>item.type+' · '+item.name));
+  appendMetaList('Pendências',result.pending.map(item=>item.name+' · '+item.reason));
+  const link=document.createElement('a');
+  link.href=result.url;link.target='_blank';link.rel='noopener noreferrer';
+  link.textContent='Abrir no Gerenciador de Anúncios';metaCreateResult.append(link);
+  metaCreateResult.hidden=false;
+ }catch(error){metaCreateStatus.textContent=error.message||'Não foi possível criar a campanha. Confira o Gerenciador de Anúncios.';}
+ finally{
+  metaCreating=false;
+  find('meta-create-fields').disabled=false;
+  find('meta-create-close').disabled=false;
+  find('meta-create-submit').disabled=false;
+ }
+};
 const strategyPanel=find('strategy-panel');
 const stageDescriptions=[
  'Apresente a marca a novas pessoas e gere os primeiros contatos com o perfil ou a página.',

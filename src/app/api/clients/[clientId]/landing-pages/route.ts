@@ -5,6 +5,7 @@ import { integrationAdmin } from "@/features/whatsapp/server";
 import {
   allSections,
   validateButtonTargets,
+  needsLandingDestinations,
   designFonts,
   draftSchema,
   schema,
@@ -96,12 +97,7 @@ async function handler(request: Request, context: Context) {
     if (blocks.some((b) => ["image", "video"].includes(b.type) && !b.url))
       return fail("Envie as imagens e informe os links dos vídeos.", 400);
     try {
-      const linked = blocks.some(
-        (b) =>
-          b.type === "button" &&
-          b.buttonTarget &&
-          b.buttonTarget.kind !== "anchor",
-      );
+      const linked = needsLandingDestinations(published);
       const destinations = linked
         ? await landingDestinations(scope.organization_id, scope.client_id)
         : [];

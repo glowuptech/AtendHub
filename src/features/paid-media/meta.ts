@@ -913,20 +913,24 @@ export function readPlanningAudiences(access: MetaAccess, account: string) {
     z.object({ id: identifiers.entity, name: z.string() }), AbortSignal.timeout(12000));
 }
 
-export async function estimatePlanningAudience(
-  access: MetaAccess, account: string,
-  input: { location: string; min: number; max: number; gender?: number },
-) {
-  const signal = AbortSignal.timeout(12000);
-  const geo = /^brasil$/i.test(input.location)
+export async function planningGeo(access: MetaAccess, location: string, signal: AbortSignal) {
+  return /^brasil$/i.test(location)
     ? { countries: ["BR"] }
     : await graph(access, "search", {
-      type: "adgeolocation", location_types: '["city"]', q: input.location, country_code: "BR",
+      type: "adgeolocation", location_types: '["city"]', q: location, country_code: "BR",
     }, z.object({ data: z.array(z.object({ key: z.string(), name: z.string(), region: z.string().optional() })) }), signal)
         .then(({ data }) => {
           if (data.length !== 1) throw new MetaError("A localização precisa identificar uma única cidade. Informe a cidade e o estado.", 422);
           return { cities: [{ key: data[0].key }] };
         });
+}
+
+export async function estimatePlanningAudience(
+  access: MetaAccess, account: string,
+  input: { location: string; min: number; max: number; gender?: number },
+) {
+  const signal = AbortSignal.timeout(12000);
+  const geo = await planningGeo(access, input.location, signal);
   return graph(access, `${account}/reachestimate`, {
     targeting_spec: JSON.stringify({
       geo_locations: geo, age_min: input.min, age_max: input.max,

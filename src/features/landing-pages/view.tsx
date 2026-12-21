@@ -1,3 +1,4 @@
+import { LandingMenu } from "./header-view";
 import { BackgroundMotion } from "./background-motion";
 import {
   backdropStyle,
@@ -115,6 +116,40 @@ function content(
   const base = elementStyle(b.design, b.type);
   const phoneDesign = mobileDesign(b);
   const mobile = elementStyle(phoneDesign, b.type);
+  const desktopPadding = resolveSpacing(b.design?.padding);
+  const phonePadding = resolveSpacing(phoneDesign.padding);
+  const contractsText =
+    (b.type === "text" ||
+      b.type === "list" ||
+      b.type === "price" ||
+      b.type === "h1" ||
+      b.type === "h2" ||
+      b.type === "h3") &&
+    [desktopPadding, phonePadding].some(
+      ({ left, right }) => (left ?? 0) < 0 || (right ?? 0) < 0,
+    );
+  // Give the text a narrower line box while retaining its natural width as the
+  // reference. A negative horizontal margin alone lets the text escape its box.
+  function narrowText(
+    style: CSSProperties,
+    padding: typeof desktopPadding,
+    margin: NonNullable<Block["design"]>["margin"],
+  ) {
+    const left = Math.max(0, -(padding.left ?? 0));
+    const right = Math.max(0, -(padding.right ?? 0));
+    const reduction =
+      left + right + Math.max(0, margin?.left ?? 0) +
+      Math.max(0, margin?.right ?? 0);
+    return {
+      ...style,
+      marginLeft: margin?.left ?? 0,
+      marginRight: margin?.right ?? 0,
+      maxWidth: `max(min(100%, 1em), calc(100% - ${reduction}px))`,
+      left: `min(${left}px, max(0px, calc(100% - 1em)))`,
+    };
+  }
+  const frame = (node: ReactNode) =>
+    contractsText ? <div className={styles.textFrame}>{node}</div> : node;
   const hoverInk = !!(b.design?.hoverInk || phoneDesign.hoverInk);
   const hoverFill = !!(b.design?.hoverFill || phoneDesign.hoverFill);
   const hoverClass = [
@@ -132,9 +167,17 @@ function content(
         (b.type === "button" ? "var(--accent)" : "transparent"),
     }) as CSSProperties;
   const styledBase =
-    b.type === "button" ? { ...base, ...buttonStyle(b.design) } : base;
+    b.type === "button"
+      ? { ...base, ...buttonStyle(b.design) }
+      : contractsText
+        ? narrowText(base, desktopPadding, b.design?.margin)
+        : base;
   const styledMobile =
-    b.type === "button" ? { ...mobile, ...buttonStyle(phoneDesign) } : mobile;
+    b.type === "button"
+      ? { ...mobile, ...buttonStyle(phoneDesign) }
+      : contractsText
+        ? narrowText(mobile, phonePadding, phoneDesign.margin)
+        : mobile;
   const attrs = responsiveStyles(
     b.id,
     hoverInk || hoverFill ? withHover(styledBase, b.design) : styledBase,
@@ -271,14 +314,14 @@ function content(
     case "h2":
     case "h3": {
       const Tag = b.type;
-      return (
+      return frame(
         <Tag className={hoverClass} {...attrs}>
           {b.text}
-        </Tag>
+        </Tag>,
       );
     }
     case "list":
-      return (
+      return frame(
         <ul {...attrs}>
           {b.text
             .split("\n")
@@ -288,7 +331,7 @@ function content(
                 {line}
               </li>
             ))}
-        </ul>
+        </ul>,
       );
     case "anchor":
       return b.anchorName && anchorPattern.test(b.anchorName) ? (
@@ -370,20 +413,20 @@ function content(
         />
       ) : null;
     case "price":
-      return (
+      return frame(
         <strong {...attrs} className={styles.price}>
           {b.text}
-        </strong>
+        </strong>,
       );
     case "divider":
       return <hr {...attrs} />;
     case "spacer":
       return <div {...attrs} />;
     default:
-      return (
+      return frame(
         <p className={hoverClass} {...attrs}>
           {b.text}
-        </p>
+        </p>,
       );
   }
 }
@@ -628,10 +671,33 @@ export function LandingView({
   const css = preview
     ? (mobile ? rules : desktopRules).join("")
     : `@media(max-width:600px){${rules.join("")}}@media(width > 600px){${desktopRules.join("")}}`;
+  const header = page.header;
+  const resolveHeaderLink = (
+    item: NonNullable<typeof header>["items"][number],
+  ) => {
+    const href = buttonHref(item, anchors, links);
+    return {
+      item,
+      href:
+        preview && (!href?.startsWith("#") || !!renderBlock) ? undefined : href,
+    };
+  };
+  const landingStyle = {
+    ...theme.style,
+    "--lp-anchor-offset": header?.sticky ? header.height + 12 + "px" : "16px",
+  } as CSSProperties;
   return (
-    <div className={styles.landing} {...theme}>
+    <div className={styles.landing} {...theme} style={landingStyle}>
       {faces && <style>{faces}</style>}
       {css && <style>{css}</style>}
+      {header && (
+        <LandingMenu
+          header={header}
+          links={header.items.map(resolveHeaderLink)}
+          cta={header.cta ? resolveHeaderLink(header.cta) : undefined}
+          mobile={preview ? !!mobile : undefined}
+        />
+      )}
       {nodes}
     </div>
   );
